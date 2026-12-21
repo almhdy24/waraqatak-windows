@@ -18,18 +18,25 @@ jobs:
       matrix:
         task: [analyze, build, 0, 1, 2, 3]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.9'
           channel: stable
           cache: true
           pub-cache: true
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - if: matrix.task == 'analyze'
         run: flutter analyze --no-pub --no-fatal-infos
       - if: matrix.task != 'analyze' && matrix.task != 'build'
-        run: flutter test --no-pub --reporter expanded --concurrency=3 --timeout 3m --total-shards=4 --shard-index=${{ matrix.task }}
+        # Keep shared fixtures and tearDownAll checks in the same process.
+        run: |
+          $files = @(Get-ChildItem test -Recurse -File -Filter '*_test.dart' | Sort-Object FullName)
+          $batch = for ($i = ${{ matrix.task }}; $i -lt $files.Count; $i += 4) {
+            [IO.Path]::GetRelativePath($pwd.Path, $files[$i].FullName)
+          }
+          if (!$batch) { throw 'Empty test partition' }
+          flutter test --no-pub --reporter expanded --concurrency=3 --timeout 3m @batch
       - if: matrix.task == 'build'
         run: flutter build windows --release --no-pub
       - name: Check runtime and package
