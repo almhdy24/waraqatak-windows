@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:path/path.dart' as p;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -310,9 +311,9 @@ void main() {
       for (final version in [0, 24, 25, 28]) {
         SharedPreferences.setMockInitialValues({});
         FlutterSecureStorage.setMockInitialValues({});
-        final root = Directory('${dir.path}/$version')..createSync();
+        final root = Directory(p.join(dir.path, '$version'))..createSync();
         await databaseFactory.setDatabasesPath(root.path);
-        final path = '${root.path}/warqatek_free.db';
+        final path = p.join(root.path, 'warqatek_free.db');
         if (version != 0) await install(path, version);
         late Snapshot before, after;
         final db = await databaseFactory.openDatabase(

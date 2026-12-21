@@ -1,0 +1,5 @@
+# Database source fingerprints and snapshot fixtures require stable line endings.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.ttf binary

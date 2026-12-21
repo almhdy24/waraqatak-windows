@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:path/path.dart' as p;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -204,7 +205,7 @@ void main() {
       });
       expect(await databaseFactory.getDatabasesPath(), dir.path);
       final db = await h.database;
-      expect(db.path, '${dir.path}/warqatek_free.db');
+      expect(db.path, p.join(dir.path, 'warqatek_free.db'));
       final product = await issueInvoice();
       final from = DateTime(2026, 3, 1), to = DateTime(2026, 3, 31);
       final cases = <String, Future<Object?> Function()>{

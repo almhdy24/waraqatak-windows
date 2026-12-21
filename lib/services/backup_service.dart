@@ -486,7 +486,7 @@ class BackupService {
         if (!isSafety) continue;
 
         // Never touch the freshly created safety backup
-        if (preservePath != null && entity.path == preservePath) continue;
+        if (preservePath != null && p.equals(entity.path, preservePath)) continue;
 
         safetyFiles.add(entity);
       }
@@ -535,7 +535,7 @@ class BackupService {
 
       // Safe cleanup of app-owned legacy plaintext safety backups created by previous versions
       for (final file in kept) {
-        if (preservePath != null && file.path == preservePath) continue;
+        if (preservePath != null && p.equals(file.path, preservePath)) continue;
         try {
           if (await file.exists()) {
             final headerBytes = await file.openRead(0, 16).first;
@@ -592,7 +592,7 @@ class BackupService {
                   name.endsWith('.tmp'));
           if (!isAppTemp) continue;
 
-          if (activeSafetyPath != null && entity.path == activeSafetyPath) {
+          if (activeSafetyPath != null && p.equals(entity.path, activeSafetyPath)) {
             continue;
           }
 
@@ -624,7 +624,7 @@ class BackupService {
                   name.endsWith('.tmp'));
           if (!isStagingTmp) continue;
 
-          if (activeSafetyPath != null && entity.path == activeSafetyPath) {
+          if (activeSafetyPath != null && p.equals(entity.path, activeSafetyPath)) {
             continue;
           }
 
@@ -659,7 +659,7 @@ class BackupService {
             name.endsWith('.$backupExtension');
         if (!isUserBackup) continue;
 
-        if (preservePath != null && entity.path == preservePath) continue;
+        if (preservePath != null && p.equals(entity.path, preservePath)) continue;
 
         backupFiles.add(entity);
       }
