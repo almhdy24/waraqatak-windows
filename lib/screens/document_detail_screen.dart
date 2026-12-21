@@ -1,7 +1,8 @@
 import 'attachments_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:printing/printing.dart';
+import '../widgets/desktop_pdf_preview.dart';
+import 'package:flutter/services.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
@@ -258,10 +259,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         relatedDocument: _relatedDocument,
       );
       if (!mounted) return;
-      await Printing.layoutPdf(
-        onLayout: (format) async => bytes,
-        name: '${_document!.documentNumber}.pdf',
-      );
+      await previewForPrinting(bytes, '${_document!.documentNumber}.pdf');
     } catch (e) {
       if (!mounted) return;
       AppSnackBar.show(
@@ -877,7 +875,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       );
     }
 
-    return Scaffold(
+    final view = Scaffold(
       appBar: AppBar(
         title: Text(doc.documentNumber),
         centerTitle: true,
@@ -1573,6 +1571,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           ],
         ),
       ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyP, control: true): _printPdf,
+      },
+      child: Focus(autofocus: true, child: view),
     );
   }
 

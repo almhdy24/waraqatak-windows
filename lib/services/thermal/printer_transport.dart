@@ -22,7 +22,7 @@ class MemoryPrinterTransport implements PrinterTransport {
   }
 }
 
-/// Shares the raw ESC/POS stream through the system share sheet.
+/// Saves the raw ESC/POS stream to a user-selected file.
 class ShareFilePrinterTransport implements PrinterTransport {
   const ShareFilePrinterTransport();
 

@@ -24,8 +24,8 @@ extension LicenseStrings on AppLocalizations {
     'This key is already linked to another device and cannot be used here.',
   );
   String get activationAlreadyInUseTip => _l(
-    'إذا غيّرت هاتفك أو أعدت تثبيت التطبيق، تواصل مع الدعم من صفحة «عن ورقتك» ليحرروا الجهاز القديم أو يرسلوا لك مفتاحاً جديداً.',
-    'If you changed phones or reinstalled the app, contact support from the About page. They can release the old device or send a new key.',
+    'إذا غيّرت جهازك أو أعدت تثبيت التطبيق، تواصل مع الدعم من صفحة «عن ورقتك» ليحرروا الجهاز القديم أو يرسلوا لك مفتاحاً جديداً.',
+    'If you changed computers or reinstalled the app, contact support from the About page. They can release the old device or send a new key.',
   );
 
   String get activationWrongDevice => _l(
@@ -69,8 +69,8 @@ extension LicenseStrings on AppLocalizations {
     'Activation needs the internet and cannot finish now. A licence that is already active keeps working offline.',
   );
   String get activationOfflineTip => _l(
-    'شغّل بيانات الهاتف أو الواي فاي ثم اضغط «تفعيل» مرة أخرى.',
-    'Turn on mobile data or Wi-Fi, then tap Activate again.',
+    'تأكد من اتصال الكمبيوتر بالإنترنت ثم اضغط «تفعيل» مرة أخرى.',
+    'Check your internet connection, then tap Activate again.',
   );
 
   String get activationDeviceUnavailable => _l(
@@ -78,8 +78,8 @@ extension LicenseStrings on AppLocalizations {
     'This device could not be identified securely, so activation did not start.',
   );
   String get activationDeviceUnavailableTip => _l(
-    'أعد تشغيل الهاتف وحاول مرة أخرى. إن تكرر ذلك، تواصل مع الدعم من صفحة «عن ورقتك».',
-    'Restart your phone and try again. If it happens again, contact support from the About page.',
+    'أعد تشغيل الكمبيوتر وحاول مرة أخرى. إن تكرر ذلك، تواصل مع الدعم من صفحة «عن ورقتك».',
+    'Restart your computer and try again. If it happens again, contact support from the About page.',
   );
 
   String get activationStorageFailed => _l(
@@ -87,8 +87,8 @@ extension LicenseStrings on AppLocalizations {
     'The key was accepted but could not be saved on this device.',
   );
   String get activationStorageFailedTip => _l(
-    'تأكد من توفر مساحة على الهاتف ثم حاول مرة أخرى. إن ظهر أن المفتاح مستخدم، تواصل مع الدعم من صفحة «عن ورقتك» ليحرروه لك.',
-    'Make sure the phone has free space and try again. If the key then shows as used, contact support from the About page to have it released.',
+    'تأكد من توفر مساحة على الكمبيوتر ثم حاول مرة أخرى. إن ظهر أن المفتاح مستخدم، تواصل مع الدعم من صفحة «عن ورقتك» ليحرروه لك.',
+    'Make sure the computer has free space and try again. If the key then shows as used, contact support from the About page to have it released.',
   );
 
   String get activationUnexpected => _l(
@@ -104,8 +104,8 @@ extension LicenseStrings on AppLocalizations {
   String get licenseDeviceNoticeTitle =>
       _l('الترخيص مرتبط بهذا الجهاز', 'The licence is tied to this device');
   String get licenseDeviceNoticeBody => _l(
-    'يُربط الترخيص بالجهاز الذي فعّلته عليه ويعمل بدون إنترنت حتى تاريخ انتهائه. عند تغيير الهاتف أو إعادة تثبيت التطبيق أو مسح بياناته، تحتاج إلى مفتاح جديد من الدعم عبر صفحة «عن ورقتك». أما «بصمة جهازي» فهي رمز مشفّر لا يكشف بيانات هاتفك، ويستعمله الدعم لربط المفتاح بهذا الجهاز تحديداً.',
-    'The licence is tied to the device you activated it on and works offline until its end date. If you change phones, reinstall the app or clear its data, you need a new key from support through the About page. "My device fingerprint" is a coded value that does not reveal your phone data. Support uses it to tie a key to this exact device.',
+    'يُربط الترخيص بالجهاز الذي فعّلته عليه ويعمل بدون إنترنت حتى تاريخ انتهائه. عند تغيير الكمبيوتر أو إعادة تثبيت التطبيق أو مسح بياناته، تحتاج إلى مفتاح جديد من الدعم عبر صفحة «عن ورقتك». أما «بصمة جهازي» فهي رمز مشفّر لا يكشف بيانات جهازك، ويستعمله الدعم لربط المفتاح بهذا الجهاز تحديداً.',
+    'The licence is tied to the device you activated it on and works offline until its end date. If you change computers, reinstall the app or clear its data, you need a new key from support through the About page. "My device fingerprint" is a coded value that does not reveal your computer data. Support uses it to tie a key to this exact device.',
   );
 
   // Local licence and trial alerts in the notifications list. They are worded

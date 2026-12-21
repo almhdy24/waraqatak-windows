@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -41,6 +42,7 @@ class ProductsScreen extends StatefulWidget {
 class _ProductsScreenState extends State<ProductsScreen> {
   List<Product>? _products;
   List<String> _categories = [];
+  final _searchFocus = FocusNode();
   final _searchCtrl = TextEditingController();
   String _query = '';
   String? _typeFilter;
@@ -72,6 +74,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   void dispose() {
     CatalogEvents.pricesChanged.removeListener(_onCatalogChanged);
     _debounceTimer?.cancel();
+    _searchFocus.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -291,7 +294,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final l10n = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    final view = Scaffold(
       appBar: AppBar(
         title: Text(l10n.products),
         centerTitle: true,
@@ -351,6 +354,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               child: TextField(
                 controller: _searchCtrl,
+                focusNode: _searchFocus,
+                onSubmitted: (value) {
+                  _debounceTimer?.cancel();
+                  _query = value.trim();
+                  _load();
+                  _searchFocus.requestFocus();
+                  _searchCtrl.selection = TextSelection(baseOffset: 0, extentOffset: _searchCtrl.text.length);
+                },
                 decoration: InputDecoration(
                   hintText: l10n.search,
                   prefixIcon: const Icon(Icons.search, size: 20),
@@ -434,6 +445,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
               label: Text(l10n.addProduct),
             )
           : null,
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,
+      },
+      child: Focus(autofocus: true, child: view),
     );
   }
 

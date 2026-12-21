@@ -184,14 +184,6 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildShell(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final destinations = [
-      (Icons.home_outlined, Icons.home, l10n.home),
-      (Icons.description_outlined, Icons.description, l10n.documents),
-      (Icons.people_outline, Icons.people, l10n.customers),
-      (Icons.inventory_2_outlined, Icons.inventory_2, l10n.products),
-      (Icons.settings_outlined, Icons.settings, l10n.settings),
-    ];
     final pages = IndexedStack(
       index: _index,
       children: [
@@ -209,6 +201,39 @@ class _MainShellState extends State<MainShell> {
       ],
     );
 
+    return DesktopNavigation(
+      index: _index,
+      onSelect: _select,
+      onSale: _canSell ? _openQuickSale : null,
+      pages: pages,
+    );
+  }
+}
+
+class DesktopNavigation extends StatelessWidget {
+  const DesktopNavigation({
+    super.key,
+    required this.index,
+    required this.onSelect,
+    required this.pages,
+    this.onSale,
+  });
+
+  final int index;
+  final ValueChanged<int> onSelect;
+  final Widget pages;
+  final VoidCallback? onSale;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final destinations = [
+      (Icons.home_outlined, Icons.home, l10n.home),
+      (Icons.description_outlined, Icons.description, l10n.documents),
+      (Icons.people_outline, Icons.people, l10n.customers),
+      (Icons.inventory_2_outlined, Icons.inventory_2, l10n.products),
+      (Icons.settings_outlined, Icons.settings, l10n.settings),
+    ];
     // Tablets, foldables and landscape phones: side navigation rail.
     if (Breakpoints.useRail(context)) {
       final extended =
@@ -221,8 +246,8 @@ class _MainShellState extends State<MainShell> {
               left: false,
               child: NavigationRail(
                 scrollable: true,
-                selectedIndex: _index,
-                onDestinationSelected: _select,
+                selectedIndex: index,
+                onDestinationSelected: onSelect,
                 extended: extended,
                 labelType: extended
                     ? NavigationRailLabelType.none
@@ -230,14 +255,14 @@ class _MainShellState extends State<MainShell> {
                 groupAlignment: -0.85,
                 // UX-1 N-01: the cashier's main action one tap away on
                 // tablets (same screen and rule as the home button).
-                leading: _canSell
+                leading: onSale != null
                     ? Padding(
                         padding: const EdgeInsetsDirectional.only(top: 8),
                         child: extended
                             ? FloatingActionButton.extended(
                                 key: const ValueKey('rail_quick_sale'),
                                 heroTag: 'rail_quick_sale',
-                                onPressed: _openQuickSale,
+                                onPressed: onSale,
                                 icon: const Icon(Icons.point_of_sale),
                                 label: Text('${l10n.posQuickSale}  F2'),
                               )
@@ -245,7 +270,7 @@ class _MainShellState extends State<MainShell> {
                                 key: const ValueKey('rail_quick_sale'),
                                 heroTag: 'rail_quick_sale',
                                 tooltip: l10n.posQuickSale,
-                                onPressed: _openQuickSale,
+                                onPressed: onSale,
                                 child: const Icon(Icons.point_of_sale),
                               ),
                       )
@@ -270,8 +295,8 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       body: pages,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: _select,
+        selectedIndex: index,
+        onDestinationSelected: onSelect,
         destinations: [
           for (final d in destinations)
             NavigationDestination(

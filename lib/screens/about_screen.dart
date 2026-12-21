@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:flutter/services.dart';
 
 import '../core/constants/app_constants.dart';
 import '../localization/app_localizations.dart';
@@ -37,12 +37,7 @@ class AboutScreen extends StatelessWidget {
   }
 
   Future<void> _shareApp(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    await SharePlus.instance.share(
-      ShareParams(
-        text: '${l10n.shareAppMessage}\n${AppConstants.playStoreUrl}',
-      ),
-    );
+    await Clipboard.setData(const ClipboardData(text: AppConstants.websiteUrl));
   }
 
   @override
@@ -68,7 +63,7 @@ class AboutScreen extends StatelessWidget {
                 _QuickActions(
                   onRate: () => UrlLauncherUtils.launch(
                     context,
-                    AppConstants.playStoreUrl,
+                    AppConstants.helpCenterUrl,
                   ),
                   onShare: () => _shareApp(context),
                   onSupport: () => _launchWhatsApp(context),
@@ -364,9 +359,9 @@ class _QuickActions extends StatelessWidget {
     );
     return Row(
       children: [
-        action(Icons.star_rate_rounded, l10n.rateApp, onRate),
+        action(Icons.help_outline, l10n.helpCenter, onRate),
         const SizedBox(width: 10),
-        action(Icons.share_rounded, l10n.shareApp, onShare),
+        action(Icons.copy, l10n.copyWebsite, onShare),
         const SizedBox(width: 10),
         action(Icons.support_agent_rounded, l10n.getHelp, onSupport),
       ],

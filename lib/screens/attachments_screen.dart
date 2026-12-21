@@ -1,6 +1,5 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../localization/app_localizations.dart';
 import '../services/attachment_service.dart';
@@ -117,9 +116,7 @@ class _AttachmentsScreenState extends State<AttachmentsScreen> {
                               AttachmentException.notFound,
                             );
                           }
-                          await SharePlus.instance.share(
-                            ShareParams(files: [XFile(f.path)]),
-                          );
+                          await FilePicker.saveFile(fileName: a.fileName, bytes: await f.readAsBytes());
                         }),
                         trailing: IconButton(
                           tooltip: l10n.removeAttachment,

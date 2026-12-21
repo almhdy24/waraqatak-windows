@@ -9,7 +9,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart' as fss;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -63,9 +62,7 @@ class BackupService {
 
   static const String _safetyBackupStorageKey = 'warqatek_safety_backup_key';
   static const fss.FlutterSecureStorage _secureStorage =
-      fss.FlutterSecureStorage(
-        aOptions: fss.AndroidOptions(resetOnError: false),
-      );
+      fss.FlutterSecureStorage();
 
   static String? _cachedSafetyKey;
   static bool _isRestoreInProgress = false;
@@ -237,40 +234,8 @@ class BackupService {
   // SHARE BACKUP
   // ============================================================
 
-  /// Shares an exported backup file via system share sheet.
-  /// Also available as [shareBackup].
   static Future<void> createBackup({String? password}) async {
-    AccessGuard.require(PermissionRegistry.backupCreate);
-    await cleanupTemporaryBackups();
-
-    final jsonStr = await _buildBackupJson();
-    final dir = await getTemporaryDirectory();
-    final name =
-        'warqatek_share_${DateTime.now().millisecondsSinceEpoch}.$backupExtension';
-    final file = File('${dir.path}/$name');
-
-    try {
-      if (password != null && password.isNotEmpty) {
-        final enc = await BackupEncryptionService.encryptJson(
-          jsonStr: jsonStr,
-          password: password,
-        );
-        await file.writeAsBytes(enc, flush: true);
-      } else {
-        await file.writeAsString(jsonStr, encoding: utf8, flush: true);
-      }
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path)], subject: 'Warqatek Backup'),
-      );
-      await recordBackupSuccess();
-    } catch (e) {
-      try {
-        if (await file.exists()) {
-          await file.delete();
-        }
-      } catch (_) {}
-      rethrow;
-    }
+    await createBackupUserChosen(password: password);
   }
 
   /// Alias for [createBackup] to share backup files.

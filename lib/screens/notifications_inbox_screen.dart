@@ -35,7 +35,9 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load().then((_) async {
+      if (mounted) await _sync();
+    });
   }
 
   Future<void> _load({bool silent = false}) async {

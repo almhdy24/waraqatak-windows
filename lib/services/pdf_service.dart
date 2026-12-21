@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'dart:typed_data';
@@ -21,7 +23,7 @@ import 'pdf/pdf_customer_statement_builder.dart';
 import 'pdf/pdf_document_builder.dart';
 import 'pdf/pdf_report_builder.dart';
 import 'pdf/pdf_share_file.dart';
-import 'package:printing/printing.dart';
+import '../widgets/desktop_pdf_preview.dart';
 import 'analytics/analytics_service.dart';
 
 class PdfService {
@@ -54,7 +56,22 @@ class PdfService {
     if (sink != null) {
       await sink(params);
     } else {
-      await FilePicker.saveFile(fileName: name, bytes: bytes);
+      final saved = await FilePicker.saveFile(
+        fileName: name,
+        bytes: bytes,
+        mimeType: 'application/pdf',
+      );
+      if (saved != null && saved.scheme == 'file') {
+        final output = File.fromUri(saved);
+        if (output.path.toLowerCase().endsWith('.pdf')) {
+          try {
+            await launchUrl(saved);
+          } catch (_) {
+            // Saving succeeded even if no PDF reader is installed.
+          }
+        }
+        return output;
+      }
     }
     return file;
   }
@@ -214,7 +231,7 @@ class PdfService {
         : '${data.title}_${DateFormat('yyyyMMdd').format(DateTime.now())}';
     final safeName = '${safeFileName(rawBase)}.pdf';
 
-    await Printing.layoutPdf(onLayout: (format) async => bytes, name: safeName);
+    await previewForPrinting(bytes, safeName);
     try {
       AnalyticsService.instance.track(AnalyticsEvent.pdfShared, {
         'kind': 'report',
@@ -250,22 +267,14 @@ class PdfService {
   }
 
   static Future<void> shareText({required String text}) async {
-    await SharePlus.instance.share(ShareParams(text: text));
+    await Clipboard.setData(ClipboardData(text: text));
   }
 
   /// S3-14: shares several CSV files at once (accountant export pack).
   static Future<void> shareCsvFiles(Map<String, Uint8List> files) async {
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [
-          for (final b in files.values) XFile.fromData(b, mimeType: 'text/csv'),
-        ],
-        fileNameOverrides: [
-          for (final n in files.keys)
-            '${safeFileName(n.endsWith('.csv') ? n.substring(0, n.length - 4) : n)}.csv',
-        ],
-      ),
-    );
+    for (final entry in files.entries) {
+      await shareCsv(bytes: entry.value, fileName: entry.key);
+    }
   }
 
   static Future<void> shareCsv({
@@ -275,11 +284,10 @@ class PdfService {
     final safeName = fileName.endsWith('.csv')
         ? '${safeFileName(fileName.substring(0, fileName.length - 4))}.csv'
         : '${safeFileName(fileName)}.csv';
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile.fromData(bytes, mimeType: 'text/csv')],
-        fileNameOverrides: [safeName],
-      ),
+    await FilePicker.saveFile(
+      fileName: safeName,
+      bytes: bytes,
+      mimeType: 'text/csv',
     );
   }
 }

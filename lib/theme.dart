@@ -303,11 +303,6 @@ class AppTheme {
           height: 1.35,
         ),
       ),
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-        },
-      ),
     );
   }
 }

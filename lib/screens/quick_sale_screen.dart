@@ -1349,7 +1349,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     final l10n = AppLocalizations.of(context);
     final wide = MediaQuery.sizeOf(context).width >= twoPaneMinWidth;
 
-    return PopScope(
+    final view = PopScope(
       canPop: _cart.isEmpty || _saving,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
@@ -1494,6 +1494,12 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                 ],
               ),
       ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,
+      },
+      child: Focus(autofocus: true, child: view),
     );
   }
 

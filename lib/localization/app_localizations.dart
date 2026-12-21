@@ -436,7 +436,7 @@ class AppLocalizations {
   // ========== THERMAL RECEIPT (S2-11) ==========
   // A raw printer file, not a document share: Share always sends a PDF.
   String get thermalReceiptExport =>
-      _t('ملف خام للطابعة الحرارية', 'Thermal printer file (ESC/POS)');
+      _t('حفظ ملف ESC/POS فقط، الطباعة عبر البلوتوث غير متاحة', 'Save ESC/POS file only. Bluetooth printing unavailable');
   String get thermalPaperWidth => _t('عرض الورق', 'Paper width');
   String get thermalPaper58 => _t('58 مم', '58 mm');
   String get thermalPaper80 => _t('80 مم', '80 mm');
@@ -742,7 +742,7 @@ class AppLocalizations {
   String get delete => _t('حذف', 'Delete');
   String get edit => _t('تعديل', 'Edit');
   String get open => _t('فتح', 'Open');
-  String get sharePdf => _t('مشاركة ملف PDF', 'Share PDF');
+  String get sharePdf => _t('حفظ ملف PDF', 'Save PDF');
   String get print => _t('طباعة', 'Print');
   String get unsavedChangesTitle => _t('تغييرات غير محفوظة', 'Unsaved Changes');
   String get unsavedChangesMessage => _t(
@@ -1528,9 +1528,9 @@ class AppLocalizations {
       _t('خيارات التصدير والمشاركة', 'Export & Share Options');
   String get printOrPreviewPdf =>
       _t('عرض وطباعة التقرير (PDF)', 'View & Print Report (PDF)');
-  String get sharePdfFile => _t('مشاركة ملف PDF', 'Share PDF File');
+  String get sharePdfFile => sharePdf;
   String get shareWhatsAppSummary =>
-      _t('مشاركة ملخص التقرير (واتساب)', 'Share Report Summary (WhatsApp)');
+      _t('نسخ ملخص التقرير', 'Copy report summary');
   String get exportCsvTable =>
       _t('تصدير جدول بيانات (CSV)', 'Export Spreadsheet (CSV)');
 
@@ -2170,6 +2170,7 @@ class AppLocalizations {
   String get whatYouCanDo => _t('ماذا يمكنك أن تفعل', 'What You Can Do');
   String get legalAndPrivacy => _t('الخصوصية والشروط', 'Privacy & Terms');
   String get rateApp => _t('قيّم التطبيق', 'Rate app');
+  String get copyWebsite => _t('نسخ الرابط', 'Copy link');
   String get shareApp => _t('شارك التطبيق', 'Share app');
   String get getHelp => _t('مساعدة', 'Get Help');
   String get shareAppMessage => _t(

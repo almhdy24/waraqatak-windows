@@ -1,7 +1,6 @@
 import '../services/contact_import_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 import '../localization/app_localizations.dart';
 import '../services/csv_service.dart';
 import '../services/feature_access.dart';
@@ -65,12 +64,7 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
           ? 'waraqatak_products_template.csv'
           : 'waraqatak_products_${DateTime.now().millisecondsSinceEpoch}.csv';
 
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile.fromData(bytes, mimeType: 'text/csv')],
-          fileNameOverrides: [filename],
-        ),
-      );
+      await FilePicker.saveFile(fileName: filename, bytes: bytes);
     } catch (e) {
       if (!mounted) return;
       AppSnackBar.show(
