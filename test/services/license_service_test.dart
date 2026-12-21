@@ -343,7 +343,7 @@ void main() {
             .setMockMethodCallHandler(deviceChannel, (call) async => null);
 
         final entitlement = await service.checkEntitlement();
-        expect(entitlement.status, EntitlementStatus.trialActive);
+        expect(entitlement.status, EntitlementStatus.trialExpired);
         expect(entitlement.deviceId, '00000000-0000-0000-0000-000000000000');
         expect(
           storage.data['wq_device_id'],

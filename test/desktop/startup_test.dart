@@ -1,0 +1,71 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:warqatek/localization/app_localizations.dart';
+import 'package:warqatek/localization/desktop_cloud_strings.dart';
+import 'package:warqatek/localization/license_strings.dart';
+import 'package:warqatek/services/cloud/cloud_clients.dart';
+import 'package:warqatek/services/license_service.dart';
+import 'package:warqatek/widgets/connection_check.dart';
+import 'package:warqatek/widgets/startup_gate.dart';
+
+void main() {
+  final l=AppLocalizations('ar');
+  for (final size in [const Size(1024,600),const Size(1366,768)]) {
+    for (final online in [false,true]) {
+      testWidgets('RTL first run $size online=$online', (tester) async {
+        tester.view.physicalSize=size;
+        tester.view.devicePixelRatio=1;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          CloudClients.debugReset();
+          LicenseService.instance.invalidateCache();
+        });
+        FlutterSecureStorage.setMockInitialValues({'wq_device_id':'test-machine','wq_device_model_cache':'test'});
+        final paths=<String>[];
+        CloudClients.debugUse(publicKey:online ? 'ecp_${'a'*64}' : '',
+          client:MockClient((req) async {
+            paths.add(req.url.path.split('/').last);
+            if (paths.last=='redeem') return http.Response('{"ok":false,"code":"invalid_invite"}',403);
+            return http.Response(jsonEncode({
+              'ok':true,'state':'eligible','days':7,'features':['pro'],
+              'remaining_seconds':0,'server_time':DateTime.now().millisecondsSinceEpoch~/1000,
+            }),200);
+          }));
+        await tester.pumpWidget(const MaterialApp(
+          locale:Locale('ar'),supportedLocales:[Locale('ar')],
+          localizationsDelegates:GlobalMaterialLocalizations.delegates,
+          home:StartupGate()));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(),isNull);
+        expect(find.text(l.firstStart),findsOneWidget);
+        expect(find.text(l.importData),findsOneWidget);
+        expect(find.text(l.startServerTrial),online ? findsOneWidget : findsNothing);
+        expect(paths,online ? ['status'] : isEmpty);
+        if (online) {
+          await tester.enterText(find.byType(TextField),'lic_${'a'*48}');
+          await tester.pump();
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pumpAndSettle();
+          expect(paths,['status','redeem']);
+          expect(find.text(l.activationInvalidKey),findsOneWidget);
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.ensureVisible(find.text(l.connectionCheck));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l.connectionCheck));
+        await tester.pumpAndSettle();
+        expect(find.byType(ConnectionCheckPage),findsOneWidget);
+        expect(find.text(l.copyReport),findsOneWidget);
+        expect(tester.takeException(),isNull);
+      });
+    }
+  }
+}

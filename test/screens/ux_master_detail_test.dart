@@ -31,6 +31,17 @@ void main() {
   late String number;
 
   setUpAll(() async {
+    if (Platform.environment.containsKey('DESKTOP_CAPTURE')) {
+      final arabic = FontLoader('Tajawal')
+        ..addFont(rootBundle.load('assets/fonts/Tajawal-Regular.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/Tajawal-Bold.ttf'));
+      await arabic.load();
+      try {
+        await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+      } catch (_) {
+        // Some test bundles omit icon fonts.
+      }
+    }
     SharedPreferences.setMockInitialValues({
       'analytics_first_run_notice_shown': true,
     });
@@ -95,6 +106,7 @@ void main() {
         langCode: 'ar',
         onChangeLanguage: (_) async {},
         child: MaterialApp(
+          theme:ThemeData(fontFamily:'Tajawal'),
           locale: const Locale('ar'),
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: const [
