@@ -37,8 +37,9 @@ function Test-Installation([bool]$Auto) {
   foreach ($binary in $setup,$exe) {
     $info = (Get-Item $binary).VersionInfo
     Write-Host "Checking $([IO.Path]::GetFileName($binary)) file $($info.FileVersion) product $($info.ProductVersion)"
-    if ($info.CompanyName -ne 'Elmahdi Dev' -or $info.FileVersion -ne $file -or $info.ProductVersion -ne $marketing -or
-        $info.LegalCopyright -ne '(c) 2026 Elmahdi Dev' -or $info.FileDescription -ne $product) { throw "Version metadata mismatch for $binary [$($info.CompanyName), $($info.FileDescription), $($info.LegalCopyright)]"  }
+    # Inno reserves fixed-width string slots and pads them with spaces.
+    if ($info.CompanyName.TrimEnd() -ne 'Elmahdi Dev' -or $info.FileVersion.TrimEnd() -ne $file -or $info.ProductVersion.TrimEnd() -ne $marketing -or
+        $info.LegalCopyright.TrimEnd() -ne '(c) 2026 Elmahdi Dev' -or $info.FileDescription.TrimEnd() -ne $product) { throw "Version metadata mismatch for $binary [$($info.CompanyName), $($info.FileDescription), $($info.LegalCopyright)]"  }
   }
   python -B tool/windows_config.py directory "$Target"
   if ($LASTEXITCODE) { throw 'Installed config mismatch' }
