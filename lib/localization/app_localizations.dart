@@ -1329,7 +1329,7 @@ class AppLocalizations {
   String get removePhoto => _t('إزالة الصورة', 'Remove Photo');
   String get takePicture => _t('التقاط صورة', 'Take Picture');
   String get chooseFromGallery =>
-      _t('اختيار من معرض الصور', 'Choose from Gallery');
+      _t('اختيار صورة من الكمبيوتر', 'Choose image file');
   String get imageLoadError =>
       _t('تعذّر فتح الصورة. اختر صورة أخرى.', 'Could not load the image');
   String get imagePickFailed =>
@@ -5009,8 +5009,8 @@ class AppLocalizations {
     'Camera permission was denied. Enable it in app settings to take photos.',
   );
   String get photoPermissionDenied => _t(
-    'تم رفض إذن الصور. فعّله من إعدادات التطبيق لاختيار صورة.',
-    'Photo access was denied. Enable it in app settings to choose a photo.',
+    'تعذر الوصول إلى الملف. تحقق من أذونات القراءة.',
+    'File access was denied. Check read permissions.',
   );
   String get openAppSettings => _t('فتح إعدادات التطبيق', 'Open App Settings');
   String get imagePhotoRecovered => _t(

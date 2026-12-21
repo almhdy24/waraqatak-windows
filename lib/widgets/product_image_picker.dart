@@ -12,7 +12,7 @@ import 'app_snackbar.dart';
 /// A tap-to-pick product image widget for use in the product form.
 ///
 /// Shows the current image (or a theme-consistent placeholder) and opens a
-/// bottom sheet when tapped, offering camera, gallery, and remove options.
+/// bottom sheet when tapped, offering file selection and removal.
 ///
 /// [onChanged] is called with the new stored filename after a successful pick,
 /// or `null` when the image is removed.
@@ -45,7 +45,6 @@ class _ProductImagePickerState extends State<ProductImagePicker> {
   void initState() {
     super.initState();
     _picker = widget.picker ?? ImagePicker();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkLostData());
   }
 
   @override
@@ -55,47 +54,6 @@ class _ProductImagePickerState extends State<ProductImagePicker> {
       ImageStorageService.deleteImage(_inFlightSavedFile);
     }
     super.dispose();
-  }
-
-  // ── Android Lost Data Recovery (B1) ───────────────────────────────────────
-
-  Future<void> _checkLostData() async {
-    if (!mounted || widget.readOnly) return;
-    try {
-      final response = await _picker.retrieveLostData();
-      if (response.isEmpty) return;
-
-      if (response.file != null) {
-        setState(() => _loading = true);
-        try {
-          final stored = await ImageStorageService.saveImage(
-            response.file!.path,
-          );
-          _inFlightSavedFile = stored;
-          if (!mounted) {
-            await ImageStorageService.deleteImage(stored);
-            return;
-          }
-          _inFlightSavedFile = null;
-          widget.onChanged(stored);
-          AppSnackBar.show(
-            context,
-            AppLocalizations.of(context).imagePhotoRecovered,
-            severity: AppSnackBarSeverity.success,
-          );
-        } on ImageStorageException catch (e) {
-          _handleStorageError(e);
-        } finally {
-          if (mounted) setState(() => _loading = false);
-        }
-      } else if (response.exception != null) {
-        _handlePlatformException(response.exception!);
-      }
-    } on PlatformException catch (e) {
-      _handlePlatformException(e);
-    } catch (_) {
-      // Best-effort retrieval
-    }
   }
 
   // ── Pick / Remove Actions ──────────────────────────────────────────────────
@@ -150,13 +108,7 @@ class _ProductImagePickerState extends State<ProductImagePicker> {
     final l10n = AppLocalizations.of(context);
     final code = e.code.toLowerCase();
 
-    if (code.contains('camera_access_denied') || code.contains('camera')) {
-      AppSnackBar.show(
-        context,
-        l10n.cameraPermissionDenied,
-        severity: AppSnackBarSeverity.warning,
-      );
-    } else if (code.contains('photo_access_denied') || code.contains('photo')) {
+    if (code.contains('photo') || code.contains('access_denied')) {
       AppSnackBar.show(
         context,
         l10n.photoPermissionDenied,

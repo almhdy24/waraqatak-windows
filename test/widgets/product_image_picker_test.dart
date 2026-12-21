@@ -11,16 +11,14 @@ import 'package:warqatek/services/image_storage_service.dart';
 import 'package:warqatek/widgets/product_image_picker.dart';
 
 class _FakeImagePicker extends ImagePicker {
-  LostDataResponse lostDataToReturn = LostDataResponse.empty();
+  bool requestedRecovery = false;
   XFile? imageToReturn;
   PlatformException? exceptionToThrow;
 
   @override
   Future<LostDataResponse> retrieveLostData() async {
-    if (exceptionToThrow != null) {
-      throw exceptionToThrow!;
-    }
-    return lostDataToReturn;
+    requestedRecovery = true;
+    return LostDataResponse.empty();
   }
 
   @override
@@ -95,35 +93,16 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = AppLocalizations('ar');
-      expect(find.text(l10n.takePicture), findsOneWidget);
+      expect(find.text(l10n.takePicture), findsNothing);
       expect(find.text(l10n.chooseFromGallery), findsOneWidget);
     });
 
-    testWidgets(
-      'B2: Handles camera permission denied PlatformException gracefully',
-      (tester) async {
-        final fakePicker = _FakeImagePicker()
-          ..exceptionToThrow = PlatformException(
-            code: 'camera_access_denied',
-            message: 'Permission denied',
-          );
-
-        await tester.pumpWidget(createWidgetUnderTest(picker: fakePicker));
-        await tester.pump();
-
-        // Open sheet
-        await tester.tap(find.byType(InkWell));
-        await tester.pumpAndSettle();
-
-        final l10n = AppLocalizations('ar');
-        // Tap Camera
-        await tester.tap(find.text(l10n.takePicture));
-        await tester.pumpAndSettle();
-
-        // Verify warning snackbar
-        expect(find.text(l10n.cameraPermissionDenied), findsOneWidget);
-      },
-    );
+    testWidgets('Windows never asks Android for lost camera data', (tester) async {
+      final picker = _FakeImagePicker();
+      await tester.pumpWidget(createWidgetUnderTest(picker: picker));
+      await tester.pumpAndSettle();
+      expect(picker.requestedRecovery, isFalse);
+    });
 
     testWidgets(
       'B2: Handles photo permission denied PlatformException gracefully',
