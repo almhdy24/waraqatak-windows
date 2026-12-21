@@ -1499,7 +1499,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,
       },
-      child: Focus(autofocus: true, child: view),
+      child: view,
     );
   }
 

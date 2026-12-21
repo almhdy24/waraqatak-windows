@@ -421,17 +421,6 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = AppLocalizations('ar');
-      final validityFieldFinder = find.widgetWithText(AmountField, l10n.validityDays);
-      expect(validityFieldFinder, findsOneWidget);
-
-      final validityTextFormField = find.descendant(
-        of: validityFieldFinder,
-        matching: find.byType(TextFormField),
-      );
-
-      await tester.enterText(validityTextFormField, '0');
-      await tester.pumpAndSettle();
-
       final descField = find.descendant(
         of: find.byType(DocumentItemForm),
         matching: find.byType(TextFormField),
@@ -442,6 +431,20 @@ void main() {
         matching: find.widgetWithText(AmountField, l10n.itemPrice),
       );
       await tester.enterText(find.descendant(of: priceField, matching: find.byType(TextFormField)), '500');
+      await tester.pumpAndSettle();
+
+      final validityFieldFinder = find.widgetWithText(AmountField, l10n.validityDays);
+      await tester.dragUntilVisible(
+        validityFieldFinder, find.byType(ListView).first, const Offset(0, -160),
+      );
+      expect(validityFieldFinder, findsOneWidget);
+
+      final validityTextFormField = find.descendant(
+        of: validityFieldFinder,
+        matching: find.byType(TextFormField),
+      );
+
+      await tester.enterText(validityTextFormField, '0');
       await tester.pumpAndSettle();
 
       final saveBtn = find.widgetWithText(FilledButton, l10n.save);

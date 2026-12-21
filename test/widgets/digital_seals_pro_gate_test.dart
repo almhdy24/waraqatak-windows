@@ -211,6 +211,16 @@ void main() {
     });
   });
 
+  Future<void> revealOption(WidgetTester tester, Finder target) async {
+    final list = find.byType(ListView).first;
+    for (var i = 0; i < 80 && find.byType(ListView).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.dragUntilVisible(target, list, const Offset(0, -140));
+    await tester.pumpAndSettle();
+  }
+
   group('PdfCustomizeScreen Pro Gating UI', () {
     testWidgets('Free users see PRO badge on Stamp and Signature cards at 360dp with textScale 1.3',
         (tester) async {
@@ -237,7 +247,7 @@ void main() {
 
       final l10n = AppLocalizations('ar');
       final stampCardFinder = find.widgetWithText(Card, l10n.pdfSealStamp);
-      await tester.ensureVisible(stampCardFinder);
+      await revealOption(tester, stampCardFinder);
       await tester.pumpAndSettle();
 
       // ProBadge should be present on the stamp card
@@ -267,7 +277,7 @@ void main() {
 
       // Scroll down to reveal the signature card and verify its ProBadge
       final sigCardFinder = find.widgetWithText(Card, l10n.pdfSealSignature);
-      await tester.ensureVisible(sigCardFinder);
+      await revealOption(tester, sigCardFinder);
       await tester.pumpAndSettle();
 
       expect(
@@ -302,6 +312,7 @@ void main() {
 
       final l10n = AppLocalizations('en');
       final uploadSealBtns = find.text(l10n.pdfUploadSeal);
+      await revealOption(tester, find.widgetWithText(Card, l10n.pdfSealStamp));
       await tester.ensureVisible(uploadSealBtns.first);
       await tester.pumpAndSettle();
 
@@ -321,7 +332,7 @@ void main() {
 
       // Scroll to verify the signature card also has upload button and ProBadge
       final sigCardFinder = find.widgetWithText(Card, l10n.pdfSealSignature);
-      await tester.ensureVisible(sigCardFinder);
+      await revealOption(tester, sigCardFinder);
       await tester.pumpAndSettle();
 
       expect(
@@ -352,6 +363,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
 
+      await revealOption(tester, find.widgetWithText(Card, AppLocalizations('ar').pdfSealStamp));
       // No ProBadge on seal cards for Pro users
       expect(find.byType(ProBadge), findsNothing);
       expect(find.byType(ProUpgradeSheet), findsNothing);

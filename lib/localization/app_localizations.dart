@@ -436,7 +436,7 @@ class AppLocalizations {
   // ========== THERMAL RECEIPT (S2-11) ==========
   // A raw printer file, not a document share: Share always sends a PDF.
   String get thermalReceiptExport =>
-      _t('حفظ ملف ESC/POS فقط، الطباعة عبر البلوتوث غير متاحة', 'Save ESC/POS file only. Bluetooth printing unavailable');
+      _t('حفظ ملف الطابعة الحرارية فقط، الطباعة عبر البلوتوث غير متاحة', 'Save ESC/POS file only. Bluetooth printing unavailable');
   String get thermalPaperWidth => _t('عرض الورق', 'Paper width');
   String get thermalPaper58 => _t('58 مم', '58 mm');
   String get thermalPaper80 => _t('80 مم', '80 mm');

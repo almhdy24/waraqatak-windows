@@ -220,4 +220,3 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
     );
   }
 }
-

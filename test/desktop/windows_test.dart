@@ -20,7 +20,7 @@ void main() {
     'Android format encrypted backup preserves identifiers and paths',
     () async {
       const payload =
-          r'{"app_id":"warqatek","schema_version":6,"data":{"products":[{"barcode":"00125","image":"images/a.png"}]}}';
+          r'{"app":"warqatek","backup_version":6,"database_version":66,"data":{"products":[{"barcode":"00125","image":"images/a.png"}]}}';
       const password = 'Sample-Backup-2026';
       final bytes = await BackupEncryptionService.encryptJson(
         jsonStr: payload,

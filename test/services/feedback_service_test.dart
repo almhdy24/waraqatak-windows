@@ -41,6 +41,7 @@ void main() {
     expect(requests.single.url.path, endsWith('/feedback/send'));
     final fields = jsonDecode(requests.single.body) as Map<String, dynamic>;
     expect(fields.keys.toSet(), {'kind', 'message', 'app_version', 'platform', 'locale'});
+    expect(fields['platform'], 'windows');
     expect(fields['kind'], 'bug');
     expect(fields['message'], 'The report does not print');
     expect(fields['locale'], 'en');
