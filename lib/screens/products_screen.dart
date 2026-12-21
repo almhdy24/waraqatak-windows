@@ -1,3 +1,4 @@
+import '../widgets/desktop_table.dart';
 import '../widgets/desktop_controls.dart';
 import 'dart:async';
 import 'package:flutter/services.dart';
@@ -542,18 +543,49 @@ class _ProductsScreenState extends State<ProductsScreen> {
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 100),
-        itemCount: products.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (context, i) => _ProductCard(
-          product: products[i],
-          priceFmt: _priceFmt,
-          onEdit: () => _editProduct(products[i]),
-          onToggleActive: () => _toggleActive(products[i]),
-          onDelete: () => _handleDelete(products[i]),
+    return DesktopTable<Product>(
+      rows: products,
+      labels: [
+        l10n.productName,
+        l10n.barcode,
+        l10n.price,
+        l10n.stock,
+        l10n.status,
+      ],
+      values: (p) => [
+        (p.name, p.name),
+        (p.barcode ?? '', p.barcode ?? '—'),
+        (p.salePrice, _priceFmt.format(p.salePrice)),
+        (
+          p.stockQuantity,
+          p.isService ? '—' : _priceFmt.format(p.stockQuantity),
+        ),
+        (p.isActive, p.isActive ? l10n.active : l10n.inactive),
+      ],
+      actions: (p) => {
+        AccessGuard.can(PermissionRegistry.productsManage)
+            ? l10n.edit
+            : l10n.details: () =>
+            _editProduct(p),
+        if (AccessGuard.can(PermissionRegistry.productsManage))
+          (p.isActive ? l10n.deactivateProduct : l10n.activateProduct): () =>
+              _toggleActive(p),
+        if (AccessGuard.can(PermissionRegistry.productsDelete))
+          l10n.delete: () => _handleDelete(p),
+      },
+      compact: (_) => RefreshIndicator(
+        onRefresh: _load,
+        child: ListView.separated(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 100),
+          itemCount: products.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, i) => _ProductCard(
+            product: products[i],
+            priceFmt: _priceFmt,
+            onEdit: () => _editProduct(products[i]),
+            onToggleActive: () => _toggleActive(products[i]),
+            onDelete: () => _handleDelete(products[i]),
+          ),
         ),
       ),
     );

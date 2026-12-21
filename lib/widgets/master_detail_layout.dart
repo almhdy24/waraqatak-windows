@@ -31,7 +31,10 @@ class MasterDetailLayout extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(width: listWidth, child: masterBuilder(context, true)),
+            SizedBox(
+              width: detail == null ? constraints.maxWidth - 282 : listWidth,
+              child: masterBuilder(context, true),
+            ),
             const VerticalDivider(width: 1),
             Expanded(
               child: KeyedSubtree(

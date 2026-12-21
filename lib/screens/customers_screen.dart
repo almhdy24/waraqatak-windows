@@ -1,3 +1,4 @@
+import '../widgets/desktop_table.dart';
 import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
@@ -373,19 +374,35 @@ class _CustomersScreenState extends State<CustomersScreen>
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 100),
-        itemCount: contacts.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (context, i) => _ContactCard(
-          contact: contacts[i],
-          selected: _twoPane && contacts[i].id == _selected?.id,
-          onTap: () => _openDetail(contacts[i]),
-          onEdit: () => _openForm(contacts[i]),
-          onToggleActive: () => _toggleActive(contacts[i]),
-          onDelete: () => _deleteContact(contacts[i]),
+    return DesktopTable<Contact>(
+      rows: contacts,
+      labels: [l10n.displayName, l10n.phone, l10n.status],
+      values: (c) => [
+        (c.name, c.name),
+        (c.phone ?? '', c.phone ?? '—'),
+        (c.active, c.active ? l10n.active : l10n.inactive),
+      ],
+      actions: (c) => {
+        l10n.open: () => _openDetail(c),
+        l10n.edit: () => _openForm(c),
+        (c.active ? l10n.deactivateContact : l10n.activateContact): () =>
+            _toggleActive(c),
+        l10n.delete: () => _deleteContact(c),
+      },
+      compact: (_) => RefreshIndicator(
+        onRefresh: _load,
+        child: ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 100),
+          itemCount: contacts.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, i) => _ContactCard(
+            contact: contacts[i],
+            selected: _twoPane && contacts[i].id == _selected?.id,
+            onTap: () => _openDetail(contacts[i]),
+            onEdit: () => _openForm(contacts[i]),
+            onToggleActive: () => _toggleActive(contacts[i]),
+            onDelete: () => _deleteContact(contacts[i]),
+          ),
         ),
       ),
     );

@@ -1,3 +1,4 @@
+import '../widgets/desktop_table.dart';
 import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -139,6 +140,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   static const int pageSize = 50;
   bool _hasMore = false;
   bool _loadingMore = false;
+  int _sortColumn = 1;
+  bool _ascending = false;
 
   Future<List<Document>> _page(int offset) =>
       DatabaseHelper.instance.getDocumentsPage(
@@ -148,6 +151,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         status: _status,
         from: _dateRange?.start,
         to: _dateRange?.end,
+        sortColumn: _sortColumn,
+        ascending: _ascending,
         limit: pageSize,
         offset: offset,
       );
@@ -156,6 +161,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     final currentVersion = ++_searchVersion;
     setState(() {
       _isLoading = true;
+      _loadingMore = false;
       _error = null;
     });
     try {
@@ -440,168 +446,217 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       );
     }
 
-    return ListView.builder(
-      itemCount: docs.length + (_hasMore ? 1 : 0),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
-      itemBuilder: (ctx, i) {
-        if (i >= docs.length) {
-          // S4-01: next page when the end of the list is reached.
-          WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        final doc = docs[i];
-        final showRemaining =
-            (doc.type == 'invoice' || doc.type == 'purchase') &&
-            doc.status != DocumentStatus.paid &&
-            doc.status != DocumentStatus.cancelled &&
-            doc.remaining > 0;
-
-        final isSelected = twoPane && doc.id == _selectedId;
-        return Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          elevation: 0,
-          color: isSelected ? theme.colorScheme.secondaryContainer : null,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
-            side: BorderSide(
-              color: isSelected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+    return DesktopTable<Document>(
+      rows: docs,
+      labels: [
+        l10n.documentNumber,
+        l10n.date,
+        l10n.displayName,
+        l10n.total,
+        l10n.status,
+      ],
+      sortedBy: _sortColumn,
+      ascending: _ascending,
+      onSort: (index, direction) {
+        _sortColumn = index;
+        _ascending = direction;
+        _load();
+      },
+      loadMore: _hasMore && !_isLoading && !_loadingMore ? _loadMore : null,
+      values: (d) => [
+        (d.documentNumber, d.documentNumber),
+        (d.date, _dateFmt.format(d.date)),
+        (d.recipientName ?? '', d.recipientName ?? '—'),
+        (d.total, '${_numFmt.format(d.total)} ${d.currencySymbol}'),
+        (d.status, _statusLabel(l10n, d.status)),
+      ],
+      actions: (d) => {
+        l10n.open: () async {
+          if (twoPane) {
+            setState(() => _selectedId = d.id);
+          } else {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DocumentDetailScreen(documentId: d.id!),
+              ),
+            );
+            if (mounted) _load();
+          }
+        },
+        l10n.viewDocument: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => DocumentDetailScreen(documentId: d.id!),
             ),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
-            onTap: () async {
-              if (twoPane) {
-                setState(() => _selectedId = doc.id);
-                return;
-              }
-              await Navigator.push(
-                ctx,
-                MaterialPageRoute(
-                  builder: (_) => DocumentDetailScreen(documentId: doc.id!),
-                ),
-              );
-              _load();
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer.withValues(
-                            alpha: 0.6,
-                          ),
-                          borderRadius: BorderRadius.circular(
-                            AppDesignTokens.smallRadius,
-                          ),
-                        ),
-                        child: Icon(
-                          _iconFor(doc.type),
-                          size: 18,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              doc.documentNumber,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                            if (doc.recipientName != null &&
-                                doc.recipientName!.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  doc.recipientName!,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          AppAmountText(
-                            amount: doc.total,
-                            currencySymbol: doc.currencySymbol,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                          const SizedBox(height: 4),
-                          StatusBadge(status: doc.status),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Divider(height: 1, thickness: 0.5),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        size: 13,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.7,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _dateFmt.format(doc.date),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // Narrow list pane / large text: scale the amount
-                      // down rather than overflow or cut it (X-02).
-                      Expanded(
-                        child: showRemaining
-                            ? Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    '${l10n.remaining}: ${_numFmt.format(doc.remaining)} ${doc.currencySymbol}',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.error,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ],
-                  ),
-                ],
+          );
+          if (mounted) _load();
+        },
+      },
+      compact: (_) => ListView.builder(
+        itemCount: docs.length + (_hasMore ? 1 : 0),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
+        itemBuilder: (ctx, i) {
+          if (i >= docs.length) {
+            // S4-01: next page when the end of the list is reached.
+            WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          final doc = docs[i];
+          final showRemaining =
+              (doc.type == 'invoice' || doc.type == 'purchase') &&
+              doc.status != DocumentStatus.paid &&
+              doc.status != DocumentStatus.cancelled &&
+              doc.remaining > 0;
+
+          final isSelected = twoPane && doc.id == _selectedId;
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            elevation: 0,
+            color: isSelected ? theme.colorScheme.secondaryContainer : null,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
+              side: BorderSide(
+                color: isSelected
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
               ),
             ),
-          ),
-        );
-      },
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
+              onTap: () async {
+                if (twoPane) {
+                  setState(() => _selectedId = doc.id);
+                  return;
+                }
+                await Navigator.push(
+                  ctx,
+                  MaterialPageRoute(
+                    builder: (_) => DocumentDetailScreen(documentId: doc.id!),
+                  ),
+                );
+                _load();
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer
+                                .withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(
+                              AppDesignTokens.smallRadius,
+                            ),
+                          ),
+                          child: Icon(
+                            _iconFor(doc.type),
+                            size: 18,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                doc.documentNumber,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              if (doc.recipientName != null &&
+                                  doc.recipientName!.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    doc.recipientName!,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            AppAmountText(
+                              amount: doc.total,
+                              currencySymbol: doc.currencySymbol,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                            const SizedBox(height: 4),
+                            StatusBadge(status: doc.status),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Divider(height: 1, thickness: 0.5),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 13,
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.7,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _dateFmt.format(doc.date),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // Narrow list pane / large text: scale the amount
+                        // down rather than overflow or cut it (X-02).
+                        Expanded(
+                          child: showRemaining
+                              ? Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '${l10n.remaining}: ${_numFmt.format(doc.remaining)} ${doc.currencySymbol}',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme.colorScheme.error,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 12,
+                                          ),
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
