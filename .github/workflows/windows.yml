@@ -42,6 +42,15 @@ jobs:
           name: installer-artwork
           path: build/installer-art/
           if-no-files-found: error
+      - name: Check wizard script without generating a package
+        if: matrix.task == 'build'
+        run: |
+          $dir = New-Item -ItemType Directory -Path 'build/windows/x64/runner/Release' -Force
+          $probe = New-Item -ItemType File -Path "$dir/inno-compile-only"
+          try {
+            & $env:ISCC_PATH /O- /DVersion=0.0.0+0 /DMarketing=0.0.0 /DResourceVersion=0.0.0.0 windows/installer.iss
+            if ($LASTEXITCODE) { throw 'Wizard script check failed' }
+          } finally { Remove-Item $probe.FullName }
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.9'
