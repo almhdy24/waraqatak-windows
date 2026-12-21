@@ -1,3 +1,4 @@
+import 'desktop_controls.dart';
 import 'package:flutter/material.dart';
 import '../localization/app_localizations.dart';
 import '../screens/activation_screen.dart';
@@ -35,19 +36,18 @@ class ProUpgradeSheet extends StatelessWidget {
 
   const ProUpgradeSheet({super.key, required this.feature});
 
-  static Future<bool> show(BuildContext context, {required Feature feature}) async {
+  static Future<bool> show(
+    BuildContext context, {
+    required Feature feature,
+  }) async {
     try {
       AnalyticsService.instance.track(AnalyticsEvent.paywallViewed, {
         'feature': _mapFeature(feature),
       });
     } catch (_) {}
 
-    final proceedToActivation = await showModalBottomSheet<bool>(
+    final proceedToActivation = await showDesktopDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (_) => ProUpgradeSheet(feature: feature),
     );
 
@@ -185,19 +185,12 @@ class ProUpgradeSheet extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.check_circle_outline,
-                    size: 16,
-                    color: cs.primary,
-                  ),
+                  Icon(Icons.check_circle_outline, size: 16, color: cs.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       l10n.freeDataAlwaysAvailable,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: cs.onSurface,
-                      ),
+                      style: TextStyle(fontSize: 12, color: cs.onSurface),
                     ),
                   ),
                 ],

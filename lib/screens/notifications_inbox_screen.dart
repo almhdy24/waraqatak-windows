@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../core/constants/app_constants.dart';
@@ -188,8 +189,9 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
 
   Future<void> _confirmDeleteAll() async {
     final l10n = AppLocalizations.of(context);
-    final dismissibleCount =
-        _notifications.where((n) => n.isDismissible).length;
+    final dismissibleCount = _notifications
+        .where((n) => n.isDismissible)
+        .length;
     if (dismissibleCount == 0) return;
 
     final confirmed = await showDialog<bool>(
@@ -250,15 +252,12 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final dateStr = AppDateUtils.formatDateTime(item.publishedAt.toLocal());
-    final text = InboxPresenter.present(item, l10n) ?? InboxText(item.title, item.body);
+    final text =
+        InboxPresenter.present(item, l10n) ?? InboxText(item.title, item.body);
     final title = text.title;
 
-    showModalBottomSheet<void>(
+    showDesktopDialog<void>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) {
         return Padding(
           padding: EdgeInsetsDirectional.only(
@@ -354,9 +353,7 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
     Navigator.of(ctx).pop();
     final lower = actionUrl.toLowerCase().trim();
 
-    if (lower == 'open_about' ||
-        lower == 'about' ||
-        lower == 'app://about') {
+    if (lower == 'open_about' || lower == 'about' || lower == 'app://about') {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const AboutScreen()),
@@ -432,8 +429,9 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final unreadCount = _notifications.where((n) => !n.isRead).length;
-    final dismissibleCount =
-        _notifications.where((n) => n.isDismissible).length;
+    final dismissibleCount = _notifications
+        .where((n) => n.isDismissible)
+        .length;
 
     return Scaffold(
       appBar: _isSelectionMode
@@ -492,8 +490,11 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                       enabled: dismissibleCount > 0,
                       child: Row(
                         children: [
-                          Icon(Icons.delete_sweep_outlined,
-                              size: 20, color: theme.colorScheme.error),
+                          Icon(
+                            Icons.delete_sweep_outlined,
+                            size: 20,
+                            color: theme.colorScheme.error,
+                          ),
                           const SizedBox(width: 8),
                           Text(
                             l10n.deleteAll,
@@ -510,158 +511,158 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _notifications.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.mark_email_read_outlined,
+                        size: 72,
+                        color: theme.colorScheme.outline,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.noNotifications,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        onPressed: _sync,
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: Text(l10n.retry),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: _sync,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: _notifications.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final item = _notifications[index];
+                    final dateStr = AppDateUtils.formatDate(
+                      item.publishedAt.toLocal(),
+                    );
+
+                    final isSelected = _selectedIds.contains(item.serverId);
+
+                    final tile = ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      selected: isSelected,
+                      selectedTileColor: theme.colorScheme.primary.withAlpha(
+                        20,
+                      ),
+                      tileColor: item.isRead
+                          ? null
+                          : theme.colorScheme.primaryContainer.withAlpha(25),
+                      leading: _isSelectionMode
+                          ? Checkbox(
+                              value: isSelected,
+                              onChanged: item.isDismissible
+                                  ? (_) => _toggleSelection(item)
+                                  : null,
+                            )
+                          : null,
+                      title: Row(
                         children: [
-                          Icon(
-                            Icons.mark_email_read_outlined,
-                            size: 72,
-                            color: theme.colorScheme.outline,
+                          Expanded(
+                            child: Text(
+                              InboxPresenter.present(item, l10n)?.title ??
+                                  item.title,
+                              style: TextStyle(
+                                fontWeight: item.isRead
+                                    ? FontWeight.normal
+                                    : FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          const SizedBox(height: 16),
+                          if (!item.isRead) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 4),
                           Text(
-                            l10n.noNotifications,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyLarge?.copyWith(
+                            InboxPresenter.present(item, l10n)?.body ??
+                                item.body,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          OutlinedButton.icon(
-                            onPressed: _sync,
-                            icon: const Icon(Icons.refresh, size: 18),
-                            label: Text(l10n.retry),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Text(
+                                dateStr,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.outline,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ),
-                  )
-                : RefreshIndicator(
-                    onRefresh: _sync,
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: _notifications.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final item = _notifications[index];
-                        final dateStr =
-                            AppDateUtils.formatDate(item.publishedAt.toLocal());
-
-                        final isSelected =
-                            _selectedIds.contains(item.serverId);
-
-                        final tile = ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 6,
-                          ),
-                          selected: isSelected,
-                          selectedTileColor:
-                              theme.colorScheme.primary.withAlpha(20),
-                          tileColor: item.isRead
-                              ? null
-                              : theme.colorScheme.primaryContainer.withAlpha(25),
-                          leading: _isSelectionMode
-                              ? Checkbox(
-                                  value: isSelected,
-                                  onChanged: item.isDismissible
-                                      ? (_) => _toggleSelection(item)
-                                      : null,
-                                )
-                              : null,
-                          title: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  InboxPresenter.present(item, l10n)?.title ??
-                                      item.title,
-                                  style: TextStyle(
-                                    fontWeight: item.isRead
-                                        ? FontWeight.normal
-                                        : FontWeight.bold,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (!item.isRead) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.primary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 4),
-                              Text(
-                                InboxPresenter.present(item, l10n)?.body ??
-                                    item.body,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Text(
-                                    dateStr,
-                                    style:
-                                        theme.textTheme.labelSmall?.copyWith(
-                                      color: theme.colorScheme.outline,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          trailing: _isSelectionMode
-                              ? null
-                              : Icon(AppIcons.chevronForward(context), size: 20),
-                          onTap: () {
-                            if (_isSelectionMode) {
-                              _toggleSelection(item);
-                            } else {
-                              _openDetail(item);
-                            }
-                          },
-                          onLongPress: () => _toggleSelection(item),
-                        );
-
-                        if (!item.isDismissible) {
-                          return tile;
+                      trailing: _isSelectionMode
+                          ? null
+                          : Icon(AppIcons.chevronForward(context), size: 20),
+                      onTap: () {
+                        if (_isSelectionMode) {
+                          _toggleSelection(item);
+                        } else {
+                          _openDetail(item);
                         }
-
-                        return Dismissible(
-                          key: ValueKey('notif_${item.serverId}'),
-                          direction: DismissDirection.endToStart,
-                          background: Container(
-                            color: theme.colorScheme.error,
-                            alignment: AlignmentDirectional.centerEnd,
-                            padding: const EdgeInsetsDirectional.only(end: 20),
-                            child: Icon(
-                              Icons.delete_outline,
-                              color: theme.colorScheme.onError,
-                            ),
-                          ),
-                          onDismissed: (_) => _deleteSingle(item),
-                          child: tile,
-                        );
                       },
-                    ),
-                  ),
+                      onLongPress: () => _toggleSelection(item),
+                    );
+
+                    if (!item.isDismissible) {
+                      return tile;
+                    }
+
+                    return Dismissible(
+                      key: ValueKey('notif_${item.serverId}'),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        color: theme.colorScheme.error,
+                        alignment: AlignmentDirectional.centerEnd,
+                        padding: const EdgeInsetsDirectional.only(end: 20),
+                        child: Icon(
+                          Icons.delete_outline,
+                          color: theme.colorScheme.onError,
+                        ),
+                      ),
+                      onDismissed: (_) => _deleteSingle(item),
+                      child: tile,
+                    );
+                  },
+                ),
+              ),
       ),
     );
   }

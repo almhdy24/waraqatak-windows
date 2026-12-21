@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -839,10 +840,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     AppLocalizations l10n, [
     VoidCallback? refresh,
   ]) async {
-    await showModalBottomSheet<void>(
+    await showDesktopDialog<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (ctx) {
         return Padding(
           padding: EdgeInsets.only(
@@ -857,8 +856,9 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
             children: [
               Text(
                 l10n.customer,
-                style: Theme.of(ctx).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(
+                  ctx,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               ContactAutocompleteField(
@@ -1234,8 +1234,9 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
           : 0.0;
       HapticFeedback.mediumImpact();
       if (MediaQuery.sizeOf(context).width < twoPaneMinWidth) {
-        Navigator.of(context)
-            .popUntil((r) => r is! PopupRoute); // close cart sheet
+        Navigator.of(
+          context,
+        ).popUntil((r) => r is! PopupRoute); // close cart sheet
       }
       final isCredit = received != null && received < total;
       final paidAmount = isCredit ? math.max(0.0, received) : total;
@@ -1497,7 +1498,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     );
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            _searchFocus.requestFocus,
       },
       child: view,
     );
@@ -1704,8 +1706,9 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                     final showImages =
                         QuickSaleSettings.instance.showProductImages;
                     final isGrid = QuickSaleSettings.instance.isGridLayout;
-                    final textScale = MediaQuery.textScalerOf(context)
-                        .scale(1.0);
+                    final textScale = MediaQuery.textScalerOf(
+                      context,
+                    ).scale(1.0);
                     final tileHeight = posTileExtent(
                       showImage: showImages,
                       textScale: textScale,
@@ -1884,11 +1887,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
   }
 
   Future<void> _openCartSheet(AppLocalizations l10n) {
-    return showModalBottomSheet<void>(
+    return showDesktopDialog<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),

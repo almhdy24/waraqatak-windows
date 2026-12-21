@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
@@ -252,50 +253,52 @@ class _ChartOfAccountsScreenState extends State<ChartOfAccountsScreen> {
       screenType: ChartOfAccountsScreen,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.manageAccounts), centerTitle: true),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _loading ? null : _add,
-          icon: const Icon(Icons.add),
-          label: Text(l10n.addAccount),
-        ),
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null
-              ? AppErrorState(message: _error!, onRetry: _load)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-                  children: [
-                    for (final a in _rows)
-                      ListTile(
-                        leading: Text(
-                          a.code,
-                          style: TextStyle(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.bold,
+        body: DesktopBody(
+          action: DesktopAction(
+            onPressed: _loading ? null : _add,
+            icon: const Icon(Icons.add),
+            label: Text(l10n.addAccount),
+          ),
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null
+                ? AppErrorState(message: _error!, onRetry: _load)
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+                    children: [
+                      for (final a in _rows)
+                        ListTile(
+                          leading: Text(
+                            a.code,
+                            style: TextStyle(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
+                          title: Text(
+                            a.isSystem
+                                ? l10n.accountName(a.code)
+                                : a.name(l10n.isArabic),
+                            style: a.isActive
+                                ? null
+                                : TextStyle(color: scheme.outline),
+                          ),
+                          subtitle: Text(
+                            [
+                              _typeName(a.type, l10n),
+                              if (a.isSystem) l10n.systemAccountBadge,
+                              if (!a.isActive) l10n.inactive,
+                            ].join(' · '),
+                          ),
+                          trailing: a.isSystem
+                              ? const Icon(Icons.lock_outline, size: 18)
+                              : const Icon(Icons.edit_outlined, size: 18),
+                          onTap: a.isSystem ? null : () => _edit(a),
                         ),
-                        title: Text(
-                          a.isSystem
-                              ? l10n.accountName(a.code)
-                              : a.name(l10n.isArabic),
-                          style: a.isActive
-                              ? null
-                              : TextStyle(color: scheme.outline),
-                        ),
-                        subtitle: Text(
-                          [
-                            _typeName(a.type, l10n),
-                            if (a.isSystem) l10n.systemAccountBadge,
-                            if (!a.isActive) l10n.inactive,
-                          ].join(' · '),
-                        ),
-                        trailing: a.isSystem
-                            ? const Icon(Icons.lock_outline, size: 18)
-                            : const Icon(Icons.edit_outlined, size: 18),
-                        onTap: a.isSystem ? null : () => _edit(a),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );

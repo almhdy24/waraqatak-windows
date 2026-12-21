@@ -1,3 +1,4 @@
+import 'package:warqatek/widgets/desktop_controls.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -143,7 +144,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
 
       // Open the record payment bottom sheet
-      final fab = find.byType(FloatingActionButton);
+      final fab = find.byType(DesktopAction);
       expect(fab, findsOneWidget);
       await tester.tap(fab);
       await tester.pump();
@@ -156,7 +157,7 @@ void main() {
 
       // Find the submit button inside the bottom sheet
       final submitPaymentBtn = find.descendant(
-        of: find.byType(BottomSheet),
+        of: find.byType(Dialog),
         matching: find.widgetWithText(FilledButton, l10n.recordPayment),
       );
       expect(submitPaymentBtn, findsOneWidget);

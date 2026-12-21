@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import '../utils/format_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -368,12 +369,8 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
 
-    showModalBottomSheet(
+    showDesktopDialog(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.fromLTRB(
           20,
@@ -1855,18 +1852,9 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
     final records = await _fetchRecordDetails(db, entityType, ids, l10n);
     if (!mounted) return;
 
-    await showModalBottomSheet<void>(
+    await showDesktopDialog<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        minChildSize: 0.35,
-        maxChildSize: 0.9,
-        expand: false,
+      builder: (ctx) => DesktopPanel(
         builder: (sheetCtx, scrollCtrl) => Column(
           children: [
             const SizedBox(height: 10),

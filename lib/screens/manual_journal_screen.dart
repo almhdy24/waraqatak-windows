@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
@@ -118,70 +119,73 @@ class _ManualJournalScreenState extends State<ManualJournalScreen> {
       screenType: ManualJournalScreen,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.manualJournal)),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _new,
-          icon: const Icon(Icons.add),
-          label: Text(l10n.newManualEntry),
-        ),
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null
-              ? AppErrorState(message: _error!, onRetry: _load)
-              : _rows.isEmpty
-              ? AppEmptyState(
-                  icon: Icons.menu_book_outlined,
-                  title: l10n.noManualEntries,
-                  actionLabel: l10n.newManualEntry,
-                  onAction: _new,
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                  children: [
-                    for (final r in _rows)
-                      Card(
-                        elevation: 0,
-                        child: ExpansionTile(
-                          title: Text(l10n.systemMemo(r.memo)),
-                          subtitle: Text(
-                            [
-                              FormatUtils.formatDate(r.date),
-                              _m(r.totalMinor),
-                              if (r.reversesId != null)
-                                '${l10n.reversalOf} #${r.reversesId}',
-                              if (r.reversedById != null) l10n.reversedLabel,
-                            ].join(' · '),
-                          ),
-                          children: [
-                            for (final l in r.lines)
-                              ListTile(
-                                dense: true,
-                                title: Text(
-                                  '${l.accountCode} ${l10n.accountName(l.accountCode)}',
-                                ),
-                                trailing: Text(
-                                  l.debitMinor > 0
-                                      ? '${l10n.debit} ${_m(l.debitMinor)}'
-                                      : '${l10n.credit} ${_m(l.creditMinor)}',
-                                  style: TextStyle(
-                                    color: scheme.onSurfaceVariant,
+        body: DesktopBody(
+          action: DesktopAction(
+            onPressed: _new,
+            icon: const Icon(Icons.add),
+            label: Text(l10n.newManualEntry),
+          ),
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null
+                ? AppErrorState(message: _error!, onRetry: _load)
+                : _rows.isEmpty
+                ? AppEmptyState(
+                    icon: Icons.menu_book_outlined,
+                    title: l10n.noManualEntries,
+                    actionLabel: l10n.newManualEntry,
+                    onAction: _new,
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                    children: [
+                      for (final r in _rows)
+                        Card(
+                          elevation: 0,
+                          child: ExpansionTile(
+                            title: Text(l10n.systemMemo(r.memo)),
+                            subtitle: Text(
+                              [
+                                FormatUtils.formatDate(r.date),
+                                _m(r.totalMinor),
+                                if (r.reversesId != null)
+                                  '${l10n.reversalOf} #${r.reversesId}',
+                                if (r.reversedById != null) l10n.reversedLabel,
+                              ].join(' · '),
+                            ),
+                            children: [
+                              for (final l in r.lines)
+                                ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    '${l.accountCode} ${l10n.accountName(l.accountCode)}',
+                                  ),
+                                  trailing: Text(
+                                    l.debitMinor > 0
+                                        ? '${l10n.debit} ${_m(l.debitMinor)}'
+                                        : '${l10n.credit} ${_m(l.creditMinor)}',
+                                    style: TextStyle(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            if (r.reversesId == null && r.reversedById == null)
-                              Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: TextButton.icon(
-                                  icon: const Icon(Icons.undo),
-                                  label: Text(l10n.reverseEntry),
-                                  onPressed: () => _reverse(r),
+                              if (r.reversesId == null &&
+                                  r.reversedById == null)
+                                Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: TextButton.icon(
+                                    icon: const Icon(Icons.undo),
+                                    label: Text(l10n.reverseEntry),
+                                    onPressed: () => _reverse(r),
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
@@ -251,10 +255,8 @@ class _ManualEntryFormScreenState extends State<ManualEntryFormScreen> {
 
   Future<void> _pickAccount(_LineCtl line) async {
     final l10n = AppLocalizations.of(context);
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showDesktopDialog<String>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
       builder: (ctx) => _AccountPickerSheet(
         accounts: _accounts,
         nameOf: l10n.accountName,

@@ -1,6 +1,7 @@
 /// Screen for managing exchange rates, rounding rule, and reference currency definitions.
 library;
 
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../database/database_helper.dart';
@@ -301,12 +302,8 @@ class _ExchangeRatesScreenState extends State<ExchangeRatesScreen> {
         .where((c) => c.code != baseCode && !existingCodes.contains(c.code))
         .toList();
 
-    await showModalBottomSheet<void>(
+    await showDesktopDialog<void>(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (sheetCtx) => _AddCurrencySheet(
         baseSymbol: _baseSymbol,
         availableBuiltIn: availableBuiltIn,
@@ -458,97 +455,101 @@ class _ExchangeRatesScreenState extends State<ExchangeRatesScreen> {
               ),
             ],
           ),
-          body: ResponsiveCenter(
-            maxWidth: 700,
-            child: Padding(
-              padding: const EdgeInsets.all(AppDesignTokens.space16),
-              child: ListView(
-                children: [
-                  // Rounding settings card
-                  Card(
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.outlineVariant,
+          body: DesktopBody(
+            action: DesktopAction(
+              onPressed: _showAddCurrencySheet,
+              icon: const Icon(Icons.add),
+              label: Text(l10n.addCurrency),
+            ),
+            child: ResponsiveCenter(
+              maxWidth: 700,
+              child: Padding(
+                padding: const EdgeInsets.all(AppDesignTokens.space16),
+                child: ListView(
+                  children: [
+                    // Rounding settings card
+                    Card(
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
                       ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.roundingRule,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 8),
-                          DropdownButtonFormField<int>(
-                            key: ValueKey('rounding_dropdown_$_rounding'),
-                            initialValue: _rounding,
-                            items: [
-                              DropdownMenuItem(
-                                value: 0,
-                                child: Text(l10n.roundingNone),
-                              ),
-                              const DropdownMenuItem(
-                                value: 1,
-                                child: Text('1'),
-                              ),
-                              const DropdownMenuItem(
-                                value: 5,
-                                child: Text('5'),
-                              ),
-                              const DropdownMenuItem(
-                                value: 10,
-                                child: Text('10'),
-                              ),
-                              const DropdownMenuItem(
-                                value: 50,
-                                child: Text('50'),
-                              ),
-                              const DropdownMenuItem(
-                                value: 100,
-                                child: Text('100'),
-                              ),
-                            ],
-                            onChanged: _onRoundingChanged,
-                            decoration: const InputDecoration(
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.roundingRule,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<int>(
+                              key: ValueKey('rounding_dropdown_$_rounding'),
+                              initialValue: _rounding,
+                              items: [
+                                DropdownMenuItem(
+                                  value: 0,
+                                  child: Text(l10n.roundingNone),
+                                ),
+                                const DropdownMenuItem(
+                                  value: 1,
+                                  child: Text('1'),
+                                ),
+                                const DropdownMenuItem(
+                                  value: 5,
+                                  child: Text('5'),
+                                ),
+                                const DropdownMenuItem(
+                                  value: 10,
+                                  child: Text('10'),
+                                ),
+                                const DropdownMenuItem(
+                                  value: 50,
+                                  child: Text('50'),
+                                ),
+                                const DropdownMenuItem(
+                                  value: 100,
+                                  child: Text('100'),
+                                ),
+                              ],
+                              onChanged: _onRoundingChanged,
+                              decoration: const InputDecoration(
+                                border: OutlineInputBorder(),
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
 
-                  // Rates list
-                  if (_rates.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 32),
-                      child: AppEmptyState(
-                        icon: Icons.currency_exchange,
-                        title: l10n.exchangeRates,
-                        description: l10n.exchangeRatesDesc,
+                    // Rates list
+                    if (_rates.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 32),
+                        child: AppEmptyState(
+                          icon: Icons.currency_exchange,
+                          title: l10n.exchangeRates,
+                          description: l10n.exchangeRatesDesc,
+                        ),
+                      )
+                    else
+                      ..._rates.map(
+                        (rate) => _buildRateTile(context, rate, l10n),
                       ),
-                    )
-                  else
-                    ..._rates.map(
-                      (rate) => _buildRateTile(context, rate, l10n),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: _showAddCurrencySheet,
-            icon: const Icon(Icons.add),
-            label: Text(l10n.addCurrency),
           ),
         ),
 

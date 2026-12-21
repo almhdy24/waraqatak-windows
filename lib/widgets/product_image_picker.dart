@@ -1,3 +1,4 @@
+import 'desktop_controls.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -156,7 +157,7 @@ class _ProductImagePickerState extends State<ProductImagePicker> {
     final hasImage =
         widget.imagePath != null && widget.imagePath!.trim().isNotEmpty;
 
-    showModalBottomSheet<void>(
+    showDesktopDialog<void>(
       context: context,
       builder: (sheetCtx) => SafeArea(
         child: Column(

@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:pdf/widgets.dart' as pw;
@@ -112,13 +113,8 @@ class _StockMovementsScreenState extends State<StockMovementsScreen> {
     }
     if (!mounted) return;
 
-    final result = await showModalBottomSheet<_ProductPickerResult?>(
+    final result = await showDesktopDialog<_ProductPickerResult?>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (ctx) {
         String query = '';
         return StatefulBuilder(
@@ -133,11 +129,7 @@ class _StockMovementsScreenState extends State<StockMovementsScreen> {
                   }).toList();
 
             final cs = Theme.of(ctx).colorScheme;
-            return DraggableScrollableSheet(
-              initialChildSize: 0.7,
-              minChildSize: 0.4,
-              maxChildSize: 0.9,
-              expand: false,
+            return DesktopPanel(
               builder: (_, scrollController) {
                 return Column(
                   children: [

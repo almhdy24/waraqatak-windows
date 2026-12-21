@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../database/database_helper.dart';
@@ -258,79 +259,82 @@ class _CustomersScreenState extends State<CustomersScreen>
           ],
         ),
       ),
-      body: MasterDetailLayout(
-        detail: _selected == null
-            ? null
-            : CustomerDetailScreen(
-                key: ValueKey('contact_pane_${_selected!.id}'),
-                contact: _selected!,
-                onChanged: _load,
-              ),
-        placeholder: AppEmptyState(
-          icon: Icons.people_alt_outlined,
-          title: l10n.selectContactToView,
+      body: DesktopBody(
+        action: DesktopAction(
+          onPressed: () => _openForm(),
+          icon: const Icon(Icons.person_add_outlined),
+          label: Text(
+            _tabCtrl.index == 0 ? l10n.addCustomer : l10n.addSupplier,
+          ),
         ),
-        masterBuilder: (context, twoPane) {
-          _twoPane = twoPane;
-          return ResponsiveCenter(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: AppSearchBar(
-                          focusNode: widget.searchFocus,
-                          hintText: l10n.search,
-                          onChanged: (v) {
-                            _query = v;
+        child: MasterDetailLayout(
+          detail: _selected == null
+              ? null
+              : CustomerDetailScreen(
+                  key: ValueKey('contact_pane_${_selected!.id}'),
+                  contact: _selected!,
+                  onChanged: _load,
+                ),
+          placeholder: AppEmptyState(
+            icon: Icons.people_alt_outlined,
+            title: l10n.selectContactToView,
+          ),
+          masterBuilder: (context, twoPane) {
+            _twoPane = twoPane;
+            return ResponsiveCenter(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: AppSearchBar(
+                            focusNode: widget.searchFocus,
+                            hintText: l10n.search,
+                            onChanged: (v) {
+                              _query = v;
+                              _load();
+                            },
+                            onClear: () {
+                              _query = '';
+                              _load();
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilterChip(
+                          label: Text(
+                            l10n.activeOnly,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          selected: _activeOnly,
+                          onSelected: (v) {
+                            setState(() => _activeOnly = v);
                             _load();
                           },
-                          onClear: () {
-                            _query = '';
-                            _load();
-                          },
+                          // UX-1 X-14: full 48 dp target.
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilterChip(
-                        label: Text(
-                          l10n.activeOnly,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        selected: _activeOnly,
-                        onSelected: (v) {
-                          setState(() => _activeOnly = v);
-                          _load();
-                        },
-                        // UX-1 X-14: full 48 dp target.
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                if (_isLoading && _contacts != null)
-                  const LinearProgressIndicator(minHeight: 2),
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabCtrl,
-                    children: [
-                      _buildList(context, l10n),
-                      _buildList(context, l10n),
-                    ],
+                  if (_isLoading && _contacts != null)
+                    const LinearProgressIndicator(minHeight: 2),
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabCtrl,
+                      children: [
+                        _buildList(context, l10n),
+                        _buildList(context, l10n),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'fab_customers',
-        onPressed: () => _openForm(),
-        icon: const Icon(Icons.person_add_outlined),
-        label: Text(_tabCtrl.index == 0 ? l10n.addCustomer : l10n.addSupplier),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

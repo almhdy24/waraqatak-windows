@@ -1,3 +1,4 @@
+import 'desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
@@ -54,11 +55,8 @@ class NewDocumentSheet {
       trailing: trailing,
       onTap: onTap,
     );
-    return showModalBottomSheet(
+    return showDesktopDialog(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (ctx) {
         void pick(Future<void> Function() action) {
           Navigator.pop(ctx);

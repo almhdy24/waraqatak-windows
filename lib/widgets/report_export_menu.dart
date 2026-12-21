@@ -1,3 +1,4 @@
+import 'desktop_controls.dart';
 import 'package:flutter/material.dart';
 import '../localization/app_localizations.dart';
 import '../services/access/access_guard.dart';
@@ -67,11 +68,8 @@ class ReportExportMenu {
     final l10n = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
 
-    await showModalBottomSheet<void>(
+    await showDesktopDialog<void>(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),

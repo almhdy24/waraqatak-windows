@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../database/database_helper.dart';
@@ -175,81 +176,83 @@ class _OrdersScreenState extends State<OrdersScreen> {
       screenType: OrdersScreen,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.ordersTitle)),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _create,
-          icon: const Icon(Icons.add),
-          label: Text(l10n.newOrder),
-        ),
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null
-              ? AppErrorState(message: _error!, onRetry: _load)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                  children: [
-                    Text(
-                      l10n.ordersHint,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (final k in OrderKinds.all)
-                          ChoiceChip(
-                            label: Text(l10n.orderKindLabel(k)),
-                            selected: _kind == k,
-                            onSelected: (s) {
-                              _kind = s ? k : null;
-                              _load();
-                            },
-                          ),
-                      ],
-                    ),
-                    for (final o in _rows)
-                      ListTile(
-                        title: Text(
-                          '${o.number} · ${l10n.orderKindLabel(o.kind)}',
-                        ),
-                        subtitle: Text(
-                          '${FormatUtils.formatDate(o.date)} · '
-                          '${l10n.orderStatusLabel(o.status)} · '
-                          '${FormatUtils.formatMoney(o.total)}',
-                        ),
-                        trailing: o.status != 'open'
-                            ? null
-                            : PopupMenuButton<String>(
-                                onSelected: (a) => _run(() async {
-                                  if (a == 'convert') {
-                                    await OrderDocumentService.convert(o.id);
-                                  } else if (a == 'fulfil') {
-                                    await OrderDocumentService.toFulfilment(
-                                      o.id,
-                                    );
-                                  } else {
-                                    await OrderDocumentService.cancel(o.id);
-                                  }
-                                }),
-                                itemBuilder: (_) => [
-                                  PopupMenuItem(
-                                    value: 'convert',
-                                    child: Text(l10n.convertToDraft),
-                                  ),
-                                  if (o.kind == OrderKinds.salesOrder ||
-                                      o.kind == OrderKinds.purchaseOrder)
-                                    PopupMenuItem(
-                                      value: 'fulfil',
-                                      child: Text(l10n.toFulfilment),
-                                    ),
-                                  PopupMenuItem(
-                                    value: 'cancel',
-                                    child: Text(l10n.cancel),
-                                  ),
-                                ],
-                              ),
+        body: DesktopBody(
+          action: DesktopAction(
+            onPressed: _create,
+            icon: const Icon(Icons.add),
+            label: Text(l10n.newOrder),
+          ),
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null
+                ? AppErrorState(message: _error!, onRetry: _load)
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                    children: [
+                      Text(
+                        l10n.ordersHint,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                  ],
-                ),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final k in OrderKinds.all)
+                            ChoiceChip(
+                              label: Text(l10n.orderKindLabel(k)),
+                              selected: _kind == k,
+                              onSelected: (s) {
+                                _kind = s ? k : null;
+                                _load();
+                              },
+                            ),
+                        ],
+                      ),
+                      for (final o in _rows)
+                        ListTile(
+                          title: Text(
+                            '${o.number} · ${l10n.orderKindLabel(o.kind)}',
+                          ),
+                          subtitle: Text(
+                            '${FormatUtils.formatDate(o.date)} · '
+                            '${l10n.orderStatusLabel(o.status)} · '
+                            '${FormatUtils.formatMoney(o.total)}',
+                          ),
+                          trailing: o.status != 'open'
+                              ? null
+                              : PopupMenuButton<String>(
+                                  onSelected: (a) => _run(() async {
+                                    if (a == 'convert') {
+                                      await OrderDocumentService.convert(o.id);
+                                    } else if (a == 'fulfil') {
+                                      await OrderDocumentService.toFulfilment(
+                                        o.id,
+                                      );
+                                    } else {
+                                      await OrderDocumentService.cancel(o.id);
+                                    }
+                                  }),
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(
+                                      value: 'convert',
+                                      child: Text(l10n.convertToDraft),
+                                    ),
+                                    if (o.kind == OrderKinds.salesOrder ||
+                                        o.kind == OrderKinds.purchaseOrder)
+                                      PopupMenuItem(
+                                        value: 'fulfil',
+                                        child: Text(l10n.toFulfilment),
+                                      ),
+                                    PopupMenuItem(
+                                      value: 'cancel',
+                                      child: Text(l10n.cancel),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );

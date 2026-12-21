@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -199,86 +200,90 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
               ),
           ],
         ),
-        floatingActionButton: canEdit
-            ? FloatingActionButton.extended(
-                onPressed: () => _edit(null),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.budgetSetAnnual),
-              )
-            : null,
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null || r == null
-              ? AppErrorState(message: _error ?? '', onRetry: _load)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                  children: [
-                    Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.chevron_left),
-                          onPressed: () {
-                            setState(() => _year--);
-                            _load();
-                          },
-                        ),
-                        Text('$_year'),
-                        IconButton(
-                          icon: const Icon(Icons.chevron_right),
-                          onPressed: () {
-                            setState(() => _year++);
-                            _load();
-                          },
-                        ),
-                        const Spacer(),
-                        DropdownButton<int>(
-                          value: _to,
-                          items: [
-                            for (var m = 1; m <= 12; m++)
-                              DropdownMenuItem(
-                                value: m,
-                                child: Text(l10n.budgetThroughMonth('$m')),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            if (v == null) return;
-                            setState(() {
-                              _to = v;
-                              if (_from > v) _from = 1;
-                            });
-                            _load();
-                          },
-                        ),
-                      ],
-                    ),
-                    ListTile(
-                      title: Text(l10n.budgetProfit),
-                      subtitle: Text(
-                        '${l10n.budgetLabel} ${_m(r.budgetProfitMinor)} · '
-                        '${l10n.actualLabel} ${_m(r.actualProfitMinor)}',
+        body: DesktopBody(
+          action: canEdit
+              ? DesktopAction(
+                  onPressed: () => _edit(null),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.budgetSetAnnual),
+                )
+              : null,
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null || r == null
+                ? AppErrorState(message: _error ?? '', onRetry: _load)
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                    children: [
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.chevron_left),
+                            onPressed: () {
+                              setState(() => _year--);
+                              _load();
+                            },
+                          ),
+                          Text('$_year'),
+                          IconButton(
+                            icon: const Icon(Icons.chevron_right),
+                            onPressed: () {
+                              setState(() => _year++);
+                              _load();
+                            },
+                          ),
+                          const Spacer(),
+                          DropdownButton<int>(
+                            value: _to,
+                            items: [
+                              for (var m = 1; m <= 12; m++)
+                                DropdownMenuItem(
+                                  value: m,
+                                  child: Text(l10n.budgetThroughMonth('$m')),
+                                ),
+                            ],
+                            onChanged: (v) {
+                              if (v == null) return;
+                              setState(() {
+                                _to = v;
+                                if (_from > v) _from = 1;
+                              });
+                              _load();
+                            },
+                          ),
+                        ],
                       ),
-                    ),
-                    for (final x in r.rows)
                       ListTile(
-                        dense: true,
-                        onTap: canEdit ? () => _edit(x.accountCode) : null,
-                        title: Text(
-                          '${x.accountCode} ${l10n.accountName(x.accountCode)}',
-                        ),
+                        title: Text(l10n.budgetProfit),
                         subtitle: Text(
-                          '${l10n.budgetLabel} ${_m(x.budgetMinor)} · '
-                          '${l10n.actualLabel} ${_m(x.actualMinor)}',
+                          '${l10n.budgetLabel} ${_m(r.budgetProfitMinor)} · '
+                          '${l10n.actualLabel} ${_m(r.actualProfitMinor)}',
                         ),
-                        trailing: Text(
-                          _m(x.varianceMinor),
-                          style: TextStyle(
-                            color: x.favourable ? scheme.primary : scheme.error,
+                      ),
+                      for (final x in r.rows)
+                        ListTile(
+                          dense: true,
+                          onTap: canEdit ? () => _edit(x.accountCode) : null,
+                          title: Text(
+                            '${x.accountCode} ${l10n.accountName(x.accountCode)}',
+                          ),
+                          subtitle: Text(
+                            '${l10n.budgetLabel} ${_m(x.budgetMinor)} · '
+                            '${l10n.actualLabel} ${_m(x.actualMinor)}',
+                          ),
+                          trailing: Text(
+                            _m(x.varianceMinor),
+                            style: TextStyle(
+                              color: x.favourable
+                                  ? scheme.primary
+                                  : scheme.error,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );

@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
@@ -139,26 +140,32 @@ class _ChequesScreenState extends State<ChequesScreen> {
       screenType: ChequesScreen,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.cheques), centerTitle: true),
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'fab_add_cheque',
-          onPressed: _add,
-          icon: const Icon(Icons.add),
-          label: Text(l10n.addCheque),
-        ),
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null
-              ? AppErrorState(message: _error!, onRetry: _load)
-              : _rows.isEmpty
-              ? AppEmptyState(icon: Icons.money_outlined, title: l10n.noCheques)
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.all(AppDesignTokens.space16),
-                    children: [for (final c in _rows) _tile(c, l10n, canClear)],
+        body: DesktopBody(
+          action: DesktopAction(
+            onPressed: _add,
+            icon: const Icon(Icons.add),
+            label: Text(l10n.addCheque),
+          ),
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null
+                ? AppErrorState(message: _error!, onRetry: _load)
+                : _rows.isEmpty
+                ? AppEmptyState(
+                    icon: Icons.money_outlined,
+                    title: l10n.noCheques,
+                  )
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(
+                      padding: const EdgeInsets.all(AppDesignTokens.space16),
+                      children: [
+                        for (final c in _rows) _tile(c, l10n, canClear),
+                      ],
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );

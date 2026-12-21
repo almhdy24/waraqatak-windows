@@ -1,3 +1,4 @@
+import 'package:warqatek/widgets/desktop_controls.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -103,20 +104,20 @@ void main() {
       for (int i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 100));
         await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
-        if (find.byType(FloatingActionButton).evaluate().isNotEmpty) break;
+        if (find.byType(DesktopAction).evaluate().isNotEmpty) break;
       }
 
       // Allow FAB entrance animation to complete
       await tester.pump(const Duration(milliseconds: 600));
 
       // Open Add Currency bottom sheet
-      final addFab = find.byType(FloatingActionButton);
+      final addFab = find.byType(DesktopAction);
       expect(addFab, findsOneWidget);
       await tester.tap(addFab);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
 
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
 
       // Verify built-in validation error when no built-in currency selected
       final saveBtn = find.widgetWithText(FilledButton, l10n.save);
@@ -124,7 +125,7 @@ void main() {
 
       // Fill a valid rate first
       final rateField = find.descendant(
-        of: find.byType(BottomSheet),
+        of: find.byType(Dialog),
         matching: find.widgetWithText(TextFormField, l10n.exchangeRate),
       );
       expect(rateField, findsOneWidget);
@@ -158,7 +159,7 @@ void main() {
 
       // Test invalid currency code (e.g. 1 letter)
       final codeField = find.descendant(
-        of: find.byType(BottomSheet),
+        of: find.byType(Dialog),
         matching: find.widgetWithText(TextFormField, l10n.currencyCode),
       );
       expect(codeField, findsOneWidget);

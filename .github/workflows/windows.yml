@@ -1,7 +1,7 @@
 name: Windows
 on:
   push:
-    branches: [feat/windows-cloud]
+    branches: [feat/windows-cloud, feat/windows-desktop-ux]
   pull_request:
   workflow_dispatch:
 permissions:

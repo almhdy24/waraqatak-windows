@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -185,76 +186,80 @@ class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
       screenType: BankReconciliationScreen,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.bankReconciliation)),
-        floatingActionButton: _account == null
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: _new,
-                icon: const Icon(Icons.add),
-                label: Text(l10n.newReconciliation),
-              ),
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null
-              ? AppErrorState(message: _error!, onRetry: _load)
-              : ListView(
-                  padding: const EdgeInsets.all(12),
-                  children: [
-                    DropdownButtonFormField<String>(
-                      initialValue: _account,
-                      decoration: InputDecoration(
-                        labelText: l10n.accountColumn,
-                      ),
-                      items: [
-                        for (final a in _accounts)
-                          DropdownMenuItem(
-                            value: a.code,
-                            child: Text('${a.code} ${a.name(isAr)}'),
-                          ),
-                      ],
-                      onChanged: (v) {
-                        _account = v;
-                        _load();
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    if (_sessions.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          l10n.noReconciliations,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    for (final s in _sessions)
-                      Card(
-                        elevation: 0,
-                        child: ListTile(
-                          leading: Icon(
-                            s.isOpen
-                                ? Icons.pending_actions_outlined
-                                : Icons.verified_outlined,
-                          ),
-                          title: Text(FormatUtils.formatDate(s.statementDate)),
-                          subtitle: Text(
-                            s.isOpen
-                                ? l10n.reconciliationOpen
-                                : l10n.reconciliationFinalized,
-                          ),
-                          trailing: Text(
-                            FormatUtils.formatMoney(
-                              MoneyUtils.fromMinorUnits(
-                                s.statementMinor,
-                                _digits,
-                              ),
-                              decimals: _digits,
-                            ),
-                          ),
-                          onTap: () => _openSession(s.id),
-                        ),
-                      ),
-                  ],
+        body: DesktopBody(
+          action: _account == null
+              ? null
+              : DesktopAction(
+                  onPressed: _new,
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.newReconciliation),
                 ),
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null
+                ? AppErrorState(message: _error!, onRetry: _load)
+                : ListView(
+                    padding: const EdgeInsets.all(12),
+                    children: [
+                      DropdownButtonFormField<String>(
+                        initialValue: _account,
+                        decoration: InputDecoration(
+                          labelText: l10n.accountColumn,
+                        ),
+                        items: [
+                          for (final a in _accounts)
+                            DropdownMenuItem(
+                              value: a.code,
+                              child: Text('${a.code} ${a.name(isAr)}'),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          _account = v;
+                          _load();
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      if (_sessions.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            l10n.noReconciliations,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      for (final s in _sessions)
+                        Card(
+                          elevation: 0,
+                          child: ListTile(
+                            leading: Icon(
+                              s.isOpen
+                                  ? Icons.pending_actions_outlined
+                                  : Icons.verified_outlined,
+                            ),
+                            title: Text(
+                              FormatUtils.formatDate(s.statementDate),
+                            ),
+                            subtitle: Text(
+                              s.isOpen
+                                  ? l10n.reconciliationOpen
+                                  : l10n.reconciliationFinalized,
+                            ),
+                            trailing: Text(
+                              FormatUtils.formatMoney(
+                                MoneyUtils.fromMinorUnits(
+                                  s.statementMinor,
+                                  _digits,
+                                ),
+                                decimals: _digits,
+                              ),
+                            ),
+                            onTap: () => _openSession(s.id),
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );

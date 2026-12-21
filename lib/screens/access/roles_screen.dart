@@ -1,3 +1,4 @@
+import '../../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import '../../database/access_dao.dart';
 import '../../localization/app_localizations.dart';
@@ -36,8 +37,8 @@ class _RolesScreenState extends State<RolesScreen> {
       final roles = await AccessAdminService.instance.getRoles();
       final permsMap = <String, Set<String>>{};
       for (final role in roles) {
-        permsMap[role.id] =
-            await AccessAdminService.instance.getRolePermissions(role.id);
+        permsMap[role.id] = await AccessAdminService.instance
+            .getRolePermissions(role.id);
       }
 
       if (!mounted) return;
@@ -58,13 +59,16 @@ class _RolesScreenState extends State<RolesScreen> {
     final isNew = role == null;
     final isOwnerRole = role?.id == AccessDao.ownerRoleId;
     final isSystem = role?.isSystem == true;
-    final isOwnerSession =
-        SessionManager.instance.currentUser?.isOwner == true;
+    final isOwnerSession = SessionManager.instance.currentUser?.isOwner == true;
     final canManageRoles = AccessGuard.can(PermissionRegistry.rolesManage);
     final actorPerms = SessionManager.instance.cachedPermissions;
     final isReadOnly = !canManageRoles || isSystem;
-    final roleDisplayName = role != null ? localizedRoleName(l10n, role.id, role.name) : '';
-    final roleDisplayDesc = role != null ? localizedRoleDescription(l10n, role.id, role.description) : '';
+    final roleDisplayName = role != null
+        ? localizedRoleName(l10n, role.id, role.name)
+        : '';
+    final roleDisplayDesc = role != null
+        ? localizedRoleDescription(l10n, role.id, role.description)
+        : '';
 
     final nameCtrl = TextEditingController(text: role?.name ?? '');
     final descCtrl = TextEditingController(text: role?.description ?? '');
@@ -72,33 +76,33 @@ class _RolesScreenState extends State<RolesScreen> {
       isOwnerRole ? PermissionRegistry.allKeys : (_rolePerms[role?.id] ?? {}),
     );
 
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showDesktopDialog<bool>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final byGroup = PermissionRegistry.byGroup;
 
-          return DraggableScrollableSheet(
-            initialChildSize: 0.9,
-            minChildSize: 0.5,
-            maxChildSize: 0.95,
-            expand: false,
+          return DesktopPanel(
             builder: (ctx, scrollController) {
               return Scaffold(
                 appBar: AppBar(
-                  title: Text(isNew
-                      ? l10n.addRole
-                      : (isSystem
-                          ? '$roleDisplayName (${l10n.isSystemRole})'
-                          : (isReadOnly ? roleDisplayName : l10n.editRole))),
+                  title: Text(
+                    isNew
+                        ? l10n.addRole
+                        : (isSystem
+                              ? '$roleDisplayName (${l10n.isSystemRole})'
+                              : (isReadOnly ? roleDisplayName : l10n.editRole)),
+                  ),
                   actions: [
                     if (!isReadOnly)
                       TextButton(
                         onPressed: () async {
                           if (nameCtrl.text.trim().isEmpty) {
-                            AppSnackBar.show(ctx, l10n.required,
-                                severity: AppSnackBarSeverity.error);
+                            AppSnackBar.show(
+                              ctx,
+                              l10n.required,
+                              severity: AppSnackBarSeverity.error,
+                            );
                             return;
                           }
                           try {
@@ -190,13 +194,13 @@ class _RolesScreenState extends State<RolesScreen> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                           side: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.6)),
+                            color: cs.outlineVariant.withValues(alpha: 0.6),
+                          ),
                         ),
                         child: ExpansionTile(
                           title: Text(
                             g.key.localizedLabel(l10n),
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Text(
                             '$groupGranted / ${perms.length}',
@@ -206,8 +210,7 @@ class _RolesScreenState extends State<RolesScreen> {
                             ),
                           ),
                           children: perms.map((perm) {
-                            final isGranted =
-                                selectedPerms.contains(perm.key);
+                            final isGranted = selectedPerms.contains(perm.key);
                             final actorHoldsPerm =
                                 isOwnerSession || actorPerms.contains(perm.key);
                             final canToggle = !isReadOnly && actorHoldsPerm;
@@ -217,19 +220,25 @@ class _RolesScreenState extends State<RolesScreen> {
                                 perm.localizedName(l10n),
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: canToggle ? null : cs.onSurface.withValues(alpha: 0.5),
+                                  color: canToggle
+                                      ? null
+                                      : cs.onSurface.withValues(alpha: 0.5),
                                 ),
                               ),
                               subtitle: actorHoldsPerm
                                   ? Text(
                                       perm.key,
                                       style: TextStyle(
-                                          fontSize: 11, color: cs.outline),
+                                        fontSize: 11,
+                                        color: cs.outline,
+                                      ),
                                     )
                                   : Text(
                                       l10n.cannotEditHeldPermissionsHelper,
                                       style: TextStyle(
-                                          fontSize: 11, color: cs.error),
+                                        fontSize: 11,
+                                        color: cs.error,
+                                      ),
                                     ),
                               value: isGranted,
                               enabled: canToggle,
@@ -298,83 +307,99 @@ class _RolesScreenState extends State<RolesScreen> {
     return ScreenAccessGate(
       screenType: RolesScreen,
       child: Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.rolesAndPermissions),
-        centerTitle: true,
-      ),
-      body: ResponsiveCenter(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView.builder(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                itemCount: _roles.length,
-                itemBuilder: (ctx, i) {
-                  final role = _roles[i];
-                  final isOwnerRole = role.id == AccessDao.ownerRoleId;
-                  final permCount = isOwnerRole
-                      ? PermissionRegistry.allKeys.length
-                      : (_rolePerms[role.id]?.length ?? 0);
+        appBar: AppBar(
+          title: Text(l10n.rolesAndPermissions),
+          centerTitle: true,
+        ),
+        body: DesktopBody(
+          action: canManageRoles
+              ? DesktopAction(
+                  icon: const Icon(Icons.add_moderator_outlined),
+                  label: Text(l10n.addRole),
+                  onPressed: () => _openRoleEditor(),
+                )
+              : null,
+          child: ResponsiveCenter(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    itemCount: _roles.length,
+                    itemBuilder: (ctx, i) {
+                      final role = _roles[i];
+                      final isOwnerRole = role.id == AccessDao.ownerRoleId;
+                      final permCount = isOwnerRole
+                          ? PermissionRegistry.allKeys.length
+                          : (_rolePerms[role.id]?.length ?? 0);
 
-                  return Card(
-                    elevation: 0,
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(
-                          color: cs.outlineVariant.withValues(alpha: 0.6)),
-                    ),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: role.isSystem
-                            ? cs.primaryContainer
-                            : cs.surfaceContainerHighest,
-                        child: Icon(
-                          isOwnerRole
-                              ? Icons.shield_rounded
-                              : Icons.admin_panel_settings_outlined,
-                          color: role.isSystem
-                              ? cs.onPrimaryContainer
-                              : cs.onSurfaceVariant,
+                      return Card(
+                        elevation: 0,
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(
+                            color: cs.outlineVariant.withValues(alpha: 0.6),
+                          ),
                         ),
-                      ),
-                      title: Text(
-                        localizedRoleName(l10n, role.id, role.name),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        isOwnerRole
-                            ? l10n.isSystemRole
-                            : (localizedRoleDescription(l10n, role.id, role.description).isNotEmpty
-                                ? localizedRoleDescription(l10n, role.id, role.description)
-                                : '$permCount ${l10n.rolesAndPermissions}'),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (!role.isSystem && canManageRoles)
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline, size: 20),
-                              tooltip: l10n.delete,
-                              onPressed: () => _handleDeleteRole(role),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: role.isSystem
+                                ? cs.primaryContainer
+                                : cs.surfaceContainerHighest,
+                            child: Icon(
+                              isOwnerRole
+                                  ? Icons.shield_rounded
+                                  : Icons.admin_panel_settings_outlined,
+                              color: role.isSystem
+                                  ? cs.onPrimaryContainer
+                                  : cs.onSurfaceVariant,
                             ),
-                          const Icon(Icons.chevron_right),
-                        ],
-                      ),
-                      onTap: () => _openRoleEditor(role: role),
-                    ),
-                  );
-                },
-              ),
+                          ),
+                          title: Text(
+                            localizedRoleName(l10n, role.id, role.name),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            isOwnerRole
+                                ? l10n.isSystemRole
+                                : (localizedRoleDescription(
+                                        l10n,
+                                        role.id,
+                                        role.description,
+                                      ).isNotEmpty
+                                      ? localizedRoleDescription(
+                                          l10n,
+                                          role.id,
+                                          role.description,
+                                        )
+                                      : '$permCount ${l10n.rolesAndPermissions}'),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!role.isSystem && canManageRoles)
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 20,
+                                  ),
+                                  tooltip: l10n.delete,
+                                  onPressed: () => _handleDeleteRole(role),
+                                ),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
+                          onTap: () => _openRoleEditor(role: role),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
       ),
-      floatingActionButton: canManageRoles
-          ? FloatingActionButton.extended(
-              icon: const Icon(Icons.add_moderator_outlined),
-              label: Text(l10n.addRole),
-              onPressed: () => _openRoleEditor(),
-            )
-          : null,
-    ),
     );
   }
 }

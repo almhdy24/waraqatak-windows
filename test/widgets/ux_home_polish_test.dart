@@ -215,7 +215,7 @@ void main() {
     return icons.first.color!;
   }
 
-  testWidgets('new invoice FAB is shown and never covers the last block', (
+  testWidgets('new invoice toolbar is shown and never covers the last block', (
     tester,
   ) async {
     await _pumpHome(tester);
@@ -238,8 +238,8 @@ void main() {
       matching: find.text('فاتورة جديدة'),
     );
     expect(
-      tester.getRect(emptyAction).bottom,
-      lessThanOrEqualTo(tester.getRect(fab).top),
+      tester.getRect(emptyAction).top,
+      greaterThanOrEqualTo(tester.getRect(fab).bottom),
     );
   });
 

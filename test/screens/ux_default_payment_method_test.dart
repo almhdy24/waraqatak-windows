@@ -1,3 +1,4 @@
+import 'package:warqatek/widgets/desktop_controls.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -192,7 +193,7 @@ void main() {
       for (var i = 0; i < 4; i++) {
         await settle(tester);
       }
-      await tester.tap(find.byType(FloatingActionButton).first);
+      await tester.tap(find.byType(DesktopAction).first);
       await settle(tester);
       expect(selected(tester, 'بنكك'), isTrue);
       await tester.tap(find.byKey(const ValueKey('pay_half')));

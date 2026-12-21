@@ -1,3 +1,4 @@
+import 'package:warqatek/widgets/desktop_controls.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -149,7 +150,7 @@ void main() {
     }
 
     await settle();
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(DesktopAction));
     await settle();
     final submit = find.byKey(const ValueKey('record_payment_submit'));
     bool enabled() => tester.widget<FilledButton>(submit).onPressed != null;

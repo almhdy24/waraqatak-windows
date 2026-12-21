@@ -28,6 +28,12 @@ class LanguageProvider extends InheritedWidget {
 }
 
 class AppLocalizations {
+  String get desktopKeys => _t('اختصارات لوحة المفاتيح', 'Keyboard shortcuts');
+  String get desktopTabs => _t('التنقل بين الأقسام الخمسة الأولى', 'First five sections');
+  String get desktopReload => _t('تحديث القائمة الحالية', 'Refresh current list');
+  String get desktopNext => _t('الانتقال للخيار التالي', 'Next control');
+  String get desktopActivate => _t('تنفيذ الخيار المحدد', 'Activate focused control');
+
   final String langCode;
 
   AppLocalizations(this.langCode);

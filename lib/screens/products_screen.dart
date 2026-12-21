@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'dart:async';
 import 'package:flutter/services.dart';
 
@@ -349,109 +350,114 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
         ],
       ),
-      body: ResponsiveCenter(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-              child: TextField(
-                controller: _searchCtrl,
-                focusNode: _searchFocus,
-                onSubmitted: (value) {
-                  _debounceTimer?.cancel();
-                  _query = value.trim();
-                  _load();
-                  _searchFocus.requestFocus();
-                  _searchCtrl.selection = TextSelection(baseOffset: 0, extentOffset: _searchCtrl.text.length);
-                },
-                decoration: InputDecoration(
-                  hintText: l10n.search,
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_query.isNotEmpty)
+      body: DesktopBody(
+        action: canManage
+            ? DesktopAction(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ProductFormScreen()),
+                ).then((_) => _load()),
+                icon: const Icon(Icons.add),
+                label: Text(l10n.addProduct),
+              )
+            : null,
+        child: ResponsiveCenter(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                child: TextField(
+                  controller: _searchCtrl,
+                  focusNode: _searchFocus,
+                  onSubmitted: (value) {
+                    _debounceTimer?.cancel();
+                    _query = value.trim();
+                    _load();
+                    _searchFocus.requestFocus();
+                    _searchCtrl.selection = TextSelection(
+                      baseOffset: 0,
+                      extentOffset: _searchCtrl.text.length,
+                    );
+                  },
+                  decoration: InputDecoration(
+                    hintText: l10n.search,
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_query.isNotEmpty)
+                          IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            tooltip: l10n.clear,
+                            onPressed: () {
+                              _debounceTimer?.cancel();
+                              _searchCtrl.clear();
+                              _query = '';
+                              _load();
+                            },
+                          ),
                         IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
-                          tooltip: l10n.clear,
-                          onPressed: () {
-                            _debounceTimer?.cancel();
-                            _searchCtrl.clear();
-                            _query = '';
-                            _load();
-                          },
+                          icon: const Icon(Icons.qr_code_scanner, size: 20),
+                          tooltip: l10n.scanBarcode,
+                          onPressed: _scanBarcode,
                         ),
-                      IconButton(
-                        icon: const Icon(Icons.qr_code_scanner, size: 20),
-                        tooltip: l10n.scanBarcode,
-                        onPressed: _scanBarcode,
-                      ),
-                    ],
+                      ],
+                    ),
+                    filled: true,
+                    fillColor: cs.surfaceContainerLow,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
-                  filled: true,
-                  fillColor: cs.surfaceContainerLow,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
+                  onChanged: _onSearchChanged,
                 ),
-                onChanged: _onSearchChanged,
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-              child: Wrap(
-                spacing: 6,
-                children: [
-                  _filterChip(l10n.allTypes, null),
-
-                  _filterChip(l10n.productsOnly, Product.typeProduct),
-
-                  _filterChip(l10n.servicesOnly, Product.typeService),
-                ],
-              ),
-            ),
-            if (_categories.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                child: SizedBox(
-                  height: 52,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _categories.length + 1,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(width: 6),
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return _categoryChip(l10n.allCategories, null);
-                      }
-                      final category = _categories[index - 1];
-                      return _categoryChip(category, category);
-                    },
-                  ),
+                child: Wrap(
+                  spacing: 6,
+                  children: [
+                    _filterChip(l10n.allTypes, null),
+
+                    _filterChip(l10n.productsOnly, Product.typeProduct),
+
+                    _filterChip(l10n.servicesOnly, Product.typeService),
+                  ],
                 ),
               ),
-            Expanded(child: _buildList(context, l10n, cs)),
-          ],
+              if (_categories.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                  child: SizedBox(
+                    height: 52,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _categories.length + 1,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 6),
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return _categoryChip(l10n.allCategories, null);
+                        }
+                        final category = _categories[index - 1];
+                        return _categoryChip(category, category);
+                      },
+                    ),
+                  ),
+                ),
+              Expanded(child: _buildList(context, l10n, cs)),
+            ],
+          ),
         ),
       ),
-      floatingActionButton: canManage
-          ? FloatingActionButton.extended(
-              heroTag: 'fab_products',
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ProductFormScreen()),
-              ).then((_) => _load()),
-              icon: const Icon(Icons.add),
-              label: Text(l10n.addProduct),
-            )
-          : null,
     );
     if (widget.searchFocus != null) return view;
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            _searchFocus.requestFocus,
       },
       child: Focus(autofocus: true, child: view),
     );
@@ -692,8 +698,9 @@ class _ProductCard extends StatelessWidget {
 
                     // Action menu
                     PopupMenuButton<String>(
-                      tooltip: MaterialLocalizations.of(context)
-                          .showMenuTooltip,
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).showMenuTooltip,
                       icon: Icon(
                         Icons.more_vert,
                         size: 20,

@@ -1,3 +1,4 @@
+import 'package:warqatek/widgets/desktop_controls.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -118,7 +119,7 @@ void main() {
   testWidgets('record-payment sheet', (tester) async {
     final handle = tester.ensureSemantics();
     await open(tester, DocumentDetailScreen(documentId: docId));
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(DesktopAction));
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 60)),

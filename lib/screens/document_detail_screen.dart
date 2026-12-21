@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'attachments_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -577,12 +578,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
     if (!mounted) return;
 
-    await showModalBottomSheet(
+    await showDesktopDialog(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (sheetCtx) => _RecordPaymentSheet(
         document: doc,
         enabledMethods: _enabledMethods,
@@ -849,15 +846,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     // FAB priority: record payment > issue > convert
     Widget? fab;
     if (canRecordPay) {
-      fab = FloatingActionButton.extended(
-        heroTag: 'fab_pay',
+      fab = DesktopAction(
         onPressed: _showRecordPaymentSheet,
         icon: const Icon(Icons.add),
         label: Text(l10n.recordPayment),
       );
     } else if (canIssue) {
-      fab = FloatingActionButton.extended(
-        heroTag: 'fab_issue',
+      fab = DesktopAction(
         onPressed: _issueDocument,
         icon: const Icon(Icons.publish_rounded),
         label: Text(
@@ -867,8 +862,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         ),
       );
     } else if (canConvert) {
-      fab = FloatingActionButton.extended(
-        heroTag: 'fab_convert',
+      fab = DesktopAction(
         onPressed: _convertToInvoice,
         icon: const Icon(Icons.receipt_long_rounded),
         label: Text(l10n.convertToInvoice),
@@ -1045,536 +1039,551 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           ),
         ],
       ),
-      floatingActionButton: fab,
-      body: ResponsiveCenter(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            if (_isAllocatedVoucher && !isCancelled) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant,
+      body: DesktopBody(
+        action: fab,
+        child: ResponsiveCenter(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              if (_isAllocatedVoucher && !isCancelled) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          l10n.allocatedVoucherEditHint,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Row(
+              ],
+              if (isCancelled && doc.paid > 0 && (isInvoice || isPurchase)) ...[
+                _refundStatusCard(l10n, sym),
+                const SizedBox(height: 10),
+              ],
+
+              // ── Header card ──────────────────────────────────
+              _card(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.info_outline,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.primary,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            typeLabel,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                        StatusBadge(status: doc.status),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        l10n.allocatedVoucherEditHint,
-                        style: const TextStyle(fontSize: 13),
+                    const SizedBox(height: 8),
+                    _infoRow(l10n.date, _dateFmt.format(doc.date)),
+                    if (isQuotation && doc.validUntil != null)
+                      _infoRow(
+                        l10n.validUntil,
+                        _dateFmt.format(doc.validUntil!),
                       ),
-                    ),
+                    if (isReceipt && doc.paymentMethod != null)
+                      _infoRow(
+                        l10n.paymentMethod,
+                        _methodLabel(doc.paymentMethod!, l10n),
+                      ),
                   ],
                 ),
               ),
-            ],
-            if (isCancelled && doc.paid > 0 && (isInvoice || isPurchase)) ...[
-              _refundStatusCard(l10n, sym),
-              const SizedBox(height: 10),
-            ],
 
-            // ── Header card ──────────────────────────────────
-            _card(
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          typeLabel,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ),
-                      ),
-                      StatusBadge(status: doc.status),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  _infoRow(l10n.date, _dateFmt.format(doc.date)),
-                  if (isQuotation && doc.validUntil != null)
-                    _infoRow(l10n.validUntil, _dateFmt.format(doc.validUntil!)),
-                  if (isReceipt && doc.paymentMethod != null)
-                    _infoRow(
-                      l10n.paymentMethod,
-                      _methodLabel(doc.paymentMethod!, l10n),
-                    ),
-                ],
-              ),
-            ),
-
-            if (_effect != null && !_effect!.isEmpty) ...[
-              const SizedBox(height: 6),
-              _effectLine(_effect!, l10n),
-            ],
-
-            // ── Relationship cards ───────────────────────────
-            if (isReturnDoc && _originalOfReturn != null) ...[
-              const SizedBox(height: 10),
-              _relatedCard(
-                icon: Icons.receipt_long_rounded,
-                label: l10n.originalDocument,
-                docNumber: _originalOfReturn!.documentNumber,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => DocumentDetailScreen(
-                      documentId: _originalOfReturn!.id!,
-                    ),
-                  ),
-                ).then((_) => _load()),
-              ),
-            ],
-            if (_plan != null) ...[
-              const SizedBox(height: 10),
-              _installmentsCard(l10n),
-            ],
-            if (_returns.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                l10n.linkedReturns,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              for (final r in _returns) ...[
+              if (_effect != null && !_effect!.isEmpty) ...[
                 const SizedBox(height: 6),
+                _effectLine(_effect!, l10n),
+              ],
+
+              // ── Relationship cards ───────────────────────────
+              if (isReturnDoc && _originalOfReturn != null) ...[
+                const SizedBox(height: 10),
                 _relatedCard(
-                  icon: Icons.assignment_return_rounded,
-                  label: r.status == DocumentStatus.cancelled
-                      ? '${_typeLabel(r.type, l10n)} (${l10n.statusCancelled})'
-                      : _typeLabel(r.type, l10n),
-                  docNumber:
-                      '${r.documentNumber} • ${FormatUtils.formatMoney(r.total)} ${r.currencySymbol}',
+                  icon: Icons.receipt_long_rounded,
+                  label: l10n.originalDocument,
+                  docNumber: _originalOfReturn!.documentNumber,
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => DocumentDetailScreen(documentId: r.id!),
+                      builder: (_) => DocumentDetailScreen(
+                        documentId: _originalOfReturn!.id!,
+                      ),
                     ),
                   ).then((_) => _load()),
                 ),
               ],
-            ],
-            if (isReceipt && _relatedDocument != null) ...[
-              const SizedBox(height: 10),
-              _relatedCard(
-                icon: Icons.receipt_long_rounded,
-                label: l10n.relatedInvoice,
-                docNumber: _relatedDocument!.documentNumber,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        DocumentDetailScreen(documentId: _relatedDocument!.id!),
-                  ),
-                ).then((_) => _load()),
-              ),
-            ],
-            if (isInvoice &&
-                _relatedDocument != null &&
-                _relatedDocument!.type == 'quotation') ...[
-              const SizedBox(height: 10),
-              _relatedCard(
-                icon: Icons.request_quote_rounded,
-                label: l10n.sourceQuotation,
-                docNumber: _relatedDocument!.documentNumber,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        DocumentDetailScreen(documentId: _relatedDocument!.id!),
-                  ),
-                ).then((_) => _load()),
-              ),
-            ],
-            if (isQuotation && _convertedInvoice != null) ...[
-              const SizedBox(height: 10),
-              _relatedCard(
-                icon: Icons.receipt_long_rounded,
-                label: l10n.convertedToInvoice,
-                docNumber: _convertedInvoice!.documentNumber,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => DocumentDetailScreen(
-                      documentId: _convertedInvoice!.id!,
-                    ),
-                  ),
-                ).then((_) => _load()),
-              ),
-            ],
-
-            // ── Customer / Supplier card ────────────────────
-            if (_contact != null || doc.recipientName != null) ...[
-              const SizedBox(height: 10),
-              _card(
-                InkWell(
-                  onTap: _contact != null
-                      ? () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                CustomerDetailScreen(contact: _contact!),
-                          ),
-                        ).then((_) => _load())
-                      : null,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              doc.type == 'purchase'
-                                  ? l10n.supplier
-                                  : l10n.customerOrParty,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          if (_contact != null)
-                            Icon(
-                              AppIcons.chevronForward(context),
-                              size: 20,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _contact?.name ?? doc.recipientName ?? '',
-                        style: const TextStyle(fontSize: 15),
-                      ),
-                      if ((_contact?.phone ?? doc.recipientPhone) != null)
-                        _infoRow(
-                          l10n.phone,
-                          _contact?.phone ?? doc.recipientPhone!,
-                        ),
-                      if (_contact?.address != null &&
-                          _contact!.address!.isNotEmpty)
-                        _infoRow(l10n.address, _contact!.address!),
-                    ],
-                  ),
+              if (_plan != null) ...[
+                const SizedBox(height: 10),
+                _installmentsCard(l10n),
+              ],
+              if (_returns.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  l10n.linkedReturns,
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-              ),
-            ],
-
-            // ── Items card ───────────────────────────────────
-            if (_items.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              _card(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.items,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
+                for (final r in _returns) ...[
+                  const SizedBox(height: 6),
+                  _relatedCard(
+                    icon: Icons.assignment_return_rounded,
+                    label: r.status == DocumentStatus.cancelled
+                        ? '${_typeLabel(r.type, l10n)} (${l10n.statusCancelled})'
+                        : _typeLabel(r.type, l10n),
+                    docNumber:
+                        '${r.documentNumber} • ${FormatUtils.formatMoney(r.total)} ${r.currencySymbol}',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => DocumentDetailScreen(documentId: r.id!),
+                      ),
+                    ).then((_) => _load()),
+                  ),
+                ],
+              ],
+              if (isReceipt && _relatedDocument != null) ...[
+                const SizedBox(height: 10),
+                _relatedCard(
+                  icon: Icons.receipt_long_rounded,
+                  label: l10n.relatedInvoice,
+                  docNumber: _relatedDocument!.documentNumber,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DocumentDetailScreen(
+                        documentId: _relatedDocument!.id!,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    ..._items.map((item) {
-                      final hasUnit =
-                          item.saleUnit != null &&
-                          item.saleUnit!.trim().isNotEmpty;
-                      final qtyText = hasUnit
-                          ? '${_fmt.format(item.quantity)} ${item.saleUnit}'
-                          : _fmt.format(item.quantity);
-                      final tierText = item.pricingCategory == 'wholesale'
-                          ? l10n.itemTierWholesaleBadge
-                          : (item.pricingCategory == 'retail'
-                                ? l10n.itemTierRetailBadge
-                                : null);
+                  ).then((_) => _load()),
+                ),
+              ],
+              if (isInvoice &&
+                  _relatedDocument != null &&
+                  _relatedDocument!.type == 'quotation') ...[
+                const SizedBox(height: 10),
+                _relatedCard(
+                  icon: Icons.request_quote_rounded,
+                  label: l10n.sourceQuotation,
+                  docNumber: _relatedDocument!.documentNumber,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DocumentDetailScreen(
+                        documentId: _relatedDocument!.id!,
+                      ),
+                    ),
+                  ).then((_) => _load()),
+                ),
+              ],
+              if (isQuotation && _convertedInvoice != null) ...[
+                const SizedBox(height: 10),
+                _relatedCard(
+                  icon: Icons.receipt_long_rounded,
+                  label: l10n.convertedToInvoice,
+                  docNumber: _convertedInvoice!.documentNumber,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DocumentDetailScreen(
+                        documentId: _convertedInvoice!.id!,
+                      ),
+                    ),
+                  ).then((_) => _load()),
+                ),
+              ],
 
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+              // ── Customer / Supplier card ────────────────────
+              if (_contact != null || doc.recipientName != null) ...[
+                const SizedBox(height: 10),
+                _card(
+                  InkWell(
+                    onTap: _contact != null
+                        ? () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  CustomerDetailScreen(contact: _contact!),
+                            ),
+                          ).then((_) => _load())
+                        : null,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(item.description),
-                                  if (tierText != null)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 2),
-                                      child: Text(
-                                        tierText,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color:
-                                              item.pricingCategory ==
-                                                  'wholesale'
-                                              ? Theme.of(
-                                                  context,
-                                                ).colorScheme.primary
-                                              : Theme.of(
-                                                  context,
-                                                ).colorScheme.onSurfaceVariant,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                              child: Text(
+                                doc.type == 'purchase'
+                                    ? l10n.supplier
+                                    : l10n.customerOrParty,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '${_fmt.format(item.total)} $sym',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                Text(
-                                  '$qtyText × ${_fmt.format(item.price)}',
-                                  style: TextStyle(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
+                            if (_contact != null)
+                              Icon(
+                                AppIcons.chevronForward(context),
+                                size: 20,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
                           ],
                         ),
-                      );
-                    }),
-                  ],
-                ),
-              ),
-            ],
-
-            // ── Totals card ──────────────────────────────────
-            const SizedBox(height: 10),
-            _card(
-              Column(
-                children: [
-                  _totalRow(l10n.subtotal, doc.subtotal, sym),
-                  if (doc.discount > 0)
-                    _totalRow(l10n.discount, doc.discount, sym),
-                  if (doc.taxAmount > 0)
-                    _totalRow(
-                      doc.taxRate > 0
-                          ? '${l10n.tax} (${FormatUtils.formatTaxRate(doc.taxRate)})'
-                          : l10n.tax,
-                      doc.taxAmount,
-                      sym,
-                    ),
-                  _totalRow(l10n.total, doc.total, sym, bold: true),
-                  if (isInvoice || isPurchase) ...[
-                    _totalRow(l10n.paid, doc.paid, sym),
-                    _totalRow(
-                      l10n.remaining,
-                      doc.remaining,
-                      sym,
-                      bold: true,
-                      color: doc.remaining > 0
-                          ? Theme.of(context).colorScheme.error
-                          : Theme.of(context).colorScheme.secondary,
-                    ),
-                  ],
-                  if (isReceipt)
-                    _totalRow(l10n.amount, doc.total, sym, bold: true),
-                ],
-              ),
-            ),
-
-            // ── Notes card ───────────────────────────────────
-            if (doc.notes != null && doc.notes!.isNotEmpty && !isReceipt) ...[
-              const SizedBox(height: 10),
-              _card(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.notes,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(l10n.documentNotes(doc.type, doc.notes!)),
-                  ],
-                ),
-              ),
-            ],
-
-            // ── Payment history card ──────────────────────────
-            if (isInvoice || isPurchase) ...[
-              const SizedBox(height: 10),
-              _card(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.paymentHistory,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (_payments.isEmpty)
-                      Text(
-                        l10n.noPaymentsYet,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 13,
+                        const SizedBox(height: 8),
+                        Text(
+                          _contact?.name ?? doc.recipientName ?? '',
+                          style: const TextStyle(fontSize: 15),
                         ),
-                      )
-                    else
-                      ..._payments.map(
-                        (p) => Padding(
+                        if ((_contact?.phone ?? doc.recipientPhone) != null)
+                          _infoRow(
+                            l10n.phone,
+                            _contact?.phone ?? doc.recipientPhone!,
+                          ),
+                        if (_contact?.address != null &&
+                            _contact!.address!.isNotEmpty)
+                          _infoRow(l10n.address, _contact!.address!),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+
+              // ── Items card ───────────────────────────────────
+              if (_items.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _card(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.items,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ..._items.map((item) {
+                        final hasUnit =
+                            item.saleUnit != null &&
+                            item.saleUnit!.trim().isNotEmpty;
+                        final qtyText = hasUnit
+                            ? '${_fmt.format(item.quantity)} ${item.saleUnit}'
+                            : _fmt.format(item.quantity);
+                        final tierText = item.pricingCategory == 'wholesale'
+                            ? l10n.itemTierWholesaleBadge
+                            : (item.pricingCategory == 'retail'
+                                  ? l10n.itemTierRetailBadge
+                                  : null);
+
+                        return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      _dateFmt.format(p.date),
-                                      style: TextStyle(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                    if (PaymentOrigin.isDeposit(
-                                      p.paymentOrigin,
-                                    ))
-                                      Text(
-                                        p.paymentOrigin ==
-                                                PaymentOrigin.depositApplied
-                                            ? l10n.depositApplied
-                                            : l10n.depositApplicationReversed,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    if (p.paymentMethod != null)
-                                      Text(
-                                        _methodLabel(p.paymentMethod!, l10n),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    if (p.reference != null &&
-                                        p.reference!.isNotEmpty)
-                                      Text(
-                                        '${l10n.paymentReference}: ${p.reference}',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
+                                    Text(item.description),
+                                    if (tierText != null)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 2),
+                                        child: Text(
+                                          tierText,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color:
+                                                item.pricingCategory ==
+                                                    'wholesale'
+                                                ? Theme.of(
+                                                    context,
+                                                  ).colorScheme.primary
+                                                : Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                            fontWeight: FontWeight.w500,
+                                          ),
                                         ),
                                       ),
                                   ],
                                 ),
                               ),
-                              Row(
+                              const SizedBox(width: 8),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                    '${_fmt.format(p.amount)} $sym',
+                                    '${_fmt.format(item.total)} $sym',
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
                                     ),
                                   ),
-                                  if (p.paymentOrigin ==
-                                          PaymentOrigin.depositApplied &&
-                                      p.id != null &&
-                                      !reversedDepositIds.contains(p.id) &&
-                                      !isCancelled &&
-                                      AccessGuard.can(
-                                        PermissionRegistry.salesApplyDeposit,
-                                      )) ...[
-                                    const SizedBox(width: 4),
-                                    IconButton(
-                                      tooltip: l10n.cancelDepositApplication,
-                                      icon: Icon(
-                                        Icons.undo_rounded,
-                                        size: 18,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.error,
-                                      ),
-                                      onPressed: () =>
-                                          _cancelDepositApplication(p),
-                                    ),
-                                  ],
-                                  if (p.receiptDocumentId != null) ...[
-                                    const SizedBox(width: 8),
-                                    GestureDetector(
-                                      onTap: () => Navigator.push(
+                                  Text(
+                                    '$qtyText × ${_fmt.format(item.price)}',
+                                    style: TextStyle(
+                                      color: Theme.of(
                                         context,
-                                        MaterialPageRoute(
-                                          builder: (_) => DocumentDetailScreen(
-                                            documentId: p.receiptDocumentId!,
-                                          ),
-                                        ),
-                                      ).then((_) => _load()),
-                                      child: Icon(
-                                        Icons.receipt_outlined,
-                                        size: 18,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.primary,
-                                      ),
+                                      ).colorScheme.onSurfaceVariant,
+                                      fontSize: 12,
                                     ),
-                                  ],
+                                  ),
                                 ],
                               ),
                             ],
                           ),
-                        ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ],
+
+              // ── Totals card ──────────────────────────────────
+              const SizedBox(height: 10),
+              _card(
+                Column(
+                  children: [
+                    _totalRow(l10n.subtotal, doc.subtotal, sym),
+                    if (doc.discount > 0)
+                      _totalRow(l10n.discount, doc.discount, sym),
+                    if (doc.taxAmount > 0)
+                      _totalRow(
+                        doc.taxRate > 0
+                            ? '${l10n.tax} (${FormatUtils.formatTaxRate(doc.taxRate)})'
+                            : l10n.tax,
+                        doc.taxAmount,
+                        sym,
                       ),
+                    _totalRow(l10n.total, doc.total, sym, bold: true),
+                    if (isInvoice || isPurchase) ...[
+                      _totalRow(l10n.paid, doc.paid, sym),
+                      _totalRow(
+                        l10n.remaining,
+                        doc.remaining,
+                        sym,
+                        bold: true,
+                        color: doc.remaining > 0
+                            ? Theme.of(context).colorScheme.error
+                            : Theme.of(context).colorScheme.secondary,
+                      ),
+                    ],
+                    if (isReceipt)
+                      _totalRow(l10n.amount, doc.total, sym, bold: true),
                   ],
                 ),
               ),
-            ],
 
-            if (fab != null) const SizedBox(height: 80),
-          ],
+              // ── Notes card ───────────────────────────────────
+              if (doc.notes != null && doc.notes!.isNotEmpty && !isReceipt) ...[
+                const SizedBox(height: 10),
+                _card(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.notes,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(l10n.documentNotes(doc.type, doc.notes!)),
+                    ],
+                  ),
+                ),
+              ],
+
+              // ── Payment history card ──────────────────────────
+              if (isInvoice || isPurchase) ...[
+                const SizedBox(height: 10),
+                _card(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.paymentHistory,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (_payments.isEmpty)
+                        Text(
+                          l10n.noPaymentsYet,
+                          style: TextStyle(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
+                        )
+                      else
+                        ..._payments.map(
+                          (p) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _dateFmt.format(p.date),
+                                        style: TextStyle(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      if (PaymentOrigin.isDeposit(
+                                        p.paymentOrigin,
+                                      ))
+                                        Text(
+                                          p.paymentOrigin ==
+                                                  PaymentOrigin.depositApplied
+                                              ? l10n.depositApplied
+                                              : l10n.depositApplicationReversed,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      if (p.paymentMethod != null)
+                                        Text(
+                                          _methodLabel(p.paymentMethod!, l10n),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      if (p.reference != null &&
+                                          p.reference!.isNotEmpty)
+                                        Text(
+                                          '${l10n.paymentReference}: ${p.reference}',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                Row(
+                                  children: [
+                                    Text(
+                                      '${_fmt.format(p.amount)} $sym',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    if (p.paymentOrigin ==
+                                            PaymentOrigin.depositApplied &&
+                                        p.id != null &&
+                                        !reversedDepositIds.contains(p.id) &&
+                                        !isCancelled &&
+                                        AccessGuard.can(
+                                          PermissionRegistry.salesApplyDeposit,
+                                        )) ...[
+                                      const SizedBox(width: 4),
+                                      IconButton(
+                                        tooltip: l10n.cancelDepositApplication,
+                                        icon: Icon(
+                                          Icons.undo_rounded,
+                                          size: 18,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.error,
+                                        ),
+                                        onPressed: () =>
+                                            _cancelDepositApplication(p),
+                                      ),
+                                    ],
+                                    if (p.receiptDocumentId != null) ...[
+                                      const SizedBox(width: 8),
+                                      GestureDetector(
+                                        onTap: () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                DocumentDetailScreen(
+                                                  documentId:
+                                                      p.receiptDocumentId!,
+                                                ),
+                                          ),
+                                        ).then((_) => _load()),
+                                        child: Icon(
+                                          Icons.receipt_outlined,
+                                          size: 18,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+
+              if (fab != null) const SizedBox(height: 80),
+            ],
+          ),
         ),
       ),
     );
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyP, control: true): _printPdf,
+        const SingleActivator(LogicalKeyboardKey.keyP, control: true):
+            _printPdf,
       },
       child: Focus(autofocus: true, child: view),
     );

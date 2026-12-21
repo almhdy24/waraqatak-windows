@@ -1,3 +1,4 @@
+import 'package:warqatek/widgets/desktop_controls.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -55,7 +56,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     // Find and tap the FloatingActionButton to add a custom payment method
-    final fab = find.byType(FloatingActionButton);
+    final fab = find.byType(DesktopAction);
     expect(fab, findsOneWidget);
     await tester.tap(fab);
     await tester.pump();

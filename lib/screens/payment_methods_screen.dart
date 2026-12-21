@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
@@ -265,99 +266,106 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.paymentMethods), centerTitle: true),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _addCustom,
-        tooltip: l10n.addPaymentMethod,
-        child: const Icon(Icons.add),
-      ),
-      body: ResponsiveCenter(
-        child: ListView(
-          padding: const EdgeInsets.only(top: 8),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.payments_outlined,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    l10n.predefinedMethods,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            ...predefined.map(
-              (method) => _MethodTile(
-                method: method,
-                l10n: l10n,
-                onToggle: () => _toggleEnabled(method),
-                onSetDefault: method.isEnabled && !method.isDefault
-                    ? () => _setDefault(method)
-                    : null,
-                onAccount: canMapAccounts ? () => _chooseAccount(method) : null,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Divider(indent: 16, endIndent: 16),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.add_card_outlined,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    l10n.customMethods,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (custom.isEmpty)
+      body: DesktopBody(
+        action: DesktopAction(
+          onPressed: _addCustom,
+
+          icon: const Icon(Icons.add),
+          label: Text(l10n.addPaymentMethod),
+        ),
+        child: ResponsiveCenter(
+          child: ListView(
+            padding: const EdgeInsets.only(top: 8),
+            children: [
               Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.payments_outlined,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      l10n.predefinedMethods,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
                 ),
-                child: Text(
-                  l10n.noCustomMethods,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 13,
+              ),
+              ...predefined.map(
+                (method) => _MethodTile(
+                  method: method,
+                  l10n: l10n,
+                  onToggle: () => _toggleEnabled(method),
+                  onSetDefault: method.isEnabled && !method.isDefault
+                      ? () => _setDefault(method)
+                      : null,
+                  onAccount: canMapAccounts
+                      ? () => _chooseAccount(method)
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Divider(indent: 16, endIndent: 16),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.add_card_outlined,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      l10n.customMethods,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (custom.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Text(
+                    l10n.noCustomMethods,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
+              ...custom.map(
+                (method) => _MethodTile(
+                  method: method,
+                  l10n: l10n,
+                  onToggle: () => _toggleEnabled(method),
+                  onSetDefault: method.isEnabled && !method.isDefault
+                      ? () => _setDefault(method)
+                      : null,
+                  onAccount: canMapAccounts
+                      ? () => _chooseAccount(method)
+                      : null,
+                  onEdit: () => _editCustom(method),
+                  onDelete: () => _deleteCustom(method),
+                ),
               ),
-            ...custom.map(
-              (method) => _MethodTile(
-                method: method,
-                l10n: l10n,
-                onToggle: () => _toggleEnabled(method),
-                onSetDefault: method.isEnabled && !method.isDefault
-                    ? () => _setDefault(method)
-                    : null,
-                onAccount: canMapAccounts ? () => _chooseAccount(method) : null,
-                onEdit: () => _editCustom(method),
-                onDelete: () => _deleteCustom(method),
-              ),
-            ),
-            const SizedBox(height: 80),
-          ],
+              const SizedBox(height: 80),
+            ],
+          ),
         ),
       ),
     );

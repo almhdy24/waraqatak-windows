@@ -1,3 +1,4 @@
+import '../../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -1556,9 +1557,8 @@ class _AccountLedgerScreenState extends State<AccountLedgerScreen> {
   void _showEntry(BuildContext context, JournalEntry entry) {
     final l10n = AppLocalizations.of(context);
     final docId = entry.linkedDocumentId;
-    showModalBottomSheet<void>(
+    showDesktopDialog<void>(
       context: context,
-      showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

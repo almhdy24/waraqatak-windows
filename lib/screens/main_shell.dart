@@ -18,6 +18,12 @@ import 'home_screen.dart';
 import 'products_screen.dart';
 import 'quick_sale_screen.dart';
 import 'settings_screen.dart';
+import 'reports_screen.dart';
+import 'cheques_screen.dart';
+import 'cash_shift_screen.dart';
+import 'notifications_inbox_screen.dart';
+import '../services/app_ops_service.dart';
+import '../widgets/new_document_sheet.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -148,6 +154,20 @@ class _MainShellState extends State<MainShell> {
       !SessionManager.instance.isMultiUserEnabled ||
       AccessGuard.can(PermissionRegistry.salesCreate);
 
+  Future<void> _open(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (mounted) _select(_index);
+  }
+
+  Future<void> _invoice() async {
+    if (!_canSell) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const InvoiceScreen()),
+    );
+    if (mounted) _select(1);
+  }
+
   Future<void> _openQuickSale() async {
     await Navigator.push(
       context,
@@ -188,16 +208,12 @@ class _MainShellState extends State<MainShell> {
           if (_canSell)
             const SingleActivator(LogicalKeyboardKey.f2): _openQuickSale,
           if (_canSell)
-            const SingleActivator(
-              LogicalKeyboardKey.keyN,
-              control: true,
-            ): () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const InvoiceScreen()),
-              );
-              if (mounted) _select(1);
-            },
+            const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+                _invoice,
+          const SingleActivator(LogicalKeyboardKey.f1): () =>
+              showShortcutHelp(context),
+          const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
+              showShortcutHelp(context),
           const SingleActivator(LogicalKeyboardKey.f5): () => _select(_index),
         },
         child: Focus(
@@ -213,7 +229,11 @@ class _MainShellState extends State<MainShell> {
     final pages = IndexedStack(
       index: _index,
       children: [
-        HomeScreen(key: _homeKey, onViewAllDocuments: () => _select(1)),
+        HomeScreen(
+          inShell: true,
+          key: _homeKey,
+          onViewAllDocuments: () => _select(1),
+        ),
         _built.contains(1)
             ? DocumentsScreen(
                 searchFocus: _searchNodes[0],
@@ -240,6 +260,8 @@ class _MainShellState extends State<MainShell> {
       index: _index,
       onSelect: _select,
       onSale: _canSell ? _openQuickSale : null,
+      onInvoice: _canSell ? _invoice : null,
+      onOpen: _open,
       pages: pages,
     );
   }
@@ -252,12 +274,16 @@ class DesktopNavigation extends StatelessWidget {
     required this.onSelect,
     required this.pages,
     this.onSale,
+    this.onInvoice,
+    this.onOpen,
   });
 
   final int index;
   final ValueChanged<int> onSelect;
   final Widget pages;
   final VoidCallback? onSale;
+  final VoidCallback? onInvoice;
+  final Future<void> Function(Widget)? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -269,59 +295,153 @@ class DesktopNavigation extends StatelessWidget {
       (Icons.inventory_2_outlined, Icons.inventory_2, l10n.products),
       (Icons.settings_outlined, Icons.settings, l10n.settings),
     ];
-    // Tablets, foldables and landscape phones: side navigation rail.
     if (Breakpoints.useRail(context)) {
-      final extended =
-          MediaQuery.sizeOf(context).width >= Breakpoints.extendedRail;
+      bool can(String key) =>
+          !SessionManager.instance.isMultiUserEnabled || AccessGuard.can(key);
+      final extra = <(IconData, String, Widget)>[
+        (Icons.bar_chart_rounded, l10n.reports, const ReportsScreen()),
+        if (can(PermissionRegistry.shiftsOpen))
+          (
+            Icons.point_of_sale_outlined,
+            l10n.cashShifts,
+            const CashShiftScreen(),
+          ),
+        if (can(PermissionRegistry.chequesManage))
+          (Icons.money_outlined, l10n.cheques, const ChequesScreen()),
+      ];
+      final extended = MediaQuery.sizeOf(context).width >= 960;
+      final compact = MediaQuery.sizeOf(context).width < 810;
+      Widget action(
+        String title,
+        String hint,
+        IconData icon,
+        VoidCallback run, {
+        bool primary = false,
+      }) {
+        final text = '$title   $hint';
+        if (compact)
+          return IconButton(tooltip: text, onPressed: run, icon: Icon(icon));
+        return primary
+            ? FilledButton.icon(
+                onPressed: run,
+                icon: Icon(icon),
+                label: Text(text),
+              )
+            : TextButton.icon(
+                onPressed: run,
+                icon: Icon(icon),
+                label: Text(text),
+              );
+      }
+
       return Scaffold(
         body: Row(
           children: [
-            SafeArea(
-              right: false,
-              left: false,
-              child: NavigationRail(
-                scrollable: true,
-                selectedIndex: index,
-                onDestinationSelected: onSelect,
-                extended: extended,
-                labelType: extended
-                    ? NavigationRailLabelType.none
-                    : NavigationRailLabelType.all,
-                groupAlignment: -0.85,
-                // UX-1 N-01: the cashier's main action one tap away on
-                // tablets (same screen and rule as the home button).
-                leading: onSale != null
-                    ? Padding(
-                        padding: const EdgeInsetsDirectional.only(top: 8),
-                        child: extended
-                            ? FloatingActionButton.extended(
-                                key: const ValueKey('rail_quick_sale'),
-                                heroTag: 'rail_quick_sale',
-                                onPressed: onSale,
-                                icon: const Icon(Icons.point_of_sale),
-                                label: Text('${l10n.posQuickSale}  F2'),
-                              )
-                            : FloatingActionButton(
-                                key: const ValueKey('rail_quick_sale'),
-                                heroTag: 'rail_quick_sale',
-                                tooltip: l10n.posQuickSale,
-                                onPressed: onSale,
-                                child: const Icon(Icons.point_of_sale),
+            NavigationRail(
+              scrollable: true,
+              selectedIndex: index,
+              extended: extended,
+              minExtendedWidth: 204,
+              minWidth: 68,
+              groupAlignment: -1,
+              onDestinationSelected: (i) {
+                if (i < destinations.length) {
+                  onSelect(i);
+                } else {
+                  onOpen?.call(extra[i - destinations.length].$3);
+                }
+              },
+              destinations: [
+                for (final d in destinations)
+                  NavigationRailDestination(
+                    icon: Icon(d.$1),
+                    selectedIcon: Icon(d.$2),
+                    label: Text(d.$3),
+                  ),
+                for (final d in extra)
+                  NavigationRailDestination(
+                    icon: Icon(d.$1),
+                    label: Text(d.$2),
+                  ),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: ResponsiveCenter(
+                maxWidth: 1160,
+                child: Column(
+                  children: [
+                    Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        child: Row(
+                          children: [
+                            if (onInvoice != null)
+                              action(
+                                l10n.createInvoice,
+                                'Ctrl+N',
+                                Icons.receipt_long,
+                                onInvoice!,
+                                primary: true,
                               ),
-                      )
-                    : null,
-                destinations: [
-                  for (final d in destinations)
-                    NavigationRailDestination(
-                      icon: Icon(d.$1),
-                      selectedIcon: Icon(d.$2),
-                      label: Text(d.$3),
+                            if (onSale != null)
+                              action(
+                                l10n.posQuickSale,
+                                'F2',
+                                Icons.point_of_sale,
+                                onSale!,
+                              ),
+                            if (NewDocumentSheet.canCreateAny && onOpen != null)
+                              action(
+                                l10n.createDocument,
+                                '',
+                                Icons.add,
+                                () => NewDocumentSheet.show(
+                                  context,
+                                  open: onOpen!,
+                                  includeInvoice: true,
+                                ),
+                              ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: '${l10n.desktopKeys} (F1)',
+                              icon: const Icon(Icons.keyboard_outlined),
+                              onPressed: () => showShortcutHelp(context),
+                            ),
+                            ValueListenableBuilder<int>(
+                              valueListenable:
+                                  AppOpsService.instance.unreadCount,
+                              builder: (_, count, _) => IconButton(
+                                tooltip: l10n.inboxTitle,
+                                icon: Badge(
+                                  isLabelVisible: count > 0,
+                                  label: Text('$count'),
+                                  child: const Icon(
+                                    Icons.notifications_outlined,
+                                  ),
+                                ),
+                                onPressed: () async {
+                                  await onOpen?.call(
+                                    const NotificationsInboxScreen(),
+                                  );
+                                  AppOpsService.instance.refreshUnreadCount();
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                ],
+                    const Divider(height: 1),
+                    Expanded(child: pages),
+                  ],
+                ),
               ),
             ),
-            const VerticalDivider(width: 1, thickness: 1),
-            Expanded(child: pages),
           ],
         ),
       );
@@ -343,4 +463,51 @@ class DesktopNavigation extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> showShortcutHelp(BuildContext context) {
+  final l = AppLocalizations.of(context);
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.desktopKeys),
+      scrollable: true,
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final item in [
+              ('Ctrl+N', l.createInvoice),
+              ('F2', l.posQuickSale),
+              ('Ctrl+F', l.search),
+              ('Ctrl+P', l.print),
+              ('Ctrl+1–5', l.desktopTabs),
+              ('F5', l.desktopReload),
+              ('Tab', l.desktopNext),
+              ('Enter', l.desktopActivate),
+              ('Esc', l.close),
+              ('F1 / Ctrl+/', l.desktopKeys),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(item.$2)),
+                    Text(item.$1, textDirection: TextDirection.ltr),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(l.close),
+        ),
+      ],
+    ),
+  );
 }

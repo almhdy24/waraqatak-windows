@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
@@ -33,17 +34,16 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
 
   Future<void> _showForm({TaxProfile? profile}) async {
     final l10n = AppLocalizations.of(context);
-    final nameCtrl =
-        TextEditingController(text: profile?.name ?? '');
+    final nameCtrl = TextEditingController(text: profile?.name ?? '');
     final rateCtrl = TextEditingController(
-        text: profile != null
-            ? NumberInput.formatForInput(profile.rate, maxDecimals: 2)
-            : '');
+      text: profile != null
+          ? NumberInput.formatForInput(profile.rate, maxDecimals: 2)
+          : '',
+    );
     final notesCtrl = TextEditingController(text: profile?.notes ?? '');
 
     String selectedType = profile?.type ?? 'vat';
-    String selectedMode =
-        profile?.calculationMode ?? TaxProfile.modeExclusive;
+    String selectedMode = profile?.calculationMode ?? TaxProfile.modeExclusive;
     bool isDefault = profile?.isDefault ?? false;
     bool isActive = profile?.isActive ?? true;
     bool saving = false;
@@ -60,27 +60,29 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => AlertDialog(
           title: Text(
-              profile == null ? l10n.addTaxProfile : l10n.editTaxProfile),
-          contentPadding:
-              const EdgeInsets.fromLTRB(24, 16, 24, 0),
+            profile == null ? l10n.addTaxProfile : l10n.editTaxProfile,
+          ),
+          contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration:
-                      InputDecoration(labelText: l10n.taxProfileName),
+                  decoration: InputDecoration(labelText: l10n.taxProfileName),
                   autofocus: true,
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: selectedType,
-                  decoration:
-                      InputDecoration(labelText: l10n.taxProfileType),
+                  decoration: InputDecoration(labelText: l10n.taxProfileType),
                   items: types.entries
-                      .map((e) => DropdownMenuItem(
-                          value: e.key, child: Text(e.value)))
+                      .map(
+                        (e) => DropdownMenuItem(
+                          value: e.key,
+                          child: Text(e.value),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) setDialog(() => selectedType = v);
@@ -91,14 +93,12 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
                   controller: rateCtrl,
                   maxDecimals: 2,
                   showMultipliers: false,
-                  decoration:
-                      InputDecoration(labelText: l10n.taxProfileRate),
+                  decoration: InputDecoration(labelText: l10n.taxProfileRate),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: selectedMode,
-                  decoration:
-                      InputDecoration(labelText: l10n.calculationMode),
+                  decoration: InputDecoration(labelText: l10n.calculationMode),
                   items: [
                     DropdownMenuItem(
                       value: TaxProfile.modeExclusive,
@@ -136,8 +136,9 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(l10n.cancel)),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.cancel),
+            ),
             FilledButton(
               onPressed: saving
                   ? null
@@ -202,7 +203,9 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
 
   Future<void> _delete(TaxProfile profile) async {
     final l10n = AppLocalizations.of(context);
-    final used = await DatabaseHelper.instance.countProductsUsingTaxProfile(profile.id!);
+    final used = await DatabaseHelper.instance.countProductsUsingTaxProfile(
+      profile.id!,
+    );
     if (!mounted) return;
     if (used > 0) {
       await showDialog<void>(
@@ -227,12 +230,14 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
         content: Text(profile.name),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.cancel)),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style:
-                TextButton.styleFrom(foregroundColor: Theme.of(ctx).colorScheme.error),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
+            ),
             child: Text(l10n.delete),
           ),
         ],
@@ -249,25 +254,24 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
     final l10n = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.taxProfiles),
-        centerTitle: true,
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showForm(),
-        child: const Icon(Icons.add),
-      ),
-      body: ResponsiveCenter(
-        child: _profiles == null
-            ? const Center(child: CircularProgressIndicator())
-            : _profiles!.isEmpty
-                ? AppEmptyState(
-                    icon: Icons.percent_outlined,
-                    title: l10n.noTaxProfiles,
-                    actionLabel: l10n.addTaxProfile,
-                    onAction: () => _showForm(),
-                  )
-                : ListView.builder(
+      appBar: AppBar(title: Text(l10n.taxProfiles), centerTitle: true),
+      body: DesktopBody(
+        action: DesktopAction(
+          onPressed: () => _showForm(),
+          icon: const Icon(Icons.add),
+          label: Text(l10n.addTaxProfile),
+        ),
+        child: ResponsiveCenter(
+          child: _profiles == null
+              ? const Center(child: CircularProgressIndicator())
+              : _profiles!.isEmpty
+              ? AppEmptyState(
+                  icon: Icons.percent_outlined,
+                  title: l10n.noTaxProfiles,
+                  actionLabel: l10n.addTaxProfile,
+                  onAction: () => _showForm(),
+                )
+              : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 80),
                   itemCount: _profiles!.length,
                   itemBuilder: (_, i) {
@@ -275,16 +279,20 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
                     return Card(
                       elevation: 0,
                       margin: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 4),
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant,
+                        ),
                       ),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .primaryContainer,
+                          backgroundColor: Theme.of(
+                            context,
+                          ).colorScheme.primaryContainer,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
@@ -292,37 +300,41 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onPrimaryContainer,
                               ),
                             ),
                           ),
                         ),
                         title: Row(
                           children: [
-                            Text(p.name,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold)),
+                            Text(
+                              p.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             if (p.isDefault) ...[
                               const SizedBox(width: 6),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primary
-                                      .withValues(alpha: 0.12),
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primary.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   l10n.taxProfileDefault,
                                   style: TextStyle(
                                     fontSize: 10,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -332,7 +344,9 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
                               const SizedBox(width: 6),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: cs.surfaceContainerHighest,
                                   borderRadius: BorderRadius.circular(4),
@@ -365,8 +379,7 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
                             IconButton(
                               icon: const Icon(Icons.delete_outline, size: 20),
                               tooltip: l10n.delete,
-                              color:
-                                  Theme.of(context).colorScheme.error,
+                              color: Theme.of(context).colorScheme.error,
                               onPressed: () => _delete(p),
                             ),
                           ],
@@ -374,7 +387,9 @@ class _TaxProfilesScreenState extends State<TaxProfilesScreen> {
                       ),
                     );
                   },
-                )),
+                ),
+        ),
+      ),
     );
   }
 }

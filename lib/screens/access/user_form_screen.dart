@@ -1,3 +1,4 @@
+import '../../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import '../../database/access_dao.dart';
 import '../../localization/app_localizations.dart';
@@ -264,18 +265,13 @@ class _UserFormScreenState extends State<UserFormScreen> {
     // Working copy for cancel/save isolation (D13)
     final workingOverrides = Map<String, String>.from(_overrides);
 
-    showModalBottomSheet(
+    showDesktopDialog(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           final byGroup = PermissionRegistry.byGroup;
 
-          return DraggableScrollableSheet(
-            initialChildSize: 0.85,
-            minChildSize: 0.5,
-            maxChildSize: 0.95,
-            expand: false,
+          return DesktopPanel(
             builder: (ctx, scrollController) {
               return Scaffold(
                 appBar: AppBar(

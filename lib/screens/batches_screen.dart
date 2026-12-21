@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../database/database_helper.dart';
@@ -176,73 +177,76 @@ class _BatchesScreenState extends State<BatchesScreen> {
       screenType: BatchesScreen,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.batchesTitle)),
-        floatingActionButton: canEdit
-            ? FloatingActionButton.extended(
-                onPressed: _add,
-                icon: const Icon(Icons.add),
-                label: Text(l10n.addBatch),
-              )
-            : null,
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null
-              ? AppErrorState(message: _error!, onRetry: _load)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: Text(l10n.expiringWithinDays)),
-                        DropdownButton<int>(
-                          value: _days,
-                          items: [
-                            for (final d in const [7, 30, 90, 365])
-                              DropdownMenuItem(
-                                value: d,
-                                child: Text(FormatUtils.formatQuantity(d)),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            _days = v ?? _days;
-                            _load();
-                          },
-                        ),
-                      ],
-                    ),
-                    Text(
-                      l10n.batchesHint,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    if (_rows.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Center(child: Text(l10n.noExpiringBatches)),
+        body: DesktopBody(
+          action: canEdit
+              ? DesktopAction(
+                  onPressed: _add,
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.addBatch),
+                )
+              : null,
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null
+                ? AppErrorState(message: _error!, onRetry: _load)
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(l10n.expiringWithinDays)),
+                          DropdownButton<int>(
+                            value: _days,
+                            items: [
+                              for (final d in const [7, 30, 90, 365])
+                                DropdownMenuItem(
+                                  value: d,
+                                  child: Text(FormatUtils.formatQuantity(d)),
+                                ),
+                            ],
+                            onChanged: (v) {
+                              _days = v ?? _days;
+                              _load();
+                            },
+                          ),
+                        ],
                       ),
-                    for (final r in _rows)
-                      ListTile(
-                        title: Text(
-                          '${r.batch.productName ?? ''} · ${r.batch.batchNo}',
-                        ),
-                        subtitle: Text(
-                          [
-                            '${l10n.expiryDate}: ${FormatUtils.formatDate(r.batch.expiryDate!)}',
-                            if (r.batch.expiryDate!.isBefore(
-                              DateTime(today.year, today.month, today.day),
-                            ))
-                              l10n.expiredLabel,
-                          ].join(' · '),
-                        ),
-                        trailing: Text(
-                          '${l10n.batchRemaining}: ${FormatUtils.formatQuantity(r.remaining)}',
-                        ),
-                        onLongPress: canEdit
-                            ? () =>
-                                  _run(() => BatchService.voidBatch(r.batch.id))
-                            : null,
+                      Text(
+                        l10n.batchesHint,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                  ],
-                ),
+                      if (_rows.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Center(child: Text(l10n.noExpiringBatches)),
+                        ),
+                      for (final r in _rows)
+                        ListTile(
+                          title: Text(
+                            '${r.batch.productName ?? ''} · ${r.batch.batchNo}',
+                          ),
+                          subtitle: Text(
+                            [
+                              '${l10n.expiryDate}: ${FormatUtils.formatDate(r.batch.expiryDate!)}',
+                              if (r.batch.expiryDate!.isBefore(
+                                DateTime(today.year, today.month, today.day),
+                              ))
+                                l10n.expiredLabel,
+                            ].join(' · '),
+                          ),
+                          trailing: Text(
+                            '${l10n.batchRemaining}: ${FormatUtils.formatQuantity(r.remaining)}',
+                          ),
+                          onLongPress: canEdit
+                              ? () => _run(
+                                  () => BatchService.voidBatch(r.batch.id),
+                                )
+                              : null,
+                        ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );

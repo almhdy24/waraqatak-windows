@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -66,13 +67,8 @@ class InventoryScreen extends StatefulWidget {
       }
     }
 
-    await showModalBottomSheet<void>(
+    await showDesktopDialog<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
         child: StatefulBuilder(
@@ -604,17 +600,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final movements = await InventoryService.getMovements(product.id!);
     if (!mounted) return;
 
-    await showModalBottomSheet(
+    await showDesktopDialog(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.6,
-        maxChildSize: 0.92,
+      builder: (ctx) => DesktopPanel(
         builder: (_, scrollCtrl) => Column(
           children: [
             const SizedBox(height: 8),

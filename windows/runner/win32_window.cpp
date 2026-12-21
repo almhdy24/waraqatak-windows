@@ -143,7 +143,7 @@ bool Win32Window::Create(const std::wstring& title,
   if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
                    L"WindowSize", RRF_RT_REG_BINARY, nullptr, &restored,
                    &length) != ERROR_SUCCESS || length != sizeof(restored) ||
-      restored.width < 960 || restored.height < 640 ||
+      restored.width < 640 || restored.height < 360 ||
       restored.width > 16384 || restored.height > 16384) {
     restored = size;
   }

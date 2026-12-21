@@ -1,3 +1,4 @@
+import 'desktop_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
@@ -27,10 +28,8 @@ class CustomerStatementDialog extends StatefulWidget {
   const CustomerStatementDialog({super.key, required this.contact});
 
   static Future<void> show(BuildContext context, {required Contact contact}) {
-    return showModalBottomSheet(
+    return showDesktopDialog(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => CustomerStatementDialog(contact: contact),
     );
   }

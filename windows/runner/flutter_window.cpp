@@ -98,7 +98,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_GETMINMAXINFO: {
       auto info = reinterpret_cast<MINMAXINFO*>(lparam);
       const int dpi = static_cast<int>(GetDpiForWindow(hwnd));
-      info->ptMinTrackSize = {MulDiv(960, dpi, 96), MulDiv(640, dpi, 96)};
+      info->ptMinTrackSize = {MulDiv(640, dpi, 96), MulDiv(360, dpi, 96)};
       return 0;
     }
     case WM_FONTCHANGE:

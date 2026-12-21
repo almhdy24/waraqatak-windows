@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../database/database_helper.dart';
@@ -209,116 +210,121 @@ class _WarehousesScreenState extends State<WarehousesScreen> {
       screenType: WarehousesScreen,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.warehousesTitle)),
-        floatingActionButton: canManage
-            ? FloatingActionButton.extended(
-                onPressed: () async {
-                  final n = await _askName(null);
-                  if (n != null) await _run(() => WarehouseService.add(n));
-                },
-                icon: const Icon(Icons.add),
-                label: Text(l10n.addWarehouse),
-              )
-            : null,
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null
-              ? AppErrorState(message: _error!, onRetry: _load)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                  children: [
-                    SwitchListTile(
-                      title: Text(l10n.warehousesEnabledLabel),
-                      subtitle: Text(l10n.warehousesEnabledHint),
-                      value: _enabled,
-                      onChanged: canSettings
-                          ? (v) => _run(
-                              () => DatabaseHelper.instance
-                                  .setWarehousesEnabled(v),
-                            )
-                          : null,
-                    ),
-                    const Divider(),
-                    for (final w in _warehouses)
-                      ListTile(
-                        leading: const Icon(Icons.warehouse_outlined),
-                        title: Text(l10n.warehouseLabel(w.name, w.isDefault)),
-                        subtitle: w.isActive
-                            ? null
-                            : Text(l10n.warehouseInactive),
-                        trailing: !canManage || w.isDefault
-                            ? null
-                            : PopupMenuButton<String>(
-                                onSelected: (a) async {
-                                  if (a == 'rename') {
-                                    final n = await _askName(w.name);
-                                    if (n != null) {
+        body: DesktopBody(
+          action: canManage
+              ? DesktopAction(
+                  onPressed: () async {
+                    final n = await _askName(null);
+                    if (n != null) await _run(() => WarehouseService.add(n));
+                  },
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.addWarehouse),
+                )
+              : null,
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null
+                ? AppErrorState(message: _error!, onRetry: _load)
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                    children: [
+                      SwitchListTile(
+                        title: Text(l10n.warehousesEnabledLabel),
+                        subtitle: Text(l10n.warehousesEnabledHint),
+                        value: _enabled,
+                        onChanged: canSettings
+                            ? (v) => _run(
+                                () => DatabaseHelper.instance
+                                    .setWarehousesEnabled(v),
+                              )
+                            : null,
+                      ),
+                      const Divider(),
+                      for (final w in _warehouses)
+                        ListTile(
+                          leading: const Icon(Icons.warehouse_outlined),
+                          title: Text(l10n.warehouseLabel(w.name, w.isDefault)),
+                          subtitle: w.isActive
+                              ? null
+                              : Text(l10n.warehouseInactive),
+                          trailing: !canManage || w.isDefault
+                              ? null
+                              : PopupMenuButton<String>(
+                                  onSelected: (a) async {
+                                    if (a == 'rename') {
+                                      final n = await _askName(w.name);
+                                      if (n != null) {
+                                        await _run(
+                                          () =>
+                                              WarehouseService.rename(w.id, n),
+                                        );
+                                      }
+                                    } else {
                                       await _run(
-                                        () => WarehouseService.rename(w.id, n),
+                                        () => WarehouseService.setActive(
+                                          w.id,
+                                          !w.isActive,
+                                        ),
                                       );
                                     }
-                                  } else {
-                                    await _run(
-                                      () => WarehouseService.setActive(
-                                        w.id,
-                                        !w.isActive,
-                                      ),
-                                    );
-                                  }
-                                },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem(
-                                    value: 'rename',
-                                    child: Text(l10n.edit),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'active',
-                                    child: Text(
-                                      w.isActive
-                                          ? l10n.deactivateWarehouse
-                                          : l10n.activateWarehouse,
+                                  },
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(
+                                      value: 'rename',
+                                      child: Text(l10n.edit),
                                     ),
-                                  ),
-                                ],
-                              ),
+                                    PopupMenuItem(
+                                      value: 'active',
+                                      child: Text(
+                                        w.isActive
+                                            ? l10n.deactivateWarehouse
+                                            : l10n.activateWarehouse,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      const Divider(),
+                      ListTile(title: Text(l10n.stockByWarehouse)),
+                      DropdownButton<int>(
+                        isExpanded: true,
+                        value: _product?.id,
+                        hint: Text(l10n.selectProduct),
+                        items: [
+                          for (final p in _products)
+                            DropdownMenuItem(value: p.id, child: Text(p.name)),
+                        ],
+                        onChanged: (id) {
+                          _product = _products
+                              .where((p) => p.id == id)
+                              .firstOrNull;
+                          _load();
+                        },
                       ),
-                    const Divider(),
-                    ListTile(title: Text(l10n.stockByWarehouse)),
-                    DropdownButton<int>(
-                      isExpanded: true,
-                      value: _product?.id,
-                      hint: Text(l10n.selectProduct),
-                      items: [
-                        for (final p in _products)
-                          DropdownMenuItem(value: p.id, child: Text(p.name)),
-                      ],
-                      onChanged: (id) {
-                        _product = _products
-                            .where((p) => p.id == id)
-                            .firstOrNull;
-                        _load();
-                      },
-                    ),
-                    for (final w in _warehouses)
-                      if (_stock.containsKey(w.id))
-                        ListTile(
-                          dense: true,
-                          title: Text(l10n.warehouseLabel(w.name, w.isDefault)),
-                          trailing: Text(
-                            FormatUtils.formatQuantity(_stock[w.id]),
+                      for (final w in _warehouses)
+                        if (_stock.containsKey(w.id))
+                          ListTile(
+                            dense: true,
+                            title: Text(
+                              l10n.warehouseLabel(w.name, w.isDefault),
+                            ),
+                            trailing: Text(
+                              FormatUtils.formatQuantity(_stock[w.id]),
+                            ),
+                          ),
+                      if (canManage && _enabled && _product != null)
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: FilledButton.icon(
+                            onPressed: _transfer,
+                            icon: const Icon(Icons.swap_horiz),
+                            label: Text(l10n.stockTransfer),
                           ),
                         ),
-                    if (canManage && _enabled && _product != null)
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: FilledButton.icon(
-                          onPressed: _transfer,
-                          icon: const Icon(Icons.swap_horiz),
-                          label: Text(l10n.stockTransfer),
-                        ),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );

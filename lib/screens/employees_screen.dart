@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
@@ -140,68 +141,71 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
       screenType: EmployeesScreen,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.employeesTitle)),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () async {
-            final r = await _ask(
-              title: l10n.addEmployee,
-              first: l10n.employeeName,
-              second: l10n.monthlySalary,
-            );
-            if (r != null) {
-              await _run(
-                () => EmployeeService.add(name: r.$1, monthlySalary: r.$2 ?? 0),
+        body: DesktopBody(
+          action: DesktopAction(
+            onPressed: () async {
+              final r = await _ask(
+                title: l10n.addEmployee,
+                first: l10n.employeeName,
+                second: l10n.monthlySalary,
               );
-            }
-          },
-          icon: const Icon(Icons.person_add_alt),
-          label: Text(l10n.addEmployee),
-        ),
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null
-              ? AppErrorState(message: _error!, onRetry: _load)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                  children: [
-                    for (final e in _rows)
-                      ListTile(
-                        enabled: e.isActive,
-                        title: Text(e.name),
-                        subtitle: Text(
-                          '${l10n.monthlySalary}: ${FormatUtils.formatMoney(e.monthlySalary)} · '
-                          '${l10n.totalPaidLabel}: ${FormatUtils.formatMoney(_paid[e.id] ?? 0)}',
-                        ),
-                        trailing: IconButton(
-                          tooltip: l10n.recordEmployeePayment,
-                          icon: const Icon(Icons.payments_outlined),
-                          onPressed: !e.isActive
-                              ? null
-                              : () async {
-                                  final r = await _ask(
-                                    title: l10n.recordEmployeePayment,
-                                    first: '',
-                                    second: l10n.amount,
-                                    withKind: true,
-                                  );
-                                  if (r != null) {
-                                    await _run(
-                                      () => EmployeeService.recordPayment(
-                                        e.id,
-                                        amount: r.$2 ?? 0,
-                                        kind: r.$3,
-                                        kindLabel: l10n.employeePayKind(r.$3),
-                                      ),
+              if (r != null) {
+                await _run(
+                  () =>
+                      EmployeeService.add(name: r.$1, monthlySalary: r.$2 ?? 0),
+                );
+              }
+            },
+            icon: const Icon(Icons.person_add_alt),
+            label: Text(l10n.addEmployee),
+          ),
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null
+                ? AppErrorState(message: _error!, onRetry: _load)
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                    children: [
+                      for (final e in _rows)
+                        ListTile(
+                          enabled: e.isActive,
+                          title: Text(e.name),
+                          subtitle: Text(
+                            '${l10n.monthlySalary}: ${FormatUtils.formatMoney(e.monthlySalary)} · '
+                            '${l10n.totalPaidLabel}: ${FormatUtils.formatMoney(_paid[e.id] ?? 0)}',
+                          ),
+                          trailing: IconButton(
+                            tooltip: l10n.recordEmployeePayment,
+                            icon: const Icon(Icons.payments_outlined),
+                            onPressed: !e.isActive
+                                ? null
+                                : () async {
+                                    final r = await _ask(
+                                      title: l10n.recordEmployeePayment,
+                                      first: '',
+                                      second: l10n.amount,
+                                      withKind: true,
                                     );
-                                  }
-                                },
+                                    if (r != null) {
+                                      await _run(
+                                        () => EmployeeService.recordPayment(
+                                          e.id,
+                                          amount: r.$2 ?? 0,
+                                          kind: r.$3,
+                                          kindLabel: l10n.employeePayKind(r.$3),
+                                        ),
+                                      );
+                                    }
+                                  },
+                          ),
+                          onLongPress: () => _run(
+                            () => EmployeeService.setActive(e.id, !e.isActive),
+                          ),
                         ),
-                        onLongPress: () => _run(
-                          () => EmployeeService.setActive(e.id, !e.isActive),
-                        ),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );

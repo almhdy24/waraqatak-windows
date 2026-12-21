@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
@@ -229,31 +230,33 @@ class _FixedAssetsScreenState extends State<FixedAssetsScreen> {
             ),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _busy || _loading ? null : _register,
-          icon: const Icon(Icons.add),
-          label: Text(l10n.newFixedAsset),
-        ),
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null || assets == null
-              ? AppErrorState(message: _error ?? '', onRetry: _load)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-                  children: [
-                    Text(l10n.fixedAssetsIntro),
-                    const SizedBox(height: 8),
-                    if (assets.isEmpty)
-                      AppEmptyState(
-                        icon: Icons.domain_outlined,
-                        title: l10n.noFixedAssets,
-                        actionLabel: l10n.newFixedAsset,
-                        onAction: _busy || _loading ? null : _register,
-                      ),
-                    for (final a in assets) _tile(a),
-                  ],
-                ),
+        body: DesktopBody(
+          action: DesktopAction(
+            onPressed: _busy || _loading ? null : _register,
+            icon: const Icon(Icons.add),
+            label: Text(l10n.newFixedAsset),
+          ),
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null || assets == null
+                ? AppErrorState(message: _error ?? '', onRetry: _load)
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                    children: [
+                      Text(l10n.fixedAssetsIntro),
+                      const SizedBox(height: 8),
+                      if (assets.isEmpty)
+                        AppEmptyState(
+                          icon: Icons.domain_outlined,
+                          title: l10n.noFixedAssets,
+                          actionLabel: l10n.newFixedAsset,
+                          onAction: _busy || _loading ? null : _register,
+                        ),
+                      for (final a in assets) _tile(a),
+                    ],
+                  ),
+          ),
         ),
       ),
     );

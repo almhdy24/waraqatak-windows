@@ -1,3 +1,4 @@
+import '../widgets/desktop_controls.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -85,48 +86,53 @@ class _AttachmentsScreenState extends State<AttachmentsScreen> {
       screenType: AttachmentsScreen,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.attachmentsTitle)),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _add,
-          icon: const Icon(Icons.attach_file),
-          label: Text(l10n.addAttachment),
-        ),
-        body: ResponsiveCenter(
-          child: _loading
-              ? const AppLoadingView()
-              : _error != null
-              ? AppErrorState(message: _error!, onRetry: _load)
-              : _rows.isEmpty
-              ? AppEmptyState(
-                  icon: Icons.attach_file,
-                  title: l10n.noAttachments,
-                  actionLabel: l10n.addAttachment,
-                  onAction: _add,
-                )
-              : ListView(
-                  children: [
-                    for (final a in _rows)
-                      ListTile(
-                        leading: const Icon(Icons.insert_drive_file_outlined),
-                        title: Text(a.fileName),
-                        subtitle: Text(FormatUtils.formatDate(a.createdAt)),
-                        onTap: () => _run(() async {
-                          final f = await AttachmentService.fileOf(a);
-                          if (f == null) {
-                            throw const AttachmentException(
-                              AttachmentException.notFound,
+        body: DesktopBody(
+          action: DesktopAction(
+            onPressed: _add,
+            icon: const Icon(Icons.attach_file),
+            label: Text(l10n.addAttachment),
+          ),
+          child: ResponsiveCenter(
+            child: _loading
+                ? const AppLoadingView()
+                : _error != null
+                ? AppErrorState(message: _error!, onRetry: _load)
+                : _rows.isEmpty
+                ? AppEmptyState(
+                    icon: Icons.attach_file,
+                    title: l10n.noAttachments,
+                    actionLabel: l10n.addAttachment,
+                    onAction: _add,
+                  )
+                : ListView(
+                    children: [
+                      for (final a in _rows)
+                        ListTile(
+                          leading: const Icon(Icons.insert_drive_file_outlined),
+                          title: Text(a.fileName),
+                          subtitle: Text(FormatUtils.formatDate(a.createdAt)),
+                          onTap: () => _run(() async {
+                            final f = await AttachmentService.fileOf(a);
+                            if (f == null) {
+                              throw const AttachmentException(
+                                AttachmentException.notFound,
+                              );
+                            }
+                            await FilePicker.saveFile(
+                              fileName: a.fileName,
+                              bytes: await f.readAsBytes(),
                             );
-                          }
-                          await FilePicker.saveFile(fileName: a.fileName, bytes: await f.readAsBytes());
-                        }),
-                        trailing: IconButton(
-                          tooltip: l10n.removeAttachment,
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () =>
-                              _run(() => AttachmentService.remove(a.id)),
+                          }),
+                          trailing: IconButton(
+                            tooltip: l10n.removeAttachment,
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () =>
+                                _run(() => AttachmentService.remove(a.id)),
+                          ),
                         ),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
