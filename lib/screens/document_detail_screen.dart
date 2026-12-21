@@ -1,3 +1,4 @@
+import '../utils/print_settings.dart';
 import '../widgets/desktop_controls.dart';
 import 'attachments_screen.dart';
 import 'package:flutter/material.dart';
@@ -251,7 +252,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     if (_document == null || _business == null) return;
     final l10n = AppLocalizations.of(context);
     try {
+      final size = await PrintSettings.getDefaultSize();
       final bytes = await PdfService.generateDocumentPdf(
+        paperSize: size,
         doc: _document!,
         business: _business!,
         contact: _contact,
@@ -260,12 +263,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         relatedDocument: _relatedDocument,
       );
       if (!mounted) return;
-      await previewForPrinting(bytes, '${_document!.documentNumber}.pdf');
+      await previewForPrinting(bytes, '${_document!.documentNumber}.pdf', thermal: size == PaperSize.thermal80mm);
     } catch (e) {
       if (!mounted) return;
       AppSnackBar.show(
         context,
-        '${l10n.operationFailed}: $e',
+        l10n.desktopPrintError,
         severity: AppSnackBarSeverity.error,
       );
     }

@@ -391,6 +391,7 @@ class PosProductTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: blocked ? null : onTap,
+          onSecondaryTap: blocked ? null : onLongPress,
           onLongPress: blocked ? null : onLongPress,
           child: ConstrainedBox(
             constraints: const BoxConstraints(

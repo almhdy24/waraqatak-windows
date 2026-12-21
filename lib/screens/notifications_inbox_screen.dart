@@ -645,20 +645,41 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                       return tile;
                     }
 
-                    return Dismissible(
+                    return GestureDetector(
                       key: ValueKey('notif_${item.serverId}'),
-                      direction: DismissDirection.endToStart,
-                      background: Container(
-                        color: theme.colorScheme.error,
-                        alignment: AlignmentDirectional.centerEnd,
-                        padding: const EdgeInsetsDirectional.only(end: 20),
-                        child: Icon(
-                          Icons.delete_outline,
-                          color: theme.colorScheme.onError,
-                        ),
+                      onSecondaryTap: () => _toggleSelection(item),
+                      child: Row(
+                        children: [
+                          Expanded(child: tile),
+                          IconButton(
+                            tooltip: AppLocalizations.of(context).delete,
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              final l = AppLocalizations.of(context);
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: Text(l.confirmDelete),
+                                  actions: [
+                                    TextButton(
+                                      autofocus: true,
+                                      onPressed: () =>
+                                          Navigator.pop(ctx, false),
+                                      child: Text(l.cancel),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: Text(l.delete),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed == true && mounted)
+                                _deleteSingle(item);
+                            },
+                          ),
+                        ],
                       ),
-                      onDismissed: (_) => _deleteSingle(item),
-                      child: tile,
                     );
                   },
                 ),

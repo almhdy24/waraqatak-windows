@@ -60,6 +60,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                 decoration: InputDecoration(
                   labelText: l.desktopScanner,
                   suffixIcon: IconButton(
+                    tooltip: l.scanBarcode,
                     icon: const Icon(Icons.check),
                     onPressed: () => submit(input.text),
                   ),

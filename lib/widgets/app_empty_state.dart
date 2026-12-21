@@ -30,64 +30,70 @@ class AppEmptyState extends StatelessWidget {
     final color = iconColor ?? cs.primary;
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppDesignTokens.space24,
-          vertical: AppDesignTokens.space32,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Center(child: Icon(icon, size: 38, color: color)),
+      child: SingleChildScrollView(
+        primary: false,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDesignTokens.space24,
+              vertical: AppDesignTokens.space32,
             ),
-            const SizedBox(height: AppDesignTokens.space20),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: cs.onSurface,
-              ),
-            ),
-            if (description != null && description!.isNotEmpty) ...[
-              const SizedBox(height: AppDesignTokens.space8),
-              Text(
-                description!,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  height: 1.4,
-                ),
-              ),
-            ],
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: AppDesignTokens.space24),
-              FilledButton.icon(
-                onPressed: onAction,
-                icon: actionIcon != null
-                    ? Icon(actionIcon, size: 18)
-                    : const SizedBox.shrink(),
-                label: Text(actionLabel!),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.08),
+                    shape: BoxShape.circle,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppDesignTokens.br12,
+                  child: Center(child: Icon(icon, size: 38, color: color)),
+                ),
+                const SizedBox(height: AppDesignTokens.space20),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: cs.onSurface,
                   ),
                 ),
-              ),
-            ],
-          ],
+                if (description != null && description!.isNotEmpty) ...[
+                  const SizedBox(height: AppDesignTokens.space8),
+                  Text(
+                    description!,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: AppDesignTokens.space24),
+                  FilledButton.icon(
+                    onPressed: onAction,
+                    icon: actionIcon != null
+                        ? Icon(actionIcon, size: 18)
+                        : const SizedBox.shrink(),
+                    label: Text(actionLabel!),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppDesignTokens.br12,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

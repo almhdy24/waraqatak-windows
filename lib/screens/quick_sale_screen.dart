@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
-import 'package:printing/printing.dart';
+import '../widgets/desktop_pdf_preview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/catalog_events.dart';
@@ -535,7 +535,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       _toast(l10n.posNotEnoughStock(p.name));
       return;
     }
-    HapticFeedback.selectionClick();
+    SystemSound.play(SystemSoundType.click);
     setState(() {});
   }
 
@@ -1232,7 +1232,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
               decimalDigits: _cart.decimalDigits,
             )
           : 0.0;
-      HapticFeedback.mediumImpact();
+      SystemSound.play(SystemSoundType.click);
       if (MediaQuery.sizeOf(context).width < twoPaneMinWidth) {
         Navigator.of(
           context,
@@ -1315,10 +1315,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         l10n: l10n,
         paperSize: PaperSize.thermal80mm,
       );
-      await Printing.layoutPdf(
-        onLayout: (_) async => bytes,
-        name: '${data.doc.documentNumber}.pdf',
-      );
+      await previewForPrinting(bytes, '${data.doc.documentNumber}.pdf', thermal: true);
     } catch (e) {
       if (mounted) _toast(ErrorUtils.toFriendlyMessage(e, l10n));
     }
@@ -1561,6 +1558,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                     ),
             ),
             onChanged: (v) => setState(() => _query = v),
+            onEditingComplete: () {},
             onSubmitted: (v) {
               if (v.trim().isNotEmpty) _addByCode(v, l10n);
               // Ready for the next code without another tap.
