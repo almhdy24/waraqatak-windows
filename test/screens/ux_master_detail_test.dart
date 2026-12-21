@@ -1,3 +1,9 @@
+import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
+import 'package:warqatek/screens/main_shell.dart';
+import 'package:warqatek/screens/products_screen.dart';
+import 'package:warqatek/services/access/user_session_scope.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -25,7 +31,9 @@ void main() {
   late String number;
 
   setUpAll(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'analytics_first_run_notice_shown': true,
+    });
     FlutterSecureStorage.setMockInitialValues({});
     SessionManager.instance.setMultiUserEnabledForTesting(false);
     sqfliteFfiInit();
@@ -76,8 +84,9 @@ void main() {
     WidgetTester tester,
     double width, [
     Widget home = const DocumentsScreen(),
+    double height = 1000,
   ]) async {
-    tester.view.physicalSize = Size(width, 1000);
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -92,6 +101,13 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
+          builder: (_, child) => RepaintBoundary(
+            key: const ValueKey('capture_root'),
+            child: UserSessionScope(
+              notifier: SessionManager.instance,
+              child: child!,
+            ),
+          ),
           home: home,
         ),
       ),
@@ -152,4 +168,71 @@ void main() {
     expect(find.byType(CustomerDetailScreen), findsOneWidget);
     expect(pane, findsNothing);
   });
+
+  Future<void> capture(WidgetTester tester, String name) async {
+    if (!Platform.environment.containsKey('DESKTOP_CAPTURE')) return;
+    final root = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('capture_root')),
+    );
+    await tester.runAsync(() async {
+      try {
+        final image = await root.toImage().timeout(const Duration(seconds: 8));
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        if (bytes != null) {
+          final dir = Directory('build/ux')..createSync(recursive: true);
+          File(
+            '${dir.path}/$name.png',
+          ).writeAsBytesSync(bytes.buffer.asUint8List());
+        }
+      } catch (error) {
+        debugPrint(
+          'Optional desktop capture unavailable: ${error.runtimeType}',
+        );
+      }
+    });
+  }
+
+  for (final size in [const Size(1024, 600), const Size(1366, 768)]) {
+    testWidgets(
+      'RTL workspace, shortcuts, document picker and lists at $size',
+      (tester) async {
+        await open(tester, size.width, const MainShell(), size.height);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+        expect(find.textContaining('Ctrl+N'), findsOneWidget);
+        await capture(tester, 'home-${size.width.toInt()}');
+        await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+        await settle(tester);
+        final l = AppLocalizations('ar');
+        expect(find.text(l.desktopKeys), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester);
+        await tester.tap(find.textContaining(l.createDocument).first);
+        await settle(tester);
+        expect(find.byKey(const ValueKey('new_doc_invoice')), findsOneWidget);
+        expect(
+          tester.getSize(find.byType(Dialog).first).width,
+          lessThanOrEqualTo(size.width),
+        );
+        await capture(tester, 'new-document-${size.width.toInt()}');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester);
+        expect(find.byKey(const ValueKey('new_doc_invoice')), findsNothing);
+        for (final (icon, type) in [
+          (Icons.description_outlined, DocumentsScreen),
+          (Icons.people_outline, CustomersScreen),
+          (Icons.inventory_2_outlined, ProductsScreen),
+        ]) {
+          await tester.tap(find.byIcon(icon).first);
+          await settle(tester);
+          expect(find.byType(type), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpWidget(const SizedBox());
+        await settle(tester);
+      },
+    );
+  }
 }

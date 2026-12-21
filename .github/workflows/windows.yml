@@ -29,6 +29,8 @@ jobs:
       - if: matrix.task == 'analyze'
         run: flutter analyze --no-pub --no-fatal-infos
       - if: matrix.task != 'analyze' && matrix.task != 'build'
+        env:
+          DESKTOP_CAPTURE: 1
         # Keep shared fixtures and tearDownAll checks in the same process.
         run: |
           $files = @(Get-ChildItem test -Recurse -File -Filter '*_test.dart' | Sort-Object FullName)
@@ -75,6 +77,33 @@ jobs:
               if ($proc.MainWindowHandle -ne 0 -and $proc.Responding) { break }
             }
             if (!$proc.MainWindowHandle -or !$proc.Responding) { throw 'No responsive Flutter window' }
+            try {
+              Start-Sleep -Seconds 3
+              Add-Type -AssemblyName System.Drawing
+              Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public class WindowCapture {
+              [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
+              [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+              public struct Rect { public int Left, Top, Right, Bottom; }
+          }
+          '@
+              $rect = New-Object 'WindowCapture+Rect'
+              if ([WindowCapture]::GetWindowRect($proc.MainWindowHandle, [ref]$rect)) {
+                $bitmap = [Drawing.Bitmap]::new(($rect.Right-$rect.Left), ($rect.Bottom-$rect.Top))
+                $g = [Drawing.Graphics]::FromImage($bitmap)
+                $dc = $g.GetHdc()
+                $ok = [WindowCapture]::PrintWindow($proc.MainWindowHandle, $dc, 2)
+                $g.ReleaseHdc($dc)
+                if ($ok) {
+                  New-Item -ItemType Directory -Force build/ux | Out-Null
+                  $bitmap.Save("$pwd/build/ux/release.png", [Drawing.Imaging.ImageFormat]::Png)
+                }
+                $g.Dispose()
+                $bitmap.Dispose()
+              }
+            } catch { Write-Warning 'Optional release capture unavailable' }
           } finally { if (!$proc.HasExited) { Stop-Process -Id $proc.Id } }
           Compress-Archive -Path "$dir/*" -DestinationPath "waraqatak-windows-$version-portable.zip"
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -94,3 +123,11 @@ jobs:
             waraqatak-windows-*-setup.exe
             pubspec.lock
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.task != 'analyze'
+        continue-on-error: true
+        with:
+          name: desktop-captures-${{ matrix.task }}
+          path: build/ux/*.png
+          if-no-files-found: ignore
