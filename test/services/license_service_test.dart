@@ -55,10 +55,10 @@ void main() {
       expect(s.isSubscriptionActive, isFalse);
     });
 
-    test('boundary: valid at the expiry instant, expired right after',
+    test('boundary: expired from the expiry instant',
         () async {
       await store(expiresAt: expiry, type: 'monthly');
-      expect((await evaluateAt(expiry)).status, EntitlementStatus.licensed);
+      expect((await evaluateAt(expiry)).status, EntitlementStatus.licenseExpired);
       expect(
           (await evaluateAt(expiry.add(const Duration(milliseconds: 1))))
               .status,
@@ -187,31 +187,16 @@ void main() {
       expect(storage.data.containsKey('wq_last_seen'), isTrue);
     });
 
-    test('stored last_launch is a UTC value ending in Z, clock moved back 3 days -> trial start is advanced by 3 days', () async {
-      final initialTrialStart = DateTime.utc(2026, 5, 1, 10);
-      storage.data['wq_trial_start'] = initialTrialStart.toIso8601String();
-      storage.data['wq_last_launch'] = DateTime.utc(2026, 5, 10, 10).toIso8601String();
-
-      // Clock moved back 3 days from last_launch: May 7 instead of May 10
-      final evaluatedNow = DateTime.utc(2026, 5, 7, 10);
-      await evaluateAt(evaluatedNow);
-
-      final updatedStart = DateTime.parse(storage.data['wq_trial_start']!);
-      expect(updatedStart, initialTrialStart.add(const Duration(days: 3)));
-    });
-
-    test('stored last_launch has NO Z, now is 5 hours earlier -> trial start is NOT changed', () async {
-      final initialTrialStart = DateTime.utc(2026, 5, 1, 10);
-      storage.data['wq_trial_start'] = initialTrialStart.toIso8601String();
-      storage.data['wq_last_launch'] = '2026-05-10T12:00:00.000';
-
-      // Now is 5 hours earlier
-      final evaluatedNow = DateTime.utc(2026, 5, 10, 7);
-      await evaluateAt(evaluatedNow);
-
-      final updatedStart = storage.data['wq_trial_start'];
-      expect(updatedStart, initialTrialStart.toIso8601String());
-    });
+    for (final minutes in [1,3]) {
+      test('clock rolled back by $minutes minutes', () async {
+        storage.data['wq_trial_server_status']='active';
+        storage.data['wq_trial_server_expiry']=expiry.toIso8601String();
+        await evaluateAt(now);
+        final state = await evaluateAt(now.subtract(Duration(minutes: minutes)));
+        expect(service.clockRollback, minutes > 2);
+        expect(state.isSubscriptionActive, minutes <= 2);
+      });
+    }
   });
 
   group('revoked', () {
@@ -229,128 +214,17 @@ void main() {
 
   // ── Trial Persistence After License Removal ───────────────────────────────
 
-  group('Trial persistence after license removal', () {
-    test('first-time launch initializes trial with 14 days', () async {
-      final s = await service.checkEntitlement(force: true);
-      expect(s.status, EntitlementStatus.trialActive);
-      expect(s.trialDaysRemaining, 14);
-      expect(storage.data['wq_trial_start'], isNotNull);
-    });
-
-    test('activating a license while trial is valid grants licensed status',
-        () async {
-      // Day 1: trial active
-      await evaluateAt(DateTime.utc(2026, 5, 1));
-      // Day 3: activate license
-      await service.storeLicense(
-        licenseKey: validFormattedShortKey(),
-        expiresAt: null,
-        isActive: true,
-        licenseType: 'perpetual',
-      );
-      final s = await evaluateAt(DateTime.utc(2026, 5, 3));
-      expect(s.status, EntitlementStatus.licensed);
-    });
-
-    test('removing a key before trial expiry restores remaining trial days',
-        () async {
-      // Day 0: start trial on May 1
-      await evaluateAt(DateTime.utc(2026, 5, 1));
-      // Day 2: activate license
-      await service.storeLicense(
-        licenseKey: validFormattedShortKey(),
-        expiresAt: null,
-        isActive: true,
-        licenseType: 'perpetual',
-      );
-      expect((await evaluateAt(DateTime.utc(2026, 5, 3))).status,
-          EntitlementStatus.licensed);
-
-      // Day 5: user removes license. Trial started on May 1, ends May 15.
-      // Remaining at May 5: May 15 - May 5 = 10 days left (inDays + 1 = 11).
-      now = DateTime.utc(2026, 5, 5);
+  for (final status in ['eligible','active','disabled','expired','converted','unknown','']) {
+    test('clearing activation cannot mint a trial for "$status"', () async {
+      storage.data['wq_trial_server_status']=status;
+      storage.data['wq_trial_server_expiry']=expiry.toIso8601String();
+      await store(expiresAt:expiry);
+      expect((await evaluateAt(now)).status, EntitlementStatus.licensed);
       await service.clearLicense();
-      final s = await service.checkEntitlement(force: true);
-      expect(s.status, EntitlementStatus.trialActive);
-      expect(s.trialDaysRemaining, 11);
+      expect((await evaluateAt(now)).isSubscriptionActive, status == 'active');
+      expect((await evaluateAt(expiry)).isSubscriptionActive, false);
     });
-
-    test('removing a key after trial expiry returns trialExpired (no fresh trial)',
-        () async {
-      // Day 0: start trial on May 1
-      await evaluateAt(DateTime.utc(2026, 5, 1));
-      // Day 2: activate license
-      await service.storeLicense(
-        licenseKey: validFormattedShortKey(),
-        expiresAt: null,
-        isActive: true,
-        licenseType: 'perpetual',
-      );
-
-      // Day 25: trial window elapsed. User removes license.
-      now = DateTime.utc(2026, 5, 26);
-      await service.clearLicense();
-      final s = await service.checkEntitlement(force: true);
-      expect(s.status, EntitlementStatus.trialExpired);
-      expect(s.isSubscriptionActive, isFalse);
-    });
-
-    test('activating after trial expired and then removing key stays expired',
-        () async {
-      // Day 0: start trial on May 1
-      await evaluateAt(DateTime.utc(2026, 5, 1));
-      // Day 16: trial expired
-      expect((await evaluateAt(DateTime.utc(2026, 5, 17))).status,
-          EntitlementStatus.trialExpired);
-
-      // User activates timed key
-      await service.storeLicense(
-        licenseKey: 'timed-key',
-        expiresAt: DateTime.utc(2026, 6, 1),
-        isActive: true,
-        licenseType: 'monthly',
-      );
-      expect((await evaluateAt(DateTime.utc(2026, 5, 17))).status,
-          EntitlementStatus.licensed);
-
-      // User removes key
-      await service.clearLicense();
-      final s = await evaluateAt(DateTime.utc(2026, 5, 18));
-      expect(s.status, EntitlementStatus.trialExpired);
-    });
-
-    test('legacy install without wq_trial_start does not grant fresh trial upon removal',
-        () async {
-      // Suppose an install has a license and last_seen recorded 60 days ago,
-      // but no wq_trial_start.
-      storage.data['wq_license_key'] = 'legacy-key';
-      storage.data['wq_license_type'] = 'lifetime';
-      storage.data['wq_license_status'] = 'active';
-      storage.data['wq_last_seen'] = DateTime.utc(2026, 1, 1).toIso8601String();
-
-      // Today is May 1 (120 days later)
-      now = DateTime.utc(2026, 5, 1);
-      await service.clearLicense();
-      final s = await service.checkEntitlement(force: true);
-      // Historical last_seen is recognized so trial is expired, not granted fresh.
-      expect(s.status, EntitlementStatus.trialExpired);
-    });
-
-    test('app restarts preserve original trial start timestamp', () async {
-      final initialNow = DateTime.utc(2026, 5, 1, 10);
-      await evaluateAt(initialNow);
-      final originalStart = storage.data['wq_trial_start'];
-
-      // Simulate app restart by creating a new service instance sharing same storage
-      final newService = LicenseService.forTesting(
-        storage: storage,
-        clock: () => DateTime.utc(2026, 5, 4, 10),
-      );
-      final s = await newService.checkEntitlement(force: true);
-      expect(s.status, EntitlementStatus.trialActive);
-      expect(storage.data['wq_trial_start'], originalStart);
-    });
-  });
+  }
 
   group('getOrCreateDeviceId with Android ID / UUID migration', () {
     const deviceChannel = MethodChannel('com.elmahdi.waraqatak/device');

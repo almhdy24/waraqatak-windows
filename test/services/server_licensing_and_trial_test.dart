@@ -129,23 +129,24 @@ void main() {
         ),
       );
 
-      await service.syncTrialWithServer(force: true);
+      service.canStartTrial = true;
+      await service.syncTrialWithServer(start: true);
 
       expect(storage.data['wq_trial_server_status'], 'active');
       expect(storage.data['wq_trial_server_expiry'], '2026-11-08T12:00:00.000Z');
-      expect(storage.data['wq_trial_server_start'], '2026-10-25T12:00:00.000Z');
+      expect(service.connectionFailure, isNull);
 
       final s = await service.checkEntitlement(force: true);
       expect(s.status, EntitlementStatus.trialActive);
     });
 
-    test('without a trial authority the local 14-day trial still applies',
+    test('without a trial authority no access is granted',
         () async {
       storage.data['wq_device_id'] = 'test-claim-uuid';
       await service.syncTrialWithServer(force: true);
       expect(storage.data.containsKey('wq_trial_server_status'), isFalse);
       final s = await service.checkEntitlement(force: true);
-      expect(s.status, EntitlementStatus.trialActive);
+      expect(s.status, EntitlementStatus.trialExpired);
     });
   });
 

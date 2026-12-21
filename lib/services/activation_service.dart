@@ -1,3 +1,4 @@
+import 'cloud/transport.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -61,12 +62,13 @@ enum ActivationOutcome {
 /// and an optional reference (the API's public error code) for support.
 class DetailedActivationResult {
   final ActivationOutcome outcome;
+  final CloudFailure? failure;
 
   /// Public error code returned by the API (for example `invalid_invite`).
   /// Safe to show to the user for support lookup. Null on success.
   final String? referenceId;
 
-  const DetailedActivationResult({required this.outcome, this.referenceId});
+  const DetailedActivationResult({required this.outcome, this.referenceId, this.failure});
 }
 
 enum LicenseVerifyOutcome { valid, expired, rejected, unreachable }
@@ -78,13 +80,16 @@ class LicenseVerifyDecision {
   /// Only meaningful when [outcome] is [LicenseVerifyOutcome.valid].
   final DateTime? expiresAt;
   final String? reason;
-  const LicenseVerifyDecision(this.outcome, {this.expiresAt, this.reason});
+  final DateTime? checkedAt;
+  final CloudFailure? failure;
+  const LicenseVerifyDecision(this.outcome, {this.expiresAt, this.reason,this.checkedAt,this.failure});
 }
 
 /// Server-side free trial state (the answer of [CloudTrialAuthority]).
 class TrialSnapshot {
   final bool success;
   final bool eligible;
+  final DateTime? serverTime;
   final DateTime? startedAt;
   final DateTime? expiresAt;
 
@@ -97,26 +102,14 @@ class TrialSnapshot {
     required this.status,
     required this.daysRemaining,
     this.startedAt,
+    this.serverTime,
     this.expiresAt,
   });
 }
 
-/// Adapter for a server-enforced one-time trial. [CloudTrialAuthority] asks
-/// Elmahdi Cloud; [LocalOnlyTrialAuthority] keeps the local rules computed by
-/// `LicenseService` (a reinstall starts the local trial again).
+/// Injectable server authority for explicit trial requests.
 abstract class TrialAuthority {
   Future<TrialSnapshot?> claim({required String deviceId, String? deviceModel});
-}
-
-/// No server involved, the local trial rules apply. Used by tests.
-class LocalOnlyTrialAuthority implements TrialAuthority {
-  const LocalOnlyTrialAuthority();
-
-  @override
-  Future<TrialSnapshot?> claim({
-    required String deviceId,
-    String? deviceModel,
-  }) async => null;
 }
 
 /// Thin wrapper around the Elmahdi Cloud SDK used only for key activation.
@@ -129,7 +122,7 @@ class LocalOnlyTrialAuthority implements TrialAuthority {
 class ActivationService {
   /// The device fingerprint the licence server sees (a SHA-256 of the project,
   /// environment and device id, never the raw id). The owner needs it to issue
-  /// a licence pinned to this phone. Null when the device id is unavailable.
+  /// a licence pinned to this computer. Null when the device id is unavailable.
   static Future<String?> deviceFingerprint() async {
     try {
       final deviceId = await _license.getOrCreateDeviceId();
@@ -271,7 +264,7 @@ class ActivationService {
           if (_isTransient(e)) {
             try {
               final held = await licenses.check();
-              if (held.allows(AppCloudConfig.proFeature)) return held;
+              if (_paid(held)) return held;
             } on Object {
               // fall through to the original error
             }
@@ -279,6 +272,9 @@ class ActivationService {
           rethrow;
         }
       });
+    } on CloudFailure catch (e) {
+      return DetailedActivationResult(outcome: e.issue == CloudIssue.throttled ?
+        ActivationOutcome.tooManyAttempts : ActivationOutcome.serverUnreachable, failure: e);
     } on CloudError catch (e) {
       if (e.status == 429) {
         return DetailedActivationResult(
@@ -303,7 +299,7 @@ class ActivationService {
       );
     }
 
-    if (!access.allows(AppCloudConfig.proFeature)) {
+    if (!_paid(access)) {
       return const DetailedActivationResult(outcome: ActivationOutcome.invalid);
     }
 
@@ -322,6 +318,7 @@ class ActivationService {
         outcome: ActivationOutcome.storageFailed,
       );
     }
+    await _license.recordCheck(access.checkedAt);
     await LicenseNotificationService.instance.onLicenseActivated(
       expiresAt: expiresAt,
       licenseType: licenseType,
@@ -334,18 +331,25 @@ class ActivationService {
   static String maskedLabel(String code) =>
       '$storedKeyPrefix••••${code.substring(code.length - 4)}';
 
+  static bool _paid(LicenseAccess access) => access.allows(AppCloudConfig.proFeature) &&
+      access.grants.any((g) => g['mode'] != 'trial' && g['features'] is List &&
+        (g['features'] as List).contains(AppCloudConfig.proFeature) && g.containsKey('expires') &&
+        (g['expires'] == null || g['expires'] is int));
+
   /// Latest end of the grants that include the Pro feature, or null when one
   /// of them never ends (or none could be read).
   @visibleForTesting
   static DateTime? proExpiry(LicenseAccess access) {
     int? latest;
     for (final grant in access.grants) {
+      if (grant['mode'] == 'trial' || !grant.containsKey('expires')) continue;
       final features = grant['features'];
       if (features is! List || !features.contains(AppCloudConfig.proFeature)) {
         continue;
       }
       final expires = grant['expires'];
-      if (expires is! num) return null;
+      if (expires == null) return null;
+      if (expires is! int) continue;
       final seconds = expires.toInt();
       if (latest == null || seconds > latest) latest = seconds;
     }
@@ -371,6 +375,7 @@ class ActivationService {
   };
 
   static bool _isTransient(Object e) =>
+      (e is CloudFailure && {CloudIssue.timeout,CloudIssue.offline,CloudIssue.unavailable}.contains(e.issue)) ||
       e is TimeoutException ||
       e is SocketException ||
       e is http.ClientException ||
@@ -421,23 +426,30 @@ class ActivationService {
         deviceId,
         (licenses) => licenses.check(),
       );
-      if (access.allows(AppCloudConfig.proFeature)) {
+      if (_paid(access)) {
         return LicenseVerifyDecision(
           LicenseVerifyOutcome.valid,
-          expiresAt: proExpiry(access),
+          expiresAt: proExpiry(access), checkedAt: access.checkedAt,
         );
       }
-      return const LicenseVerifyDecision(
-        LicenseVerifyOutcome.rejected,
+      return LicenseVerifyDecision(
+        LicenseVerifyOutcome.rejected, checkedAt: access.checkedAt,
         reason: 'license_inactive',
       );
-    } on Object {
-      return const LicenseVerifyDecision(LicenseVerifyOutcome.unreachable);
+    } on Object catch(e) {
+      return LicenseVerifyDecision(LicenseVerifyOutcome.unreachable, failure:CloudFailure.from(e));
     }
   }
 
-  /// Claims the one-time free trial through [trialAuthority]. Null when there
-  /// is no server-side trial (the current state, see [TrialAuthority]).
+  static Future<TrialSnapshot?> trialStatus(String deviceId) async {
+    if (!CloudClients.isConfigured) throw const CloudFailure(CloudIssue.configuration);
+    final key = await _license.getOrCreateInstallationKey();
+    if (key == null) throw const CloudFailure(CloudIssue.configuration);
+    final status = await _withLicenses(key,deviceId,(client) => client.trialStatus());
+    return CloudTrialAuthority.snapshotOf(status, includeAvailability: true);
+  }
+
+  /// Only explicit user action may call the start endpoint.
   static Future<TrialSnapshot?> claimTrial({
     required String deviceId,
     String? deviceModel,
@@ -458,7 +470,7 @@ class ActivationService {
 ///
 /// The server keeps the clock and allows one trial per installation key, per
 /// hardware fingerprint and per account, so a reinstall gets the same trial
-/// back. Returns null (the local rules apply) when the app has no cloud key,
+/// back. Returns null when the app has no cloud key,
 /// the device is offline, the owner has not enabled trials for this app, or
 /// the licence already replaced the trial.
 class CloudTrialAuthority implements TrialAuthority {
@@ -481,15 +493,18 @@ class CloudTrialAuthority implements TrialAuthority {
     return snapshotOf(trial);
   }
 
-  /// Maps the server answer. `disabled` and `converted` leave the decision
-  /// to the local rules and the licence.
+  /// Status can advertise availability without consuming a trial.
   @visibleForTesting
-  static TrialSnapshot? snapshotOf(CloudTrial trial) {
-    if (trial.state != 'active' && trial.state != 'expired') return null;
+  static TrialSnapshot? snapshotOf(CloudTrial trial,{bool includeAvailability = false}) {
+    if (!includeAvailability && !trial.isActive && !trial.isExpired) return null;
+    final pro = trial.features.contains(AppCloudConfig.proFeature);
+    if (trial.isActive && (!pro || trial.expires == null)) return null;
+    if (!trial.isActive && !trial.isExpired && !trial.isEligible && !trial.isConverted && trial.state != 'disabled') return null;
     final expired = trial.state == 'expired';
     return TrialSnapshot(
       success: true,
-      eligible: trial.created,
+      eligible: trial.created || (trial.isEligible && pro),
+      serverTime: trial.serverTime,
       status: trial.state,
       daysRemaining: expired ? 0 : (trial.remainingSeconds / 86400).ceil(),
       startedAt: trial.started,

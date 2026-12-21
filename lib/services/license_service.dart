@@ -1,3 +1,5 @@
+import 'cloud/transport.dart';
+import 'cloud/cloud_clients.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'dart:async';
@@ -30,7 +32,7 @@ class LicenseStorageException implements Exception {
   final Object cause;
   const LicenseStorageException(this.key, this.cause);
   @override
-  String toString() => 'LicenseStorageException($key): $cause';
+  String toString() => 'LicenseStorageException';
 }
 
 /// Windows secure storage.
@@ -62,13 +64,16 @@ class SecureLicenseStorage implements LicenseStorage {
   Future<void> delete({required String key}) async {
     try {
       await _store.delete(key: key);
-    } on Object catch (e) {
-      debugPrint('[Waraqatak] secure storage delete failed for $key: $e');
+    } on Object {
+      debugPrint('Secure storage delete failed');
     }
   }
 }
 
-/// Manages device identity, trial tracking, and license persistence.
+enum DesktopAccess { undecided, eligible, trialActive, trialExpired, activated,
+  offlineValid, offlineExpired, expired, revoked, unreachable, clockError }
+
+/// Manages machine identity and server-issued access.
 ///
 /// Device identity is derived locally from the Windows registry.
 class LicenseService {
@@ -87,23 +92,51 @@ class LicenseService {
   final LicenseStorage _store;
   final DateTime Function() _clock;
 
+  static const _checked = 'wq_verified_at';
+  static const _confirmed = 'wq_previously_confirmed';
+  DateTime? lastCheck;
+  CloudFailure? connectionFailure;
+  bool canStartTrial = false;
+  bool previouslyConfirmed = false;
+  bool clockRollback = false;
+
+  Future<void> recordCheck(DateTime time) async {
+    lastCheck = time.toUtc();
+    await _store.write(key: _checked, value: lastCheck!.toIso8601String());
+    if (time.difference(_clock()).abs() <= const Duration(minutes: 5)) {
+      await _store.write(key: _kLastSeen,value:lastCheck!.toIso8601String());
+    }
+    connectionFailure = null;
+  }
+
+  DesktopAccess get state {
+    final entitlement = _cached;
+    if (clockRollback) return DesktopAccess.clockError;
+    if (entitlement?.status == EntitlementStatus.licenseRevoked) return DesktopAccess.revoked;
+    if (connectionFailure != null) {
+      if (entitlement?.isSubscriptionActive == true) return DesktopAccess.offlineValid;
+      return previouslyConfirmed ? DesktopAccess.offlineExpired : DesktopAccess.unreachable;
+    }
+    if (entitlement?.status == EntitlementStatus.licensed) return DesktopAccess.activated;
+    if (entitlement?.status == EntitlementStatus.licenseExpired) return DesktopAccess.expired;
+    if (entitlement?.status == EntitlementStatus.trialActive) return DesktopAccess.trialActive;
+    if (canStartTrial) return DesktopAccess.eligible;
+    return previouslyConfirmed ? DesktopAccess.trialExpired : DesktopAccess.undecided;
+  }
+
   // Storage keys
   static const _kDeviceId      = 'wq_device_id';
-  static const _kTrialStart    = 'wq_trial_start';
-  static const _kLastLaunch    = 'wq_last_launch';
   static const _kLicenseKey    = 'wq_license_key';
   static const _kLicenseExpiry = 'wq_license_expiry';
   static const _kLicenseStatus = 'wq_license_status';
   static const _kLicenseType      = 'wq_license_type';
   static const _kLastSeen         = 'wq_last_seen';
   static const _kActivationToken  = 'wq_activation_token';
-  static const _kTrialServerStart = 'wq_trial_server_start';
   static const _kTrialServerExpiry = 'wq_trial_server_expiry';
   static const _kTrialServerStatus = 'wq_trial_server_status';
   static const _kDeviceModelCache = 'wq_device_model_cache';
   static const _kInstallationKey = 'wq_cloud_installation';
 
-  static const int _trialDays = 14;
 
   /// In-memory cache so entitlement is only computed once per session.
   EntitlementState? _cached;
@@ -230,7 +263,8 @@ class LicenseService {
   // ── Entitlement ────────────────────────────────────────────────────────────
 
   Future<EntitlementState> checkEntitlement({bool force = false}) async {
-    if (!force && _cached != null) return _cached!;
+    final cached = _cached;
+    if (!force && cached != null && !cached.isSubscriptionActive) return cached;
     _cached = await _compute();
     FeatureGate.setEntitlement(_cached);
     return _cached!;
@@ -254,11 +288,15 @@ class LicenseService {
     }
     final now = _clock();
 
-    await _updateLastLaunch(now);
+    lastCheck = DateTime.tryParse(await _read(_checked) ?? '');
+    previouslyConfirmed = await _read(_confirmed) == 'yes';
+    final effective = await _effectiveNow(now);
+    clockRollback = effective.difference(now) > const Duration(minutes: 2);
 
     // ── License ───────────────────────────────────────────────────────────────
     final licenseKey = await _read(_kLicenseKey);
     if (licenseKey != null && licenseKey.isNotEmpty) {
+      previouslyConfirmed = true;
       final statusStr = await _read(_kLicenseStatus);
       if (statusStr == 'revoked') {
         return EntitlementState(
@@ -280,7 +318,7 @@ class LicenseService {
       }
 
       // License expiry is compared against a clock that never runs backwards.
-      final effectiveNow = await _effectiveNow(now);
+      final effectiveNow = effective;
 
       final expiryStr = await _read(_kLicenseExpiry);
       final storedType = await _read(_kLicenseType);
@@ -307,7 +345,7 @@ class LicenseService {
           storedType.toLowerCase() == LicenseKeyClaims.perpetualType;
       if (usable && expiry == null && !typeAllowsNoExpiry) usable = false;
 
-      if (!usable || (expiry != null && expiry.isBefore(effectiveNow))) {
+      if (!usable || (expiry != null && (clockRollback || !expiry.isAfter(effectiveNow)))) {
         return EntitlementState(
           status: EntitlementStatus.licenseExpired,
           deviceId: deviceId,
@@ -321,82 +359,18 @@ class LicenseService {
       );
     }
 
-    // ── Trial ─────────────────────────────────────────────────────────────────
-    final trialStart = await _getOrInitTrialStart(now);
-    final effective = await _effectiveNow(now);
-
-    // 1. Authoritative server-side trial status check
-    final serverStatus = await _read(_kTrialServerStatus);
-    if (serverStatus == 'expired') {
-      return EntitlementState(
-        status: EntitlementStatus.trialExpired,
-        deviceId: deviceId,
-      );
-    }
-
-    final serverExpiryStr = await _read(_kTrialServerExpiry);
-    if (serverExpiryStr != null && serverExpiryStr.isNotEmpty) {
-      final serverExpiry = DateTime.tryParse(serverExpiryStr);
-      if (serverExpiry != null) {
-        final serverRemaining = serverExpiry.difference(effective);
-        if (serverRemaining.isNegative) {
-          await _store.write(key: _kTrialServerStatus, value: 'expired');
-          return EntitlementState(
-            status: EntitlementStatus.trialExpired,
-            deviceId: deviceId,
-          );
-        }
-        return EntitlementState(
-          status: EntitlementStatus.trialActive,
-          deviceId: deviceId,
-          trialDaysRemaining: (serverRemaining.inDays + 1).clamp(0, _trialDays),
-        );
+    final status = await _read(_kTrialServerStatus);
+    final end = DateTime.tryParse(await _read(_kTrialServerExpiry) ?? '');
+    if (end != null && (status == 'active' || status == 'expired')) previouslyConfirmed = true;
+    if (status == 'active' && end != null) {
+      if (!end.isAfter(effective)) {
+        await _store.write(key: _kTrialServerStatus,value: 'expired');
+      } else if (!clockRollback) {
+        return EntitlementState(status: EntitlementStatus.trialActive,
+          deviceId: deviceId, trialDaysRemaining: (end.difference(effective).inMilliseconds / Duration.millisecondsPerDay).ceil());
       }
     }
-
-    // 2. Local fallback if server trial not yet retrieved
-    final remaining =
-        trialStart.add(const Duration(days: _trialDays)).difference(effective);
-
-    if (remaining.isNegative) {
-      return EntitlementState(
-        status: EntitlementStatus.trialExpired,
-        deviceId: deviceId,
-      );
-    }
-    return EntitlementState(
-      status: EntitlementStatus.trialActive,
-      deviceId: deviceId,
-      trialDaysRemaining: (remaining.inDays + 1).clamp(0, _trialDays),
-    );
-  }
-
-  // ── Trial ──────────────────────────────────────────────────────────────────
-
-  Future<DateTime> _getOrInitTrialStart(DateTime now) async {
-    final s = await _read(_kTrialStart);
-    if (s != null && s.isNotEmpty) {
-      final dt = DateTime.tryParse(s);
-      if (dt != null) return dt;
-    }
-
-    // If trial start was not recorded (e.g. key was activated on first run
-    // or legacy install), derive start from historical evidence if available
-    // to prevent granting a fresh trial upon license removal.
-    DateTime start = now;
-    final seenStr = await _read(_kLastSeen);
-    final launchStr = await _read(_kLastLaunch);
-    final seen = seenStr != null ? DateTime.tryParse(seenStr) : null;
-    if (seen != null && seen.isBefore(start)) {
-      start = seen;
-    }
-    final launch = launchStr != null ? DateTime.tryParse(launchStr) : null;
-    if (launch != null && launch.isBefore(start)) {
-      start = launch;
-    }
-
-    await _store.write(key: _kTrialStart, value: start.toIso8601String());
-    return start;
+    return EntitlementState(status: EntitlementStatus.trialExpired, deviceId: deviceId);
   }
 
   /// `max(wall clock, last time seen)`. The last-seen time is persisted and
@@ -412,34 +386,6 @@ class LicenseService {
     return seen;
   }
 
-  /// Clock-rollback protection: if current time is significantly behind the
-  /// last recorded launch time, advance the trial start by the rollback delta
-  /// so the user cannot gain extra trial days by rewinding the device clock.
-  Future<void> _updateLastLaunch(DateTime now) async {
-    final nowUtc = now.toUtc();
-    final s = await _read(_kLastLaunch);
-    if (s != null && s.isNotEmpty) {
-      final last = s.endsWith('Z') ? DateTime.tryParse(s) : null; // old local-time values (no Z) are ignored once
-      if (last != null) {
-        final rollback = last.difference(nowUtc); // positive when clock went back
-        if (rollback > const Duration(minutes: 2)) {
-          final trialStr = await _read(_kTrialStart);
-          if (trialStr != null && trialStr.isNotEmpty) {
-            final ts = DateTime.tryParse(trialStr);
-            if (ts != null) {
-              final adjusted = ts.add(rollback);
-              await _store.write(
-                  key: _kTrialStart, value: adjusted.toIso8601String());
-            }
-          }
-        }
-      }
-    }
-    await _store.write(key: _kLastLaunch, value: nowUtc.toIso8601String());
-  }
-
-  // ── License Persistence ────────────────────────────────────────────────────
-
   Future<bool> storeLicense({
     required String licenseKey,
     required DateTime? expiresAt,
@@ -448,9 +394,6 @@ class LicenseService {
     String? activationToken,
   }) async {
     AccessGuard.require(PermissionRegistry.licenseManage);
-    // Seed trial start if not already set, binding trial lifetime from
-    // the installation / activation time.
-    await _getOrInitTrialStart(_clock());
     var ok = true;
     ok = await _store.write(key: _kLicenseKey, value: licenseKey) && ok;
     ok = await _store.write(key: _kLicenseType, value: licenseType ?? '') && ok;
@@ -471,75 +414,60 @@ class LicenseService {
       invalidateCache();
       return false;
     }
+    if (isActive) await _store.write(key: _confirmed, value:'yes');
     invalidateCache();
     return true;
   }
 
   Future<String?> get licenseKey => _read(_kLicenseKey);
 
-  /// Authoritatively syncs free trial status with the licensing API.
-  Future<void> syncTrialWithServer({bool force = false}) async {
+  Future<void> refreshServer() async {
+    if ((await licenseKey)?.isNotEmpty == true) {
+      await verifyLicenseOnline();
+    } else {
+      await syncTrialWithServer();
+    }
+    await checkEntitlement(force: true);
+  }
+
+  Future<void> syncTrialWithServer({bool force = false, bool start = false}) async {
+    if ((await licenseKey)?.isNotEmpty == true) return;
+    if (start && !canStartTrial) return;
+    canStartTrial = false;
     try {
-      if (!force) {
-        final key = await _read(_kLicenseKey);
-        final status = await _read(_kLicenseStatus);
-        if (key != null && key.isNotEmpty && status == 'active') {
-          // Device is actively licensed; avoid claiming stray trial or dispatching trial notifications
-          return;
+      if (!start && !CloudClients.isConfigured) throw const CloudFailure(CloudIssue.configuration);
+      final device = await getOrCreateDeviceId();
+      final result = start
+          ? await ActivationService.trialAuthority.claim(deviceId:device)
+          : await ActivationService.trialStatus(device);
+      if (result == null || !result.success) throw const CloudFailure(CloudIssue.malformed);
+      if ((await licenseKey)?.isNotEmpty == true) return;
+      await recordCheck(result.serverTime ?? _clock());
+      canStartTrial = result.status == 'eligible' && result.eligible;
+      final end = result.expiresAt;
+      if (result.status == 'active') {
+        if (end == null || !await _store.write(key:_kTrialServerExpiry,value:end.toUtc().toIso8601String())) {
+          throw const CloudFailure(CloudIssue.configuration);
         }
+        await _store.write(key: _confirmed, value:'yes');
+      } else if (result.status == 'expired' && end != null) {
+        await _store.write(key: _confirmed, value:'yes');
       }
-
-      final deviceId = await getOrCreateDeviceId();
-      final model = await getDeviceModel();
-
-      final result = await ActivationService.claimTrial(
-        deviceId: deviceId,
-        deviceModel: model,
-      );
-
-      if (result == null || !result.success) return;
-
-      if (result.eligible) {
-        // First successful trial claim on this device (names/outcomes only, no identifiers).
-        try {
-          AnalyticsService.instance.track(AnalyticsEvent.trialStarted);
-        } catch (_) {}
+      if (!await _store.write(key:_kTrialServerStatus,value:result.status)) {
+        throw const CloudFailure(CloudIssue.configuration);
       }
-
-      if (result.startedAt != null) {
-        await _store.write(
-          key: _kTrialServerStart,
-          value: result.startedAt!.toIso8601String(),
-        );
-      }
-      if (result.expiresAt != null) {
-        await _store.write(
-          key: _kTrialServerExpiry,
-          value: result.expiresAt!.toIso8601String(),
-        );
-      }
-      await _store.write(
-        key: _kTrialServerStatus,
-        value: result.status,
-      );
-
       invalidateCache();
-
-      // Dispatch in-app notifications
-      if (result.status == 'expired' || result.daysRemaining <= 0) {
+      if (result.status == 'active' && start && result.eligible) {
+        AnalyticsService.instance.track(AnalyticsEvent.trialStarted);
+        await LicenseNotificationService.instance.onTrialStarted(daysRemaining:result.daysRemaining);
+      } else if (result.status == 'expired') {
         await LicenseNotificationService.instance.onTrialExpired();
-      } else if (result.status == 'active') {
-        if (result.daysRemaining <= 3) {
-          await LicenseNotificationService.instance.onTrialExpiring(
-            daysRemaining: result.daysRemaining,
-          );
-        } else if (result.eligible) {
-          await LicenseNotificationService.instance.onTrialStarted(
-            daysRemaining: result.daysRemaining,
-          );
-        }
+      } else if (result.status == 'active' && result.daysRemaining <= 3) {
+        await LicenseNotificationService.instance.onTrialExpiring(daysRemaining:result.daysRemaining);
       }
-    } catch (_) {}
+    } catch (e) {
+      connectionFailure = CloudFailure.from(e);
+    }
   }
 
   /// Authoritatively re-verifies stored license against the server.
@@ -562,9 +490,10 @@ class LicenseService {
         deviceId: deviceId,
       );
 
+      if (decision.checkedAt != null) await recordCheck(decision.checkedAt!);
       switch (decision.outcome) {
         case LicenseVerifyOutcome.unreachable:
-          // Network/connectivity failure — preserve offline use, never revoke.
+          connectionFailure = decision.failure ?? const CloudFailure(CloudIssue.offline);
           return;
         case LicenseVerifyOutcome.expired:
           await _store.write(key: _kLicenseStatus, value: 'expired');
@@ -588,6 +517,7 @@ class LicenseService {
                 .onLicenseRevoked(reason: decision.reason ?? '');
           }
         case LicenseVerifyOutcome.valid:
+          await _store.write(key: _confirmed,value:'yes');
           // Confirmed valid by server; follow its end date (a renewal or a
           // shortened grant), empty means no end.
           await _store.write(key: _kLicenseStatus, value: 'active');
@@ -614,15 +544,7 @@ class LicenseService {
     } catch (_) {}
   }
 
-  /// Deletes the stored license from this device.
-  ///
-  /// Clears `wq_license_key`, `wq_license_expiry`, `wq_license_status`,
-  /// `wq_license_type`, and `wq_activation_token` so entitlement falls back to
-  /// the trial path (or expired-trial path if the 14-day window has elapsed).
-  /// The device identifier and trial start markers are intentionally **not**
-  /// touched — removing the key is not meant to grant a fresh trial. The
-  /// last-seen time is kept too, so removing a key cannot be used to rewind
-  /// the clock guard.
+  /// Removal never creates a trial or resets the last-seen clock.
   Future<void> clearLicense() async {
     AccessGuard.require(PermissionRegistry.licenseManage);
     await _store.delete(key: _kLicenseKey);

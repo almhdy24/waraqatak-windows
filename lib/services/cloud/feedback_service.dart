@@ -1,3 +1,4 @@
+import 'transport.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -18,9 +19,10 @@ enum FeedbackOutcome { sent, duplicate, notConfigured, offline, tooMany, rejecte
 
 class FeedbackResult {
   final FeedbackOutcome outcome;
+  final CloudFailure? failure;
   final String? ticketId;
   final String? code;
-  const FeedbackResult(this.outcome, {this.ticketId, this.code});
+  const FeedbackResult(this.outcome, {this.ticketId, this.code, this.failure});
   bool get ok => outcome == FeedbackOutcome.sent || outcome == FeedbackOutcome.duplicate;
 }
 
@@ -58,6 +60,8 @@ class FeedbackService {
         receipt.duplicate ? FeedbackOutcome.duplicate : FeedbackOutcome.sent,
         ticketId: receipt.id,
       );
+    } on CloudFailure catch (e) {
+      return FeedbackResult(FeedbackOutcome.unavailable, failure: e);
     } on CloudError catch (e) {
       if (e.status == 429) return FeedbackResult(FeedbackOutcome.tooMany, code: e.code);
       if (e.retryable) return FeedbackResult(FeedbackOutcome.unavailable, code: e.code);

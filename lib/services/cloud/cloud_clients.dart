@@ -1,3 +1,4 @@
+import 'transport.dart';
 import 'package:elmahdi_cloud/elmahdi_cloud.dart';
 import 'package:elmahdi_cloud/elmahdi_cloud_app.dart';
 import 'package:elmahdi_cloud/elmahdi_cloud_feedback.dart';
@@ -36,8 +37,17 @@ class CloudClients {
       platform: _platform,
       version: AppConstants.appVersion,
       origin: AppCloudConfig.activeOrigin,
-      client: _testClient,
+      client: _testClient ?? CloudTransport(),
     );
+  }
+
+  static Future<void> probe(CloudTransport transport) async {
+    if (!isConfigured) throw const CloudFailure(CloudIssue.configuration);
+    final client = CloudApp(
+      project: AppCloudConfig.activeProject, environment: AppCloudConfig.activeEnvironment,
+      app: AppCloudConfig.activeApp, publicKey: _key, platform: _platform,
+      version: AppConstants.appVersion, origin: AppCloudConfig.activeOrigin, client: transport);
+    await client.config();
   }
 
   static const _platform = 'windows';
@@ -57,7 +67,7 @@ class CloudClients {
       origin: AppCloudConfig.activeOrigin,
       installationKey: installationKey,
       hardwareFingerprint: hardwareFingerprint,
-      client: _testClient == null ? null : _NonClosingClient(_testClient!),
+      client: _testClient == null ? CloudTransport() : _NonClosingClient(_testClient!),
     );
   }
 
@@ -71,7 +81,7 @@ class CloudClients {
       publicKey: _key,
       installationKey: installationKey,
       origin: AppCloudConfig.activeOrigin,
-      client: _testClient == null ? null : _NonClosingClient(_testClient!),
+      client: _testClient == null ? CloudTransport() : _NonClosingClient(_testClient!),
     );
   }
 

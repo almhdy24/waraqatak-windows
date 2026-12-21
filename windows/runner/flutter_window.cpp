@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <shellapi.h>
+#include <winhttp.h>
 #include "utils.h"
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
@@ -48,6 +49,27 @@ bool FlutterWindow::OnCreate() {
     } else {
       result->NotImplemented();
     }
+  });
+  flutter::MethodChannel<flutter::EncodableValue> proxy(
+      flutter_controller_->engine()->messenger(), "com.elmahdi.waraqatak/proxy",
+      &flutter::StandardMethodCodec::GetInstance());
+  proxy.SetMethodCallHandler([](const auto&, auto result) {
+    WINHTTP_CURRENT_USER_IE_PROXY_CONFIG config{};
+    flutter::EncodableMap values;
+    if (WinHttpGetIEProxyConfigForCurrentUser(&config)) {
+      if (config.lpszProxy) {
+        values[flutter::EncodableValue("proxy")] =
+            flutter::EncodableValue(Utf8FromUtf16(config.lpszProxy));
+      }
+      if (config.lpszProxyBypass) {
+        values[flutter::EncodableValue("bypass")] =
+            flutter::EncodableValue(Utf8FromUtf16(config.lpszProxyBypass));
+      }
+      if (config.lpszProxy) GlobalFree(config.lpszProxy);
+      if (config.lpszProxyBypass) GlobalFree(config.lpszProxyBypass);
+      if (config.lpszAutoConfigUrl) GlobalFree(config.lpszAutoConfigUrl);
+    }
+    result->Success(flutter::EncodableValue(values));
   });
   DragAcceptFiles(GetHandle(), TRUE);
   SetChildContent(flutter_controller_->view()->GetNativeWindow());

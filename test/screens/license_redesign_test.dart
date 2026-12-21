@@ -74,7 +74,7 @@ void main() {
       expect(l10n.licenseScreenRedesignTitle, 'تفعيل ورقتك برو');
       expect(
         l10n.trialActiveStatusWithDays(7),
-        'لديك تجربة مجانية لمدة 14 يوماً لجميع ميزات ورقتك برو. الأيام المتبقية: 7.',
+        'تجربة ورقتك برو مفعّلة. الأيام المتبقية: 7.',
       );
       expect(l10n.whatsappNotInstalled, 'واتساب غير مثبت على جهازك');
       expect(l10n.alreadyHaveKeyTitle, 'لديك مفتاح تفعيل؟');
@@ -267,7 +267,8 @@ void main() {
         FlutterSecureStorage.setMockInitialValues({
           'wq_device_id': 'test_mock_device_id_12345',
           'wq_device_model_cache': 'Test Model Android',
-          'wq_trial_start': now,
+          'wq_trial_server_status':'active',
+          'wq_trial_server_expiry': DateTime.parse(now).add(const Duration(days: 14)).toIso8601String(),
         });
         await LicenseService.instance.checkEntitlement(force: true);
 
@@ -311,7 +312,8 @@ void main() {
         FlutterSecureStorage.setMockInitialValues({
           'wq_device_id': 'test_mock_device_id_12345',
           'wq_device_model_cache': 'Test Model Android',
-          'wq_trial_start': past,
+          'wq_trial_server_status':'expired',
+          'wq_trial_server_expiry': past,
         });
         await LicenseService.instance.checkEntitlement(force: true);
 

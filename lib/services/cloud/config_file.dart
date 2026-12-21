@@ -18,7 +18,9 @@ class CloudConfigFile {
     try {
       final text = await (loadAsset ?? rootBundle.loadString)(assetPath);
       final c = sdk.CloudConfig.fromJson(text);
-      if (c.platform != 'windows' || c.app != AppCloudConfig.appId) {
+      if (c.platform != 'windows' || c.app != AppCloudConfig.appId ||
+          c.project != AppCloudConfig.project || c.environment != AppCloudConfig.environment ||
+          c.apiBase.toString() != '${AppCloudConfig.apiBaseUrl}/api/v1/') {
         AppCloudConfig.applyFile(null);
         return;
       }

@@ -323,8 +323,7 @@ class AppOpsService {
     await Future.wait([
       syncRemoteConfig(force: force),
       syncInbox(force: force),
-      LicenseService.instance.verifyLicenseOnline(),
-      LicenseService.instance.syncTrialWithServer(force: force),
+      LicenseService.instance.refreshServer(),
       AppDiagnosticsService.instance.syncDiagnostics(force: force),
     ]);
   }
