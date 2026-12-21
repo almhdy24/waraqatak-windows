@@ -1,0 +1,57 @@
+# Windows state
+
+Separate private almhdy24/waraqatak-windows repository. Common dir .git, one worktree, unborn main with staged files, empty SSH origin. The initial windows-build.yml targeted main and tags, selected a test subset and could publish releases. No baseline build. The local system SQLite hook and lock requiring Flutter 3.47 conflict with bundling and Android CI 3.41.9. CI results below supersede static predictions.
+
+Use Android main 9e0e076 (1.6.2+38) as the source snapshot, reapply desktop changes, and keep database version 66, migrations, DAOs, goldens and encrypted envelope identical. No shared Git history or Android workflow edits.
+
+| Initial area | Difference and port |
+|---|---|
+| Core, analytics, ops | Retired event queue, referrer, direct calls and Pay client. Replace with Cloud config, restricted events, diagnostics, SDK and service tests. |
+| Licence | Old activation, device channel and UI. Import server trial, installation key, legacy handling, messages, fingerprint card and tests. |
+| Inbox | Missing feedback form, reply cache, registry entries and pinned alert deletion logic. Import main including localization. |
+| Desktop | Preserve HID input, rail shortcuts, app support paths, image conversion, native registry and mutex. Replace phone sharing and Play updates. |
+| Tests | Retire old wire tests, keep desktop scanner and import current guard, accounting, cloud and screen suites. |
+
+## Direct dependencies
+
+Based on cached pubspec declarations and source. Dart denotes portable code without a Windows plugin requirement. CI must resolve compatible versions.
+
+| Package | Windows status and action |
+|---|---|
+| flutter, flutter_localizations, flutter_test | Flutter desktop SDK and test host |
+| sqflite | No native Windows plugin. Keep DAO facade with FFI factory |
+| sqflite_common_ffi | Windows. Bundle sqlite3 native asset |
+| image, cross_file | Dart conversion and file access |
+| crypto, cryptography, unorm_dart | Dart hashing, encryption and normalization |
+| cryptography_flutter | No Windows acceleration needed. Use Dart fallback |
+| path | Dart paths |
+| path_provider, shared_preferences | Windows implementations for support folder and settings |
+| file_picker | Windows open and save dialogs |
+| image_picker | Windows files only, no camera |
+| pdf | Dart generation with bundled Tajawal |
+| printing | Windows print and preview |
+| share_plus | Windows plugin, avoid relying on file sharing. Save files directly |
+| url_launcher | Windows shell links |
+| flutter_svg, intl | Flutter rendering and Dart localization |
+| package_info_plus | Windows version metadata |
+| flutter_secure_storage | Windows implementation for installation and licence data |
+| elmahdi_cloud | Dart HTTP and crypto. Replace both almhdy_analytics and elmahdi_pay_flutter |
+| google_sign_in | No Windows target. Remove Drive entry points |
+| googleapis, http | Dart clients. Only HTTP needed after Drive removal |
+| flutter_lints, flutter_launcher_icons | Dev tooling |
+| Android-only additions | Omit mobile_scanner, flutter_image_compress, in_app_update and both Firebase packages. No push, Play updates or mobile permissions. No local notification or permission plugin required |
+
+Phone back handling is route navigation only. Use desktop shortcuts, bounded sheets and dialogs, rail and keyboard entry. Remove system bar calls, mobile device channels and Bluetooth assumptions. Keep file export separate from printer transport.
+
+SDK comparison against standalone v2.3.0 tree 819fb73f325638f7a179ff499d89f950db43b6e2 found identical lib blobs. Android vendors its own README, provenance and pubspec, omitting standalone tooling and tests. No Windows changes inside the SDK.
+
+## Initial file inventory
+
+| Tree | Status versus Android | Files |
+|---|---|---|
+| lib | Windows only | services/analytics/v2/pa_contract.dart, services/analytics/v2/pa_queue.dart, services/analytics/v2/pa_referrer.dart, services/analytics/v2/product_analytics.dart |
+| lib | Android only | core/constants/cloud_config.dart, localization/cloud_strings.dart, localization/license_strings.dart, screens/feedback_screen.dart, services/analytics/cloud_analytics_sink.dart, services/analytics/usage_analytics.dart, services/analytics/usage_events.dart, services/app_update_service.dart, services/cloud/cloud_clients.dart, services/cloud/config_file.dart, services/cloud/feedback_replies.dart, services/cloud/feedback_service.dart, services/cloud/firebase_push.dart, services/cloud/push_service.dart, services/inbox_presenter.dart, services/license_messages.dart, widgets/device_fingerprint_tile.dart |
+| lib | Different | core/analytics/analytics_config.dart, core/constants/app_constants.dart, database/database_helper.dart, localization/app_localizations.dart, main.dart, models/app_notification.dart, screens/barcode_scanner_screen.dart, screens/business_setup_screen.dart, screens/document_detail_screen.dart, screens/home_screen.dart, screens/insights_screen.dart, screens/invoice_screen.dart, screens/license_screen.dart, screens/main_shell.dart, screens/notifications_inbox_screen.dart, screens/quick_sale_screen.dart, screens/settings_screen.dart, services/access/screen_access_policy.dart, services/activation_service.dart, services/analytics/analytics_service.dart, services/analytics/v2/pa_screens.dart, services/app_diagnostics_service.dart, services/app_ops_service.dart, services/attachment_service.dart, services/backup_service.dart, services/digital_seal_storage_service.dart, services/image_storage_service.dart, services/license_key.dart, services/license_notification_service.dart, services/license_service.dart, services/pdf_service.dart, services/thermal/printer_transport.dart, widgets/activation_key_input_widget.dart, widgets/app_empty_state.dart, widgets/app_search_bar.dart, widgets/customer_statement_dialog.dart, widgets/product_image_picker.dart |
+| test | Windows only | desktop/scanner_test.dart, services/activation_detailed_test.dart, services/analytics_legacy_wire_test.dart, services/product_analytics_screens_test.dart, services/product_analytics_v2_test.dart |
+| test | Android only | guards/no_old_analytics_route_guard_test.dart, guards/no_old_license_server_guard_test.dart, services/app_notification_parsing_test.dart, services/app_ops_cloud_test.dart, services/app_update_service_test.dart, services/cloud_config_file_test.dart, services/feedback_replies_test.dart, services/feedback_service_test.dart, services/inbox_presenter_test.dart, services/legacy_license_upgrade_test.dart, services/license_messages_test.dart, services/push_service_test.dart, services/support_diagnostics_test.dart, services/usage_analytics_test.dart, widgets/device_fingerprint_tile_test.dart |
+| test | Different | guards/analytics_guards_test.dart, guards/analytics_screen_registry_guard_test.dart, localization/phase_5a_l10n_test.dart, screens/license_redesign_test.dart, services/activation_service_test.dart, services/analytics_instrumentation_test.dart, services/analytics_service_test.dart, services/analytics_settings_test.dart, services/app_notifications_test.dart, services/app_ops_test.dart, services/license_key_test.dart, services/license_service_test.dart, services/play_compliance_test.dart, services/server_licensing_and_trial_test.dart, widgets/activation_key_input_widget_test.dart |
