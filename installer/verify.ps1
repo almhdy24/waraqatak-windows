@@ -32,12 +32,13 @@ function Test-Installation([bool]$Auto) {
       $registration.Publisher -ne 'Elmahdi Dev' -or $registration.InstallLocation.TrimEnd('\') -ne $Target -or
       !$registration.EstimatedSize -or !$registration.HelpLink -or !$registration.URLUpdateInfo -or
       $registration.DisplayIcon -notlike '*waraqatak.exe*') { throw 'Apps and features metadata failed' }
-  $value = Get-ItemPropertyValue -Path $runKey -Name Waraqatak -ErrorAction SilentlyContinue
+  $value = (Get-ItemProperty -Path $runKey -ErrorAction SilentlyContinue).Waraqatak
   if (($Auto -and $value -ne "`"$exe`"") -or (!$Auto -and $value)) { throw 'Unexpected startup option' }
   foreach ($binary in $setup,$exe) {
     $info = (Get-Item $binary).VersionInfo
+    Write-Host "Checking $([IO.Path]::GetFileName($binary)) file $($info.FileVersion) product $($info.ProductVersion)"
     if ($info.CompanyName -ne 'Elmahdi Dev' -or $info.FileVersion -ne $file -or $info.ProductVersion -ne $marketing -or
-        $info.LegalCopyright -ne '(c) 2026 Elmahdi Dev' -or $info.FileDescription -ne $product) { throw 'Version metadata mismatch' }
+        $info.LegalCopyright -ne '(c) 2026 Elmahdi Dev' -or $info.FileDescription -ne $product) { throw "Version metadata mismatch for $binary [$($info.CompanyName), $($info.FileDescription), $($info.LegalCopyright)]"  }
   }
   python -B tool/windows_config.py directory "$Target"
   if ($LASTEXITCODE) { throw 'Installed config mismatch' }
@@ -52,22 +53,27 @@ function Remove-TestInstallation([bool]$Erase) {
   for ($j=0; $j -lt 30 -and (Test-Path $Target); $j++) { Start-Sleep -Milliseconds 500 }
   if ((Test-Path $Target) -or (Test-Path $key)) { throw 'Install directory or registration left behind' }
   foreach ($link in $links) { if (Test-Path $link) { throw 'Shortcut left behind' } }
-  if (Get-ItemPropertyValue $runKey -Name Waraqatak -ErrorAction SilentlyContinue) { throw 'Startup value left behind' }
+  if ((Get-ItemProperty -Path $runKey -ErrorAction SilentlyContinue).Waraqatak) { throw 'Startup value left behind' }
   if ($Erase) {
     if (Test-Path $data) { throw 'Explicit cleanup failed' }
   } elseif ((Get-Content $marker) -ne 'preserve') { throw 'User data lost' }
 }
+Write-Host 'Validating fresh installation'
 Test-Installation $false
 New-Item -ItemType Directory $data | Out-Null
 Set-Content $marker 'preserve'
+Write-Host 'Validating English upgrade'
 Invoke-Wizard $setup '/LANG=en'
 Test-Installation $false
 if ((Get-Content $marker) -ne 'preserve') { throw 'Upgrade lost data' }
+Write-Host 'Validating default retention'
 Remove-TestInstallation $false
+Write-Host 'Validating Arabic installation with automatic login startup'
 Invoke-Wizard $setup "/LANG=ar /DIR=`"$Target`" /TASKS=desktop,startmenu,autostart"
 Test-Installation $true
 Invoke-Wizard $setup '/LANG=ar'
 Test-Installation $true
 if ((Get-Content $marker) -ne 'preserve') { throw 'Reinstall lost data' }
+Write-Host 'Validating expressly confirmed data removal'
 Remove-TestInstallation $true
 Write-Host 'Verified installation, upgrade, task persistence and both uninstall modes'
