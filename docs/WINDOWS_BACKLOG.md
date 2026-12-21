@@ -1,0 +1,8 @@
+# Desktop backlog and acceptance
+
+- Import and export use Excel-compatible CSV. Native XLSX needs a bounded workbook reader, worksheet selection, formula and date policies and fixture tests. Keep identification columns as text when opening CSV in Excel so leading zeros survive.
+- Confirm Windows keyboard-wedge timing and system sound settings with hardware. Test A4, Arabic ligatures and an 80 mm roll with the actual driver. Direct printing uses driver settings. ESC/POS remains file-only.
+- Test sleep, unplugged drives, locked sessions and ordinary exit on a real PC. The owner schedule checks at launch and every 30 minutes while running, and attempts a final backup on a normal exit with a 45-second limit. No guarantee on power loss or forced termination. No background service. Disabling leaves the existing files. Each setup uses its own folder and keeps seven scheduled files. Keep the password separately.
+- Test a single local .waraq drop over Settings, including cancellation, a wrong password and restoration into disposable data. Check focus, multiple monitors, taskbar placement, screen readers and 100, 125 and 150 percent scaling on Windows 10.
+- The default document order pages in groups of 50. An alternate sort loads the matching set for correct ordering across pages. Benchmark the largest stores before deciding whether to add indexed sorting to the shared database API.
+- Main lists use virtual tables where space allows. The compact pane keeps the existing cards. Document editing, printing and destructive actions remain in detail to preserve the document checks. Secondary forms retain pinned totals and save actions. Check the screen inventory against representative business data.

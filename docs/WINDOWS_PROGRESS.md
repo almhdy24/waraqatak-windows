@@ -25,3 +25,5 @@ Round 6, [50773223890](https://github.com/almhdy24/waraqatak-windows/actions/run
 ## Desktop UX
 
 Branched from 3c0d436. Replaced floating actions and sheets, added the shell toolbar, permission-aware navigation and shortcut help. CI uses the existing offline fallback for the UX branch.
+
+Desktop CI 50836754000 passed test commands, analysis and packaging before cache cleanup was superseded. Run 50838949667 identified scaled toolbar overflow, duplicate help labels and a database API snapshot violation. Restored the database helper exactly, moved sorting into the screen and fixed the UI. Implemented opt-in desktop backups, position and Settings drop. See WINDOWS_UI_AUDIT.md and WINDOWS_BACKLOG.md.
