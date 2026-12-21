@@ -4,6 +4,8 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, KeyEvent, KeyDownEvent;
 import 'services/cloud/config_file.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -60,7 +62,9 @@ Future<void> main() async {
       await CloudConfigFile.load();
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
-      await databaseFactory.setDatabasesPath((await getApplicationSupportDirectory()).path);
+      await databaseFactory.setDatabasesPath(
+        (await getApplicationSupportDirectory()).path,
+      );
       final prefs = await SharedPreferences.getInstance();
       final lastRecordedDbVersion = prefs.getInt('last_app_db_version');
       await DatabaseHelper.instance.database;
@@ -134,10 +138,17 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
     _langCode = widget.initialLanguage;
     _themeMode = widget.initialThemeMode;
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_recordKey);
+  }
+
+  bool _recordKey(KeyEvent event) {
+    if (event is KeyDownEvent) SessionManager.instance.recordActivity();
+    return false;
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_recordKey);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -148,7 +159,8 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
       _pausedAt = DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
       if (_pausedAt != null) {

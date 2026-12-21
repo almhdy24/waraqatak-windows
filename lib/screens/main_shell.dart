@@ -36,6 +36,22 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  final _shellFocus = FocusNode();
+  final _searchNodes = List.generate(3, (_) => FocusNode());
+
+  void _find() {
+    final destination = _index >= 1 && _index <= 3 ? _index : 1;
+    if (_index != destination) _select(destination);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          _index == destination &&
+          !SessionManager.instance.isLocked) {
+        _searchNodes[destination - 1].requestFocus();
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   final Set<int> _built = {0};
   int _documentsRefreshToken = 0;
   int _customersRefreshToken = 0;
@@ -93,11 +109,16 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    _shellFocus.dispose();
+    for (final node in _searchNodes) {
+      node.dispose();
+    }
     MainShell.globalRefreshNotifier.removeListener(_handleGlobalRefresh);
     super.dispose();
   }
 
   void _select(int i) {
+    if (_index != i) _shellFocus.requestFocus();
     _built.add(i);
     setState(() {
       _index = i;
@@ -151,6 +172,7 @@ class _MainShellState extends State<MainShell> {
       },
       child: CallbackShortcuts(
         bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
           for (var i = 0; i < 5; i++)
             SingleActivator(
               [
@@ -178,7 +200,11 @@ class _MainShellState extends State<MainShell> {
             },
           const SingleActivator(LogicalKeyboardKey.f5): () => _select(_index),
         },
-        child: Focus(autofocus: true, child: _buildShell(context)),
+        child: Focus(
+          focusNode: _shellFocus,
+          autofocus: true,
+          child: _buildShell(context),
+        ),
       ),
     );
   }
@@ -189,13 +215,22 @@ class _MainShellState extends State<MainShell> {
       children: [
         HomeScreen(key: _homeKey, onViewAllDocuments: () => _select(1)),
         _built.contains(1)
-            ? DocumentsScreen(refreshToken: _documentsRefreshToken)
+            ? DocumentsScreen(
+                searchFocus: _searchNodes[0],
+                refreshToken: _documentsRefreshToken,
+              )
             : const SizedBox.shrink(),
         _built.contains(2)
-            ? CustomersScreen(refreshToken: _customersRefreshToken)
+            ? CustomersScreen(
+                searchFocus: _searchNodes[1],
+                refreshToken: _customersRefreshToken,
+              )
             : const SizedBox.shrink(),
         _built.contains(3)
-            ? ProductsScreen(refreshToken: _productsRefreshToken)
+            ? ProductsScreen(
+                searchFocus: _searchNodes[2],
+                refreshToken: _productsRefreshToken,
+              )
             : const SizedBox.shrink(),
         _built.contains(4) ? const SettingsScreen() : const SizedBox.shrink(),
       ],

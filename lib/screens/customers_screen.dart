@@ -18,7 +18,8 @@ import '../widgets/responsive.dart';
 
 class CustomersScreen extends StatefulWidget {
   final int refreshToken;
-  const CustomersScreen({super.key, this.refreshToken = 0});
+  final FocusNode? searchFocus;
+  const CustomersScreen({super.key, this.refreshToken = 0, this.searchFocus});
 
   @override
   State<CustomersScreen> createState() => _CustomersScreenState();
@@ -280,6 +281,7 @@ class _CustomersScreenState extends State<CustomersScreen>
                     children: [
                       Expanded(
                         child: AppSearchBar(
+                          focusNode: widget.searchFocus,
                           hintText: l10n.search,
                           onChanged: (v) {
                             _query = v;

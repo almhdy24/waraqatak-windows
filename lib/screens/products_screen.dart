@@ -33,7 +33,8 @@ import 'csv_import_export_screen.dart';
 
 class ProductsScreen extends StatefulWidget {
   final int refreshToken;
-  const ProductsScreen({super.key, this.refreshToken = 0});
+  final FocusNode? searchFocus;
+  const ProductsScreen({super.key, this.refreshToken = 0, this.searchFocus});
 
   @override
   State<ProductsScreen> createState() => _ProductsScreenState();
@@ -42,7 +43,8 @@ class ProductsScreen extends StatefulWidget {
 class _ProductsScreenState extends State<ProductsScreen> {
   List<Product>? _products;
   List<String> _categories = [];
-  final _searchFocus = FocusNode();
+  final _localFocus = FocusNode();
+  FocusNode get _searchFocus => widget.searchFocus ?? _localFocus;
   final _searchCtrl = TextEditingController();
   String _query = '';
   String? _typeFilter;
@@ -74,7 +76,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   void dispose() {
     CatalogEvents.pricesChanged.removeListener(_onCatalogChanged);
     _debounceTimer?.cancel();
-    _searchFocus.dispose();
+    _localFocus.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -446,6 +448,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             )
           : null,
     );
+    if (widget.searchFocus != null) return view;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,

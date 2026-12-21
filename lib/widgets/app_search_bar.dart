@@ -5,6 +5,7 @@ import 'app_design_tokens.dart';
 /// Standard, high-performance debounced search bar for Waraqatak.
 class AppSearchBar extends StatefulWidget {
   final String hintText;
+  final FocusNode? focusNode;
   final ValueChanged<String>? onSearch;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onClear;
@@ -14,6 +15,7 @@ class AppSearchBar extends StatefulWidget {
   const AppSearchBar({
     super.key,
     required this.hintText,
+    this.focusNode,
     this.onSearch,
     this.onChanged,
     this.onClear,
@@ -78,6 +80,12 @@ class _AppSearchBarState extends State<AppSearchBar> {
       ),
       child: TextField(
         controller: _controller,
+        focusNode: widget.focusNode,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (value) {
+          _debounceTimer?.cancel();
+          (widget.onChanged ?? widget.onSearch)?.call(value.trim());
+        },
         onChanged: _onChanged,
         style: theme.textTheme.bodyMedium,
         decoration: InputDecoration(

@@ -22,7 +22,8 @@ import 'orders_screen.dart';
 
 class DocumentsScreen extends StatefulWidget {
   final int refreshToken;
-  const DocumentsScreen({super.key, this.refreshToken = 0});
+  final FocusNode? searchFocus;
+  const DocumentsScreen({super.key, this.refreshToken = 0, this.searchFocus});
 
   @override
   State<DocumentsScreen> createState() => _DocumentsScreenState();
@@ -283,6 +284,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: AppSearchBar(
+                  focusNode: widget.searchFocus,
                   hintText: '${l10n.search}...',
                   onChanged: (v) {
                     _query = v;

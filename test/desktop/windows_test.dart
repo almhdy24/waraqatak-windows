@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:warqatek/screens/main_shell.dart';
+import 'package:warqatek/widgets/app_search_bar.dart';
 import 'package:warqatek/services/backup_encryption_service.dart';
 import 'package:warqatek/services/license_service.dart';
 
@@ -37,6 +38,33 @@ void main() {
       );
     },
   );
+
+  testWidgets('Enter submits the pending desktop search exactly once', (
+    tester,
+  ) async {
+    final queries = <String>[];
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AppSearchBar(
+            hintText: 'Search',
+            onSearch: queries.add,
+            focusNode: node,
+          ),
+        ),
+      ),
+    );
+    node.requestFocus();
+    await tester.pump();
+    expect(node.hasFocus, isTrue);
+    await tester.enterText(find.byType(TextField), ' 00125 ');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    expect(queries, ['00125']);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(queries, ['00125']);
+  });
 
   testWidgets('RTL navigation switches between bottom bar and rail', (
     tester,

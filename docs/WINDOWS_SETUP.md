@@ -27,9 +27,9 @@ The PC has independent entitlements. The runner reads MachineGuid from the 64-bi
 
 Use disposable data and a test licence. Record the Windows version, scaling, artifact version and any reproduction steps.
 
-- [ ] Install, launch, reopen, try a second launch, uninstall and check the portable copy. Verify icon, version, window size, resizing and multiple DPI settings.
+- [ ] Install, launch, reopen, try a second launch, uninstall and check the portable copy. Verify icon, version, remembered size after a manual resize and multiple DPI settings.
 - [ ] Start offline with the placeholder. Create a business, item, invoice and payment. Restart and verify balances, stock, dates, Western digits, Arabic RTL, English and scrolling. Test owner and restricted roles.
-- [ ] Try Tab, Enter, Escape on dismissible dialogs, Ctrl+1 through Ctrl+5 for tabs, Ctrl+N for a new invoice, F2 for POS, Ctrl+F in POS and product search, and Ctrl+P in document detail and preview. Scan a leading-zero barcode twice with a keyboard reader ending in Enter.
+- [ ] Try Tab, Enter, Escape on dismissible dialogs, Ctrl+1 through Ctrl+5 for tabs, Ctrl+N for a new invoice, F2 for POS, Ctrl+F in POS, products, customers and documents, and Ctrl+P in document detail and preview. Scan a leading-zero barcode twice with a keyboard reader ending in Enter.
 - [ ] Import a product photo and CSV. Save and open a PDF, preview Arabic A4 documents and reports, print on paper, cancel a save and test a machine without a default printer. ESC/POS is a file export only. No Bluetooth printing or raw spooler transport is enabled.
 - [ ] Export an encrypted .waraq from Android build 38 and restore it into a disposable Windows profile. Check a wrong password, products, images, seals, invoices, journals and stock. Export from Windows, then restore into another test profile. Restore replaces data. Never overwrite production data for this check.
 - [ ] With the configured app, verify the PC trial, copy the fingerprint, issue a pinned key, activate, restart offline and verify refusal messages for invalid or exhausted keys. Confirm analytics off by default, consent on and off, and Windows platform in the console.
