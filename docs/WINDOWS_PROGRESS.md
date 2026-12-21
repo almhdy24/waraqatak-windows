@@ -39,3 +39,9 @@ The initial run 50842544609 was superseded. The partial logs showed an obsolete 
 ## Build configuration
 
 Run 50850754605 passed on the startup branch with the old placeholder. The release guard in 50894521278 then rejected a non-Windows configuration before compilation. After owner approval the repository secret was restored from the validated Windows artifact of 50773223890. The source ZIP matched its recorded SHA-256. See WINDOWS_BUILD_CONFIG.md for the release checks and diagnostic paths.
+
+The configured [Windows build](https://github.com/almhdy24/waraqatak-windows/actions/runs/50895286005) at ed865eb passed all six jobs with 2,334 tests passed and 21 skipped. Verified the portable config against the schema and the installation against the injected asset. No production activation or trial requests were made.
+
+## Branded installer
+
+Created feat/windows-installer from ed865eb. Retained the AppId, per-user folder and executable product metadata used by path_provider. Added bilingual setup, seven artwork sizes, verified the Inno download and added install, upgrade, retained-data and explicit-removal checks. The initial compiler executable version check failed. The workflow now verifies the pinned distribution checksum and compiles the wizard without output before Flutter compilation.

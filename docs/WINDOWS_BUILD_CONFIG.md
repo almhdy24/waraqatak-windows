@@ -26,6 +26,8 @@ These references describe the affected build. The asset loaded at `5eddd05:lib/m
 
 ## Release procedure
 
+Workflow references below point to the verified configuration fix in [run 50895286005](https://github.com/almhdy24/waraqatak-windows/actions/runs/50895286005). The installer branch adds wizard checks around these steps.
+
 Export the Windows app configuration from the console. Keep it out of the checkout. In Termux, from the Windows repository, set the repository secret from the downloaded file. Repeat only for rotation or a corrected export.
 
 ```sh
@@ -34,8 +36,8 @@ gh secret set ELMAHDI_SERVICES_JSON < /sdcard/Download/elmahdi-windows.json
 
 Start a **new** workflow run after updating the secret. No admin credential, workflow input or manual editing of an installed file is required. The exported client credential necessarily ships in the app. Its app binding and limited permissions matter. Never publish the JSON or include it in support reports.
 
-- The tracked-file guard runs at `.github/workflows/windows.yml:23`. Only non-build jobs receive the offline fixture at `.github/workflows/windows.yml:26`. Every build uses the complete secret at `.github/workflows/windows.yml:32`. Missing, empty and invalid inputs fail before Flutter builds anything.
+- The tracked-file guard runs at `ed865eb:.github/workflows/windows.yml:23`. Only non-build jobs receive the offline fixture at `ed865eb:.github/workflows/windows.yml:26`. Every build uses the complete secret at `ed865eb:.github/workflows/windows.yml:32`. Missing, empty and invalid inputs fail before Flutter builds anything.
 - The shared validator at `tool/windows_config.py:38` checks the schema, Windows identity, fixed HTTPS API, client credential shape, timestamp and project services. The six required scopes cover configuration, licensing, feedback, notices, analytics and crash reporting. Flags and push scopes are optional. Windows never registers push. This is a structural check. It cannot determine whether the console has revoked an otherwise valid credential.
-- The build validates the release directory at `.github/workflows/windows.yml:62`, the actual portable archive at `.github/workflows/windows.yml:111` and the silent installation at `.github/workflows/windows.yml:120`. All must match the injected bytes at `tool/windows_config.py:86`. The separate smoke copy at `.github/workflows/windows.yml:70` omits the asset so startup cannot call production. The release directory is unchanged. The smoke screenshot intentionally demonstrates the incomplete-installation path.
+- The build validates the release directory at `ed865eb:.github/workflows/windows.yml:62`, the actual portable archive at `ed865eb:.github/workflows/windows.yml:111` and the silent installation at `ed865eb:.github/workflows/windows.yml:120`. All must match the injected bytes at `tool/windows_config.py:86`. The separate smoke copy at `ed865eb:.github/workflows/windows.yml:70` omits the asset so startup cannot call production. The release directory is unchanged. The smoke screenshot intentionally demonstrates the incomplete-installation path.
 - The runtime classifies missing, invalid, wrong identity, endpoint and permission errors at `lib/services/cloud/config_file.dart:21`. It accepts only the bundled asset. The first-run screen at `lib/widgets/startup_gate.dart:146` shows one installation message and offers support and diagnostics. Backup controls remain available.
 - Connection check at `lib/widgets/connection_check.dart:40` shows configuration and authenticated access first. For valid input, it shows only approved identity metadata, the host, a four-character key prefix and length. Missing configuration fails both rows even before running network checks. The read-only SDK request at `lib/widgets/connection_check.dart:114` runs only after the user starts the check. Copy report uses the same rows at `lib/widgets/connection_check.dart:143`.

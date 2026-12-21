@@ -2,6 +2,8 @@
 
 ## Install
 
+See [Windows installer](WINDOWS_INSTALLER.md) for upgrade, language selection, data retention and the signing plan.
+
 Use a successful Windows workflow run for the intended commit. Download the artifact named after the pubspec version. Extract the download first.
 
 - For a portable install, extract the entire inner portable ZIP to a writable folder. Keep the data directory and DLLs beside waraqatak.exe.
