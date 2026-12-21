@@ -42,7 +42,7 @@ extension AccountingStrings on AppLocalizations {
     'ملفات CSV للفترة: دليل الحسابات، القيود، ميزان المراجعة، قائمة الدخل، الميزانية، أرصدة العملاء والموردين، إقرار الضريبة.',
     'CSV files for the period: chart of accounts, journal, trial balance, income statement, balance sheet, customer and supplier balances, VAT return.',
   );
-  String get accountantExportShare => _t('مشاركة الملفات', 'Share files');
+  String get accountantExportShare => _t('حفظ الملفات', 'Save files');
   String get exportCodeHeader => _t('الرمز', 'Code');
   String get exportReferenceHeader => _t('المرجع', 'Reference');
   // S3-13: budgets

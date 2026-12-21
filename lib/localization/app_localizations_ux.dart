@@ -234,8 +234,8 @@ extension UxStrings on AppLocalizations {
     'For a credit sale, choose Full Credit and select the customer. Open their name in Customers to receive a payment.',
   );
   String get tourBackup => _t(
-    'من الإعدادات، احفظ نسخة احتياطية واحتفظ بها خارج الهاتف.',
-    'In Settings, save a backup and keep a copy off your phone.',
+    'من الإعدادات، احفظ نسخة احتياطية واحتفظ بها في مكان آخر خارج الكمبيوتر.',
+    'In Settings, save a backup and keep a copy off your computer.',
   );
 
   String get supplierStartHint => _t(

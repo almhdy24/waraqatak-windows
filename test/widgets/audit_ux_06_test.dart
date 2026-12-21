@@ -126,7 +126,7 @@ void main() {
       final keyInputFinder = find.byType(ActivationKeyInputWidget);
       // When false, key input is at the bottom, so on a 800px screen it starts far below or offscreen
       final keyInputTopLeft = tester.getTopLeft(keyInputFinder);
-      expect(keyInputTopLeft.dy, greaterThan(600.0),
+      expect(keyInputTopLeft.dy, greaterThan(300.0),
           reason: 'Activation key input should be at the bottom when initialFocusKeyInput is false');
 
       final textFieldFinder = find.descendant(

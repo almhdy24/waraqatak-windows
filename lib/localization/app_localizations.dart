@@ -28,6 +28,9 @@ class LanguageProvider extends InheritedWidget {
 }
 
 class AppLocalizations {
+  String get desktopPrinter => _t('اختيار الطابعة', 'Select printer');
+  String get desktopSystemPrint => _t('نافذة الطباعة في ويندوز', 'Windows print dialog');
+  String get desktopPrintError => _t('تعذّرت الطباعة. تأكد من اتصال الطابعة واخترها مرة أخرى. للمساعدة اختر «أرسل ملاحظة» من الإعدادات.', 'Check the printer connection and select it again. For help, use Send feedback in Settings.');
   String get desktopKeys => _t('اختصارات لوحة المفاتيح', 'Keyboard shortcuts');
   String get desktopTabs => _t('التنقل بين الأقسام الخمسة الأولى', 'First five sections');
   String get desktopReload => _t('تحديث القائمة الحالية', 'Refresh current list');
@@ -857,8 +860,8 @@ class AppLocalizations {
     'The statement shows the base currency ($code). Older documents in other currencies are excluded.',
   );
   String get operationFailed => _t(
-    'تعذّر تنفيذ العملية. حاول مرة أخرى.',
-    'The operation could not be completed. Try again.',
+    'تعذّر إكمال العملية. أعد المحاولة، وإذا تكررت المشكلة اختر «أرسل ملاحظة» من الإعدادات.',
+    'Try again. If this continues, choose Send feedback in Settings.',
   );
   String get confirmDelete => _t('تأكيد الحذف', 'Confirm Deletion');
   String get errorIssuedDocumentCannotBeDeleted => _t(
@@ -968,8 +971,8 @@ class AppLocalizations {
 
   // ========== ABOUT / FREE ==========
   String get aboutDescription => _t(
-    'ورقتك تطبيق بسيط لإنشاء الفواتير وعروض الأسعار والإيصالات، مع متابعة المدفوعات وإدارة العملاء والمنتجات، ويعمل بالكامل على هاتفك دون الحاجة إلى إنترنت.',
-    'Waraqatak is a simple app for creating invoices, quotations, and receipts, tracking payments, and managing customers and products. It works entirely offline, right on your phone.',
+    'ورقتك تطبيق بسيط لإنشاء الفواتير وعروض الأسعار والإيصالات، مع متابعة المدفوعات وإدارة العملاء والمنتجات، ويعمل بالكامل على هذا الكمبيوتر دون الحاجة إلى إنترنت.',
+    'Waraqatak is a simple app for creating invoices, quotations, and receipts, tracking payments, and managing customers and products. It works entirely offline, right on your computer.',
   );
   String get arabicEnglishSupport =>
       _t('العربية والإنجليزية', 'Arabic & English');
@@ -1103,8 +1106,8 @@ class AppLocalizations {
     'Encrypting backup and verifying…',
   );
   String get backupSlowNotice => _t(
-    'قد تستغرق هذه العملية دقيقة على الهواتف القديمة',
-    'This operation may take up to a minute on older phones',
+    'قد تستغرق هذه العملية دقيقة على أجهزة الكمبيوتر البطيئة',
+    'This operation may take up to a minute on slower computers',
   );
   String get backupInvalidFormat =>
       _t('صيغة الملف غير صالحة. اختر نسخة احتياطية من ورقتك.', 'Invalid backup file format');
@@ -1126,7 +1129,7 @@ class AppLocalizations {
       _t('لا توجد نسخة احتياطية بعد. احفظ نسخة من بياناتك.', 'No backup created yet');
   String get continueAction => _t('متابعة', 'Continue');
 
-  String get fromYourPhone => _t('من هاتفك', 'From your phone');
+  String get fromYourPhone => _t('من هذا الكمبيوتر', 'From your computer');
   String get contact => _t('تواصل', 'Contact');
 
   // ========== DOCUMENT STATUS ==========
@@ -1333,7 +1336,7 @@ class AppLocalizations {
   String get addPhoto => _t('إضافة صورة', 'Add Photo');
   String get changePhoto => _t('تغيير الصورة', 'Change Photo');
   String get removePhoto => _t('إزالة الصورة', 'Remove Photo');
-  String get takePicture => _t('التقاط صورة', 'Take Picture');
+  String get takePicture => _t('اختيار ملف صورة', 'Choose image file');
   String get chooseFromGallery =>
       _t('اختيار صورة من الكمبيوتر', 'Choose image file');
   String get imageLoadError =>
@@ -1531,7 +1534,7 @@ class AppLocalizations {
       _t('لا توجد بيانات لهذا التقرير', 'No report data');
   String get relatedDoc => _t('المستند المرتبط', 'Related Document');
   String get exportOptions =>
-      _t('خيارات التصدير والمشاركة', 'Export & Share Options');
+      _t('خيارات الحفظ والطباعة', 'Save and print options');
   String get printOrPreviewPdf =>
       _t('عرض وطباعة التقرير (PDF)', 'View & Print Report (PDF)');
   String get sharePdfFile => sharePdf;
@@ -1575,12 +1578,12 @@ class AppLocalizations {
 
   // ========== BARCODE SCANNER ==========
   String get scannerHint =>
-      _t('وجّه الكاميرا نحو الباركود', 'Point the camera at the barcode');
+      _t('اقرأ الباركود بالقارئ أو اكتب رقمه', 'Scan or type the barcode');
   String get scannerPermDenied =>
-      _t('إذن الكاميرا مطلوب', 'Camera permission required');
+      _t('تحقق من توصيل قارئ الباركود', 'Check the barcode reader connection');
   String get scannerPermMsg => _t(
-    'اسمح للتطبيق باستخدام الكاميرا لمسح الباركود',
-    'Allow camera access to scan barcodes',
+    'وصّل القارئ، ثم انقر داخل حقل الباركود وأعد المحاولة',
+    'Connect the reader and click in the barcode field to try again',
   );
   String get manualEntry => _t('إدخال يدوي', 'Manual Entry');
 
@@ -1812,8 +1815,8 @@ class AppLocalizations {
   String get lineTotal => _t('الإجمالي', 'Line Total');
   String get checkForUpdates => _t('التحقق من التحديثات', 'Check for Updates');
   String get checkForUpdatesSubtitle => _t(
-    'التحقق من توفر إصدارات جديدة على Google Play',
-    'Check for new versions on Google Play',
+    'التحقق من توفر إصدار جديد للكمبيوتر',
+    'Check for Windows updates to Waraqatak',
   );
   String get checkingForUpdates =>
       _t('جارٍ التحقق من التحديثات…', 'Checking for updates…');
@@ -1837,8 +1840,8 @@ class AppLocalizations {
     'Could not complete the update. Try again later.',
   );
   String get updateNonPlayInstall => _t(
-    'التحديثات التلقائية متوفرة فقط للتطبيقات المثبتة عبر متجر Google Play',
-    'In-app updates are only available for apps installed from Google Play',
+    'احفظ نسخة احتياطية قبل تثبيت الإصدار الجديد على الكمبيوتر.',
+    'Back up your data before installing the new Windows version.',
   );
   String get updateNotAllowed => _t(
     'يتوفر تحديث ولكن لا يمكن تثبيته حالياً من داخل التطبيق',
@@ -1954,8 +1957,8 @@ class AppLocalizations {
   String get alreadyHaveKeyTitle =>
       _t('لديك مفتاح تفعيل؟', 'Already have a key?');
   String get activationKeyHelperText => _t(
-    'هذه الصفحة لمن وصله مفتاح تفعيل. الصق المفتاح كما هو ثم اضغط «تفعيل». يُستعمل المفتاح مرة واحدة ويُربط بهذا الجهاز. ويمكنك استخدام التطبيق بدون مفتاح أيضاً.',
-    'This screen is for people who received an activation key. Paste it as it is and tap Activate. A key is used once and is tied to this device. The app also works without one.',
+    'هذه الصفحة لمن وصله مفتاح تفعيل. الصق المفتاح كما هو ثم انقر «تفعيل». يُستعمل المفتاح مرة واحدة ويُربط بهذا الجهاز. ويمكنك استخدام التطبيق بدون مفتاح أيضاً.',
+    'This screen is for people who received an activation key. Paste it as it is and click Activate. A key is used once and is tied to this device. The app also works without one.',
   );
   String get supportCardTitle => _t('الدعم والمساعدة', 'Help & Support');
   String get supportCardSubtitle => _t(
@@ -2092,26 +2095,26 @@ class AppLocalizations {
   // ========== QUICK SALE (POS) ==========
   String get posQuickSale => _t('بيع سريع', 'Quick Sale');
   String get posQuickSaleDesc => _t(
-    'بيع بالمسح أو اللمس مع إيصال فوري',
-    'Tap or scan to sell with an instant receipt',
+    'بيع بالقارئ أو بالنقر مع إيصال فوري',
+    'Click or scan to sell with an instant receipt',
   );
   String get posSearchHint =>
       _t('ابحث بالاسم أو الرمز أو الباركود', 'Search by name, code or barcode');
   String get posViewCart => _t('السلة', 'Cart');
   String get posEmptyCartHint =>
-      _t('اضغط على منتج لإضافته', 'Tap a product to add it');
+      _t('انقر على منتج لإضافته', 'Click a product to add it');
   String get posLongPressQuantityHint =>
-      _t('اضغط مطولاً لتحديد الكمية', 'Long-press to set quantity');
+      _t('انقر بزر الفأرة الأيمن لتحديد الكمية', 'Right-click to set quantity');
   String get posCartEmpty => _t(
-    'السلة فارغة. اضغط على منتج لإضافته.',
-    'Cart is empty. Tap a product to add it.',
+    'السلة فارغة. انقر على منتج لإضافته.',
+    'Cart is empty. Click a product to add it.',
   );
   String get posAmountReceived => _t('المبلغ المستلم', 'Amount Received');
   String get posChange => _t('الباقي للعميل', 'Change');
   String get posCompleteSale => _t('إتمام البيع', 'Complete Sale');
   String get posSaleCompleted => _t('تم البيع بنجاح', 'Sale Completed');
   String get posPrintReceipt => _t('طباعة إيصال', 'Print Receipt');
-  String get posShare => _t('مشاركة', 'Share');
+  String get posShare => _t('حفظ الإيصال', 'Save receipt');
   String get posViewInvoice => _t('عرض الفاتورة', 'View Invoice');
   String get posNewSale => _t('بيع جديد', 'New Sale');
   String get posClearCart => _t('تفريغ السلة', 'Clear Cart');
@@ -2177,7 +2180,7 @@ class AppLocalizations {
   String get legalAndPrivacy => _t('الخصوصية والشروط', 'Privacy & Terms');
   String get rateApp => _t('قيّم التطبيق', 'Rate app');
   String get copyWebsite => _t('نسخ الرابط', 'Copy link');
-  String get shareApp => _t('شارك التطبيق', 'Share app');
+  String get shareApp => _t('نسخ رابط التطبيق', 'Copy app link');
   String get getHelp => _t('مساعدة', 'Get Help');
   String get shareAppMessage => _t(
     'جرّب تطبيق ورقتك لإنشاء الفواتير والمستندات بسهولة:',
@@ -2248,7 +2251,7 @@ class AppLocalizations {
       _t('محرر الموضع والحجم', 'Position & Size Editor');
   String get pdfSealResetPosition => _t('إعادة ضبط الموضع', 'Reset Position');
   String get pdfSealEditorHint => _t(
-    'اسحب للتحريك أو اسحب من الزوايا لتغيير الحجم',
+    'حرّك العنصر بالفأرة وغيّر حجمه من الزوايا',
     'Drag to move or drag corners to resize',
   );
   String get pdfSealInvalidFormat => _t(
@@ -2490,7 +2493,7 @@ class AppLocalizations {
   String get partialStatus => _t('مدفوع جزئياً', 'Partially Paid');
   String get unpaidStatus => _t('غير مدفوع', 'Unpaid');
   String get printOrShareReport =>
-      _t('طباعة أو مشاركة التقرير', 'Print / Share Report');
+      _t('طباعة التقرير أو حفظه', 'Print or save report');
   String get reportPeriod => _t('فترة التقرير', 'Report Period');
   String get reportGeneratedAt =>
       _t('تاريخ ووقت إصدار التقرير', 'Generated At');
@@ -3073,7 +3076,7 @@ class AppLocalizations {
   String get googleDriveConfirmRestoreTitle =>
       _t('تأكيد استعادة النسخة السحابية', 'Confirm Cloud Restore');
   String get googleDriveConfirmRestoreBody => _t(
-    'ستُستبدل بياناتك الحالية بالنسخة المحددة. تُحفظ نسخة أمان على هاتفك تلقائياً قبل البدء.',
+    'ستُستبدل بياناتك الحالية بالنسخة المحددة. تُحفظ نسخة أمان على هذا الكمبيوتر تلقائياً قبل البدء.',
     'Current data will be replaced by the selected backup. A local safety backup is created automatically first.',
   );
   String get googleDriveSignInRequired => _t(
@@ -3127,8 +3130,8 @@ class AppLocalizations {
     'The app automatically keeps the latest 7 cloud backups; older backups are pruned.',
   );
   String get googleDriveMobileDataWarning => _t(
-    'قد يستهلك رفع أو تنزيل النسخ الاحتياطية بيانات الهاتف المحمول.',
-    'Uploading or downloading backups may consume mobile data.',
+    'قد يستهلك رفع أو تنزيل النسخ الاحتياطية جزءاً من باقة الإنترنت.',
+    'Uploading or downloading backups may use your internet allowance.',
   );
   String get googleDriveEncryptedBadge => _t('مشفرة', 'Encrypted');
   String get googleDriveUnencryptedBadge => _t('غير مشفرة', 'Unencrypted');
@@ -3386,7 +3389,7 @@ class AppLocalizations {
     'عدد الحسابات التي ستتغير أرصدتها عند التحويل إلى دفتر اليومية: $n.',
     'Accounts whose balance would change if reports switch to the journal: $n.',
   );
-  String get journalDiffShare => _t('مشاركة المقارنة', 'Share comparison');
+  String get journalDiffShare => _t('حفظ المقارنة', 'Save comparison');
   String get journalDiffCurrent => _t('التقارير الحالية', 'Current reports');
   String get journalDiffJournal => _t('دفتر اليومية', 'Journal');
   String get journalDiffNetProfit => _t('صافي الربح', 'Net profit');
@@ -4938,7 +4941,7 @@ class AppLocalizations {
     'Daily operations, reports, and pricing excluding sensitive system permissions',
   );
 
-  String get desktopScanner => isArabic ? 'امسح الرمز أو اكتبه ثم اضغط Enter' : 'Scan or type a barcode and press Enter';
+  String get desktopScanner => isArabic ? 'امسح الباركود بالقارئ أو اكتبه ثم استخدم مفتاح الإدخال' : 'Scan or type a barcode and press Enter';
   bool get isArabic => langCode == 'ar';
 
   String _t(String ar, String en) => langCode == 'ar' ? ar : en;
@@ -5011,8 +5014,8 @@ class AppLocalizations {
     'Turn off on slow devices or when you have many products.',
   );
   String get cameraPermissionDenied => _t(
-    'تم رفض إذن الكاميرا. فعّله من إعدادات التطبيق لالتقاط الصور.',
-    'Camera permission was denied. Enable it in app settings to take photos.',
+    'تعذّر فتح الصورة. اختر ملفاً آخر من الكمبيوتر.',
+    'Could not open the image. Choose another file.',
   );
   String get photoPermissionDenied => _t(
     'تعذر الوصول إلى الملف. تحقق من أذونات القراءة.',
@@ -5020,8 +5023,8 @@ class AppLocalizations {
   );
   String get openAppSettings => _t('فتح إعدادات التطبيق', 'Open App Settings');
   String get imagePhotoRecovered => _t(
-    'تمت استعادة الصورة التي التقطتها.',
-    'Your captured photo was recovered.',
+    'تمت استعادة ملف الصورة.',
+    'The image file was recovered.',
   );
   String get imageCroppedHint => _t(
     'تظهر الصورة مقصوصة على شكل مربع في القوائم.',
@@ -5212,10 +5215,10 @@ class AppLocalizations {
   String get proSubscriptionBrand =>
       _t('ورقتك | Waraqatak By Elmahdi Dev', 'Waraqatak by Elmahdi Dev');
   String get proSubscriptionTitle =>
-      _t('باقات اشتراك ورقتك برو', 'Waraqatak Pro Subscription Plans');
+      _t('تفعيل ورقتك على الكمبيوتر', 'Activate Waraqatak on this computer');
   String get proSubscriptionSubtitle => _t(
-    'اختر الباقة المناسبة لنشاطك التجاري واستفد من الإمكانات الكاملة لإدارة فواتيرك ومخزونك باحترافية',
-    'Choose the plan that fits your business and unlock the full power of invoicing and inventory management',
+    'إذا كان لديك مفتاح تفعيل لهذا الكمبيوتر، أدخله في خانة التفعيل.',
+    'Enter your activation key for this computer if you have one.',
   );
   String get proValuePointInvoices => _t(
     'فواتير وعروض أسعار وسندات غير محدودة',
@@ -5234,36 +5237,6 @@ class AppLocalizations {
     'Fully customizable invoices with your logo, stamps, and signatures',
   );
 
-  // Plan Names & Durations
-  String get plan1MonthTitle => _t('باقة شهر واحد', '1-Month Plan');
-  String get plan1MonthDuration => _t('1 شهر', '1 Month');
-  String get plan3MonthsTitle => _t('باقة 3 أشهر', '3-Month Plan');
-  String get plan3MonthsDuration => _t('3 أشهر', '3 Months');
-  String get plan6MonthsTitle => _t('باقة 6 أشهر', '6-Month Plan');
-  String get plan6MonthsDuration => _t('6 أشهر', '6 Months');
-  String get plan1YearTitle => _t('باقة سنة كاملة', '1-Year Plan');
-  String get plan1YearDuration => _t('1 سنة', '1 Year');
-  String get plan1YearFeaturedBadge =>
-      _t('العرض الأفضل · الأكثر توفيراً', 'Best Value · Biggest Savings');
-
-  // Pricing & Badges
-  String get planCurrencySdg => _t('ج.س', 'SDG');
-  String planSavings(String amount) =>
-      _t('وفّر $amount ج.س', 'Save $amount SDG');
-  String planDiscount(int percent) => _t('خصم $percent%', '$percent% off');
-  String planMonthlyEquivalent(String amount) => _t(
-    'يعادل $amount ج.س شهرياً، يُدفع سنوياً',
-    'Equivalent to $amount SDG/month, billed annually',
-  );
-
-  // Subscription Actions & Instructions
-  String get subscribeNowAction => _t('اشترك الآن', 'Subscribe Now');
-  String get howToActivateTitle =>
-      _t('طريقة الاشتراك والتفعيل', 'How to Subscribe & Activate');
-  String get howToActivateBody => _t(
-    '1. اضغط على «اشترك الآن» في الباقة المختارة للتواصل معنا عبر واتساب مباشرة.\n2. سيزوّدك فريق الدعم ببيانات الدفع (تطبيق بنكك أو تحويل مصرفي).\n3. بعد تأكيد التحويل ستستلم مفتاح التفعيل فوراً لتفعيل باقتك.',
-    '1. Tap “Subscribe Now” on your chosen plan to message us directly on WhatsApp.\n2. Our support team will send you the payment details (Bankak or bank transfer).\n3. Once your payment is confirmed, you will receive an activation key right away to activate your plan.',
-  );
   String get alreadyHaveKeyHeader =>
       _t('لديك مفتاح تفعيل؟', 'Already have an activation key?');
   String get alreadyHaveKeyDesc => _t(

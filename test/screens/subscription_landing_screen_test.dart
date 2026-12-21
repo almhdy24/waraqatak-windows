@@ -172,7 +172,7 @@ void main() {
   });
 
   group('ActivationScreen Widget Tests', () {
-    testWidgets('Renders subscription landing page elements and all 4 plans', (tester) async {
+    testWidgets('Desktop activation offers key entry without sales cards', (tester) async {
       await tester.pumpWidget(
         _buildTestHost(child: const ActivationScreen()),
       );
@@ -180,7 +180,7 @@ void main() {
 
       // Brand badge & title
       expect(find.text('ورقتك | Waraqatak By Elmahdi Dev'), findsOneWidget);
-      expect(find.text('باقات اشتراك ورقتك برو'), findsAtLeastNWidgets(1));
+      expect(find.text('باقات اشتراك ورقتك برو'), findsNothing);
 
       // Value proposition chips
       expect(find.text('فواتير وعروض أسعار وسندات غير محدودة'), findsOneWidget);
@@ -189,30 +189,8 @@ void main() {
       expect(find.text('تخصيص كامل للفواتير بالشعار والأختام والتوقيع'), findsOneWidget);
 
       // Featured annual plan elements
-      expect(find.text('العرض الأفضل · الأكثر توفيراً'), findsOneWidget);
-      expect(find.text('120,000'), findsOneWidget);
-      expect(find.text('180,000 ج.س'), findsOneWidget); // Crossed out price
-      expect(find.text('وفّر 60,000 ج.س'), findsOneWidget);
-      expect(find.text('خصم 33%'), findsOneWidget);
-      expect(find.text('يعادل 10,000 ج.س شهرياً، يُدفع سنوياً'), findsOneWidget);
-
-      // Other plans
-      expect(find.text('70,000'), findsOneWidget);
-      expect(find.text('وفّر 20,000 ج.س'), findsOneWidget);
-
-      expect(find.text('40,000'), findsOneWidget);
-      expect(find.text('وفّر 5,000 ج.س'), findsOneWidget);
-
-      expect(find.text('15,000'), findsOneWidget);
-
-      // 4 "اشترك الآن" buttons
-      expect(find.byKey(const ValueKey('subscribe_1_year')), findsOneWidget);
-      expect(find.byKey(const ValueKey('subscribe_6_months')), findsOneWidget);
-      expect(find.byKey(const ValueKey('subscribe_3_months')), findsOneWidget);
-      expect(find.byKey(const ValueKey('subscribe_1_month')), findsOneWidget);
-
-      // How to activate guide banner
-      expect(find.text('طريقة الاشتراك والتفعيل'), findsOneWidget);
+      expect(find.text('120,000'), findsNothing);
+      expect(find.byKey(const ValueKey('subscribe_1_year')), findsNothing);
 
       // "لديك مفتاح تفعيل؟" section
       expect(find.text('لديك مفتاح تفعيل؟'), findsOneWidget);
@@ -220,21 +198,14 @@ void main() {
       expect(find.byType(ActivationKeyInputWidget), findsOneWidget);
     });
 
-    testWidgets('Tapping Subscribe Now attempts to launch WhatsApp URL', (tester) async {
-      await tester.pumpWidget(
-        _buildTestHost(child: const ActivationScreen()),
-      );
+    testWidgets('Desktop activation opens without external sales links', (tester) async {
+      await tester.pumpWidget(_buildTestHost(child: const ActivationScreen()));
       await tester.pumpAndSettle();
-
-      final subscribeButton = find.byKey(const ValueKey('subscribe_1_year'));
-      expect(subscribeButton, findsOneWidget);
-
-      await tester.ensureVisible(subscribeButton);
-      await tester.tap(subscribeButton);
-      await tester.pumpAndSettle();
-
-      expect(mockUrlLauncher.launchedUrl, isNotNull);
-      expect(mockUrlLauncher.launchedUrl, contains('wa.me/${AppConstants.whatsappNumber}'));
+      expect(find.byType(ActivationKeyInputWidget), findsOneWidget);
+      expect(mockUrlLauncher.launchedUrl, isNull);
+      for (final period in ['1_year','6_months','3_months','1_month']) {
+        expect(find.byKey(ValueKey('subscribe_$period')), findsNothing);
+      }
     });
 
     testWidgets('Copying Device ID copies to clipboard and shows snackbar', (tester) async {

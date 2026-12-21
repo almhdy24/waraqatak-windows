@@ -69,8 +69,8 @@ extension LicenseStrings on AppLocalizations {
     'Activation needs the internet and cannot finish now. A licence that is already active keeps working offline.',
   );
   String get activationOfflineTip => _l(
-    'تأكد من اتصال الكمبيوتر بالإنترنت ثم اضغط «تفعيل» مرة أخرى.',
-    'Check your internet connection, then tap Activate again.',
+    'تأكد من اتصال الكمبيوتر بالإنترنت ثم انقر «تفعيل» مرة أخرى.',
+    'Check your internet connection, then click Activate again.',
   );
 
   String get activationDeviceUnavailable => _l(
