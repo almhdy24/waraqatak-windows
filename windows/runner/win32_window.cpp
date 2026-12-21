@@ -130,14 +130,21 @@ bool Win32Window::Create(const std::wstring& title,
   const wchar_t* window_class =
       WindowClassRegistrar::GetInstance()->GetWindowClass();
 
-  const POINT target_point = {static_cast<LONG>(origin.x),
+  POINT target_point = {static_cast<LONG>(origin.x),
                               static_cast<LONG>(origin.y)};
+  POINT saved{};
+  DWORD position_length = sizeof(saved);
+  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
+                   L"WindowPosition", RRF_RT_REG_BINARY, nullptr, &saved,
+                   &position_length) == ERROR_SUCCESS &&
+      position_length == sizeof(saved) && MonitorFromPoint(saved, MONITOR_DEFAULTTONULL)) {
+    target_point = saved;
+  }
   HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
-  // Restore logical dimensions only. A disconnected monitor must never
-  // leave the next window off screen.
+  // Restore logical dimensions on the selected monitor and clamp to its work area.
   Size restored = size;
   DWORD length = sizeof(restored);
   if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
@@ -152,15 +159,15 @@ bool Win32Window::Create(const std::wstring& title,
   int width = Scale(restored.width, scale_factor);
   int height = Scale(restored.height, scale_factor);
   if (GetMonitorInfoW(monitor, &info)) {
-    width = std::min(width, static_cast<int>(info.rcWork.right - info.rcWork.left)
-                               - Scale(origin.x, scale_factor));
-    height = std::min(height, static_cast<int>(info.rcWork.bottom - info.rcWork.top)
-                                 - Scale(origin.y, scale_factor));
+    width = std::min(width, static_cast<int>(info.rcWork.right - info.rcWork.left));
+    height = std::min(height, static_cast<int>(info.rcWork.bottom - info.rcWork.top));
+    target_point.x = std::max(info.rcWork.left, std::min(target_point.x, info.rcWork.right - width));
+    target_point.y = std::max(info.rcWork.top, std::min(target_point.y, info.rcWork.bottom - height));
   }
 
   HWND window = CreateWindow(
       window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
+      target_point.x, target_point.y,
       width, height,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 

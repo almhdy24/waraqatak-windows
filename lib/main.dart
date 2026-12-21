@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
+import 'services/desktop_backup.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:developer' as developer;
@@ -139,6 +141,27 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
     _themeMode = widget.initialThemeMode;
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_recordKey);
+    if (defaultTargetPlatform == TargetPlatform.windows && !kIsWeb) {
+      unawaited(DesktopBackup.run());
+      _backupTimer = Timer.periodic(
+        const Duration(minutes: 30),
+        (_) => DesktopBackup.run(),
+      );
+    }
+  }
+
+  Timer? _backupTimer;
+
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    if (DesktopBackup.restoring || BackupService.restoreBusy)
+      return AppExitResponse.cancel;
+    if (_backupTimer != null) {
+      await DesktopBackup.run(
+        force: true,
+      ).timeout(const Duration(seconds: 45), onTimeout: () {});
+    }
+    return AppExitResponse.exit;
   }
 
   bool _recordKey(KeyEvent event) {
@@ -148,6 +171,7 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _backupTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_recordKey);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

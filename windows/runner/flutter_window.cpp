@@ -1,6 +1,8 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <shellapi.h>
+#include "utils.h"
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 
@@ -47,6 +49,7 @@ bool FlutterWindow::OnCreate() {
       result->NotImplemented();
     }
   });
+  DragAcceptFiles(GetHandle(), TRUE);
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -84,10 +87,31 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case WM_DROPFILES: {
+      const auto drop = reinterpret_cast<HDROP>(wparam);
+      if (flutter_controller_ && DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0) == 1) {
+        const UINT count = DragQueryFileW(drop, 0, nullptr, 0);
+        if (count > 0 && count < 32768) {
+          std::vector<wchar_t> path(count + 1);
+          if (DragQueryFileW(drop, 0, path.data(), count + 1) == count) {
+            flutter::MethodChannel<flutter::EncodableValue> channel(
+                flutter_controller_->engine()->messenger(),
+                "com.elmahdi.waraqatak/drop", &flutter::StandardMethodCodec::GetInstance());
+            channel.InvokeMethod("restore", std::make_unique<flutter::EncodableValue>(
+                Utf8FromUtf16(path.data())));
+          }
+        }
+      }
+      DragFinish(drop);
+      return 0;
+    }
     case WM_EXITSIZEMOVE: {
       RECT rect{};
       const int dpi = static_cast<int>(GetDpiForWindow(hwnd));
       if (dpi && !IsZoomed(hwnd) && !IsIconic(hwnd) && GetWindowRect(hwnd, &rect)) {
+        const POINT position = {rect.left, rect.top};
+        RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
+                        L"WindowPosition", REG_BINARY, &position, sizeof(position));
         const Size size(MulDiv(rect.right - rect.left, 96, dpi),
                         MulDiv(rect.bottom - rect.top, 96, dpi));
         RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",

@@ -28,6 +28,16 @@ class LanguageProvider extends InheritedWidget {
 }
 
 class AppLocalizations {
+  String get desktopVisibility => _t('إظهار كلمة المرور أو إخفاؤها', 'Show or hide password');
+  String get desktopYearBack => _t('السنة السابقة', 'Previous year');
+  String get desktopYearForward => _t('السنة التالية', 'Next year');
+  String get desktopIncrease => _t('زيادة الكمية', 'Increase quantity');
+  String get desktopAutomatic => _t('النسخ الاحتياطي التلقائي', 'Automatic backups');
+  String get desktopBackupExplain => _t('اختر مجلداً لحفظ نسخة مشفّرة يومياً وعند الإغلاق أثناء دخول المالك. نحتفظ بآخر سبع نسخ. تُحفظ كلمة المرور بأمان على هذا الكمبيوتر. احتفظ بها أيضاً في مكان آمن لاستعادة نسختك.', 'Choose a folder for daily and normal exit backups while signed in as owner. Keep the latest seven. The password is stored securely on this computer. Keep a separate copy for recovery.');
+  String get desktopDisableBackup => _t('إيقاف النسخ التلقائي مع الاحتفاظ بالملفات السابقة؟', 'Stop automatic backups and keep the existing files?');
+  String get desktopBackupFailed => _t('تعذّر حفظ النسخة التلقائية. تحقق من توصيل وحدة التخزين والمساحة المتاحة ثم أعد المحاولة.', 'Check the backup drive connection and free space, then try again.');
+  String get desktopDataFolder => _t('فتح مجلد البيانات', 'Open data folder');
+  String get desktopDrop => _t('اختر ملف النسخة أو أفلته هنا لاستعادته بعد التأكيد', 'Choose a backup or drop it here to restore after confirmation');
   String get desktopContactExport => _t('حفظ قائمة العملاء والموردين', 'Save customers and suppliers');
   String get desktopDocumentsExport => _t('حفظ قائمة المستندات', 'Save documents');
   String get desktopRow => _t('رقم الصف', 'Row');
@@ -1943,13 +1953,13 @@ class AppLocalizations {
 
   // ── License screen (Settings → License) ───────────────────────────────────
   String get licenseScreenRedesignTitle =>
-      _t('تفعيل ورقتك Pro', 'Activate Waraqatak Pro');
+      _t('تفعيل ورقتك برو', 'Activate Waraqatak Pro');
   String trialActiveStatusWithDays(int days) => _t(
-    'لديك تجربة مجانية لمدة 14 يوماً لجميع ميزات ورقتك Pro. الأيام المتبقية: $days.',
+    'لديك تجربة مجانية لمدة 14 يوماً لجميع ميزات ورقتك برو. الأيام المتبقية: $days.',
     'You have a 14-day free trial for all Waraqatak Pro features. Days left: $days.',
   );
   String get trialExpiredStatusMessage => _t(
-    'انتهت التجربة المجانية. يمكنك إدخال مفتاح التفعيل للاستمرار في استخدام ميزات Pro.',
+    'انتهت التجربة المجانية. يمكنك إدخال مفتاح التفعيل للاستمرار في استخدام ميزات برو.',
     'The free trial has expired. You can enter an activation key to continue using Pro features.',
   );
   String get whatsappNotInstalled => _t(
@@ -1957,7 +1967,7 @@ class AppLocalizations {
     'WhatsApp is not installed on your device',
   );
   String get freeVsProIntroText => _t(
-    'تحميل ورقتك مجاني. جرّب Pro كاملاً لمدة 14 يوماً دون أي رسوم، وبعدها تحتاج إلى مفتاح تفعيل.',
+    'تحميل ورقتك مجاني. جرّب برو كاملاً لمدة 14 يوماً دون أي رسوم، وبعدها تحتاج إلى مفتاح تفعيل.',
     'Waraqatak is free to download. Try the full Pro experience free for 14 days; after that, an activation key is required.',
   );
   String get freeTierHeader => _t('المجاني', 'Free');
@@ -1995,7 +2005,7 @@ class AppLocalizations {
     'How the licence is tied to this device and what happens at the end',
   );
   String get freeVsProComparisonTitle =>
-      _t('مقارنة ميزات المجاني و Pro', 'Free vs Pro Features Comparison');
+      _t('مقارنة ميزات المجاني و برو', 'Free vs Pro Features Comparison');
   String activateCooldown(int seconds) =>
       _t('تفعيل ($seconds ث)', 'Activate (${seconds}s)');
   String get verifyingKey => _t('جارٍ التحقق من المفتاح…', 'Verifying key…');
@@ -2013,10 +2023,10 @@ class AppLocalizations {
   String get proUnlockedWholesale =>
       _t('أسعار الجملة والوحدات المتعددة', 'Wholesale pricing & multi-units');
   String get whatProUnlockedTitle =>
-      _t('المميزات المتاحة مع Pro:', 'Features available with Pro:');
+      _t('المميزات المتاحة مع برو:', 'Features available with Pro:');
   String get helpAndSupport => _t('المساعدة والدعم', 'Help & Support');
   String get activationSuccessDone => _t(
-    'تم التفعيل بنجاح. أصبحت مميزات Pro متاحة لك.',
+    'تم التفعيل بنجاح. أصبحت مميزات برو متاحة لك.',
     'Activated successfully. Pro features are now available to you.',
   );
 
@@ -2896,7 +2906,7 @@ class AppLocalizations {
   );
   String get openInvoices => _t('فواتير غير مدفوعة', 'Open Invoices');
   String get proDetailedAgingTitle => _t(
-    'تفاصيل أعمار الديون لكل عميل ومورد متاحة في ورقتك Pro',
+    'تفاصيل أعمار الديون لكل عميل ومورد متاحة في ورقتك برو',
     'Aging details per customer and supplier are available in Waraqatak Pro',
   );
 

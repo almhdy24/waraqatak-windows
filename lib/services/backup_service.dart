@@ -66,6 +66,7 @@ class BackupService {
 
   static String? _cachedSafetyKey;
   static bool _isRestoreInProgress = false;
+  static bool get restoreBusy => _isRestoreInProgress;
 
   @visibleForTesting
   static String? safetyKeyOverride;
@@ -249,8 +250,12 @@ class BackupService {
   static Future<String> createLocalBackup({
     String? password,
     String? targetPath,
+    bool scheduled = false,
   }) async {
     AccessGuard.require(PermissionRegistry.backupCreate);
+    if (scheduled && (password == null || password.isEmpty || targetPath == null)) {
+      throw StateError('Scheduled backups require encryption and a destination');
+    }
     final jsonStr = buildBackupJsonOverride != null
         ? await buildBackupJsonOverride!()
         : await _buildBackupJson();
@@ -324,7 +329,7 @@ class BackupService {
       }
 
       await tempFile.rename(targetFile.path);
-      await pruneLocalBackups(preservePath: targetFile.path);
+      if (!scheduled) await pruneLocalBackups(preservePath: targetFile.path);
       await recordBackupSuccess();
       try {
         AnalyticsService.instance.track(AnalyticsEvent.backupCreated, {
@@ -788,15 +793,20 @@ class BackupService {
 
   static Future<bool> restoreBackup({
     BuildContext? context,
+    String? droppedPath,
     String? password,
     Future<String?> Function(List<int> bytes)? passwordPrompt,
   }) async {
     AccessGuard.require(PermissionRegistry.backupRestore);
-    final file = await FilePicker.pickFile(type: FileType.any);
-
-    if (file == null) return false;
-
-    final bytes = await file.readAsBytes();
+    final Uint8List bytes;
+    if (droppedPath != null) {
+      if (!droppedPath.toLowerCase().endsWith('.waraq') || !p.isAbsolute(droppedPath)) return false;
+      bytes = await File(droppedPath).readAsBytes();
+    } else {
+      final file = await FilePicker.pickFile(type: FileType.any);
+      if (file == null) return false;
+      bytes = await file.readAsBytes();
+    }
     if (bytes.isEmpty) {
       throw const BackupCorruptedFileException('Empty backup file');
     }

@@ -1,3 +1,8 @@
+import 'dart:io';
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:path_provider/path_provider.dart';
+import 'package:file_picker/file_picker.dart';
+import '../services/desktop_backup.dart';
 import 'package:flutter/material.dart';
 
 import '../core/constants/app_constants.dart';
@@ -44,7 +49,8 @@ import '../widgets/pro_upgrade_sheet.dart';
 import 'access/users_list_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.active = true});
+  final bool active;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -58,10 +64,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
   DateTime? _booksClosedThrough;
   DateTime? _lastBackupTime;
   bool _isRestoring = false;
+  bool _dropPending = false;
+  String? _folder;
+  static const _drops = MethodChannel('com.elmahdi.waraqatak/drop');
+
+  @override
+  void dispose() {
+    _drops.setMethodCallHandler(null);
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _drops.setMethodCallHandler((call) async {
+      if (!mounted ||
+          !widget.active ||
+          _dropPending ||
+          _isRestoring ||
+          call.method != 'restore' ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          !AccessGuard.can(PermissionRegistry.backupRestore) ||
+          !SessionManager.instance.isOwnerSession)
+        return;
+      final path = call.arguments as String;
+      if (!path.toLowerCase().endsWith('.waraq')) return;
+      _dropPending = true;
+      try {
+        await _restoreBackup(AppLocalizations.of(context), droppedPath: path);
+      } finally {
+        _dropPending = false;
+      }
+    });
     _loadEntitlement();
     _loadConsent();
     _loadWholesaleStatus();
@@ -70,6 +104,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _loadBackupInfo() async {
+    try {
+      _folder = await DesktopBackup.folder();
+    } catch (_) {
+      DesktopBackup.failed.value = true;
+    }
     final t = await BackupService.getLastBackupTime();
     if (mounted) {
       setState(() {
@@ -142,8 +181,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 4),
             Text(
               l10n.backupReminder7Days,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: cs.onErrorContainer, fontSize: 11),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: cs.onErrorContainer,
+                fontSize: 11,
+              ),
             ),
           ],
         ],
@@ -182,6 +223,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
     };
   }
 
+  Future<void> _schedule(AppLocalizations l) async {
+    final approved = await SensitiveActionGate.confirmOrReauthenticate(
+      context,
+      title: l.desktopAutomatic,
+      message: _folder == null
+          ? l.desktopBackupExplain
+          : l.desktopDisableBackup,
+      confirmLabel: l.confirm,
+      cancelLabel: l.cancel,
+      requireOwner: true,
+    );
+    if (!mounted || !approved) return;
+    try {
+      if (_folder != null) {
+        await DesktopBackup.disable();
+      } else {
+        final path = await FilePicker.getDirectoryPath();
+        if (path == null || !mounted) return;
+        final password = await BackupPasswordCreateDialog.show(
+          context,
+          encryptedOnly: true,
+        );
+        if (password == null || !mounted) return;
+        await DesktopBackup.configure(path, password);
+      }
+      if (mounted) await _loadBackupInfo();
+    } catch (_) {
+      if (mounted)
+        AppSnackBar.show(
+          context,
+          l.desktopBackupFailed,
+          severity: AppSnackBarSeverity.error,
+        );
+    }
+  }
+
+  Future<void> _openData(AppLocalizations l) async {
+    if (!DesktopBackup.authorized) return;
+    try {
+      final folder = await getApplicationSupportDirectory();
+      if (mounted && DesktopBackup.authorized) {
+        await Process.start('explorer.exe', [
+          folder.path,
+        ], mode: ProcessStartMode.detached);
+      }
+    } catch (_) {
+      if (mounted)
+        AppSnackBar.show(
+          context,
+          l.operationFailed,
+          severity: AppSnackBarSeverity.error,
+        );
+    }
+  }
+
   Future<void> _saveBackup(AppLocalizations l10n) async {
     final password = await BackupPasswordCreateDialog.show(context);
     if (password == null || !mounted) return;
@@ -192,7 +288,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: l10n.saveBackupTo,
         message: l10n.backupEncrypting,
         operation: (isCancelled) => BackupService.createBackupUserChosen(
-            dialogTitle: l10n.saveBackupTo,
+          dialogTitle: l10n.saveBackupTo,
           password: password,
           isCancelled: isCancelled,
         ),
@@ -234,12 +330,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _restoreBackup(AppLocalizations l10n) async {
+  Future<void> _restoreBackup(
+    AppLocalizations l10n, {
+    String? droppedPath,
+  }) async {
     if (_isRestoring) return;
     final confirmed = await SensitiveActionGate.confirmOrReauthenticate(
       context,
       title: l10n.confirmRestore,
-      message: l10n.restoreWarning,
+      message: droppedPath == null
+          ? l10n.restoreWarning
+          : '${l10n.restoreWarning}\n$droppedPath',
       confirmLabel: l10n.restore,
       cancelLabel: l10n.cancel,
       isDestructive: true,
@@ -249,7 +350,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     setState(() => _isRestoring = true);
     try {
-      final success = await BackupService.restoreBackup(context: context);
+      DesktopBackup.restoring = true;
+      await DesktopBackup.waitUntilIdle();
+      if (!mounted) return;
+      final success = await BackupService.restoreBackup(
+        context: context,
+        droppedPath: droppedPath,
+      );
       if (mounted && success) {
         MainShell.triggerGlobalRefresh();
         await _loadBackupInfo();
@@ -311,6 +418,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       }
     } finally {
+      DesktopBackup.restoring = false;
       if (mounted) {
         setState(() => _isRestoring = false);
       }
@@ -556,6 +664,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final dataTiles = <Widget>[
       _buildBackupStatusTile(context, l10n, cs),
+      if (isOwner && canBackupCreate) ...[
+        ValueListenableBuilder<bool>(
+          valueListenable: DesktopBackup.failed,
+          builder: (_, failed, _) => SwitchListTile(
+            value: _folder != null,
+            title: Text(l10n.desktopAutomatic),
+            subtitle: Text(
+              failed
+                  ? l10n.desktopBackupFailed
+                  : _folder ?? l10n.desktopBackupExplain,
+            ),
+            onChanged: (_) => _schedule(l10n),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.folder_open),
+          title: Text(l10n.desktopDataFolder),
+          onTap: () => _openData(l10n),
+        ),
+      ],
       if (canBackupCreate)
         ListTile(
           leading: const Icon(Icons.save_outlined),
@@ -566,6 +694,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ListTile(
           leading: const Icon(Icons.restore),
           title: Text(l10n.restore),
+          subtitle: Text(l10n.desktopDrop),
           onTap: () => _restoreBackup(l10n),
         ),
       if (isOwner)
@@ -788,9 +917,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     Expanded(
                                       child: Text(
                                         l10n.posLayoutSettingTitle,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyLarge,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodyLarge,
                                       ),
                                     ),
                                   ],
@@ -934,7 +1063,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       trailing: Icon(chevronIcon),
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => const FeedbackScreen()),
+                        MaterialPageRoute(
+                          builder: (_) => const FeedbackScreen(),
+                        ),
                       ),
                     ),
                     const Divider(height: 1, indent: 16, endIndent: 16),

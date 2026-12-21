@@ -13,13 +13,14 @@ import 'app_status_colors.dart';
 /// - `""`: user chose unencrypted backup (default).
 /// - `password`: user configured password protection.
 class BackupPasswordCreateDialog extends StatefulWidget {
-  const BackupPasswordCreateDialog({super.key});
+  const BackupPasswordCreateDialog({super.key, this.encryptedOnly = false});
+  final bool encryptedOnly;
 
-  static Future<String?> show(BuildContext context) {
+  static Future<String?> show(BuildContext context, {bool encryptedOnly = false}) {
     return showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => const BackupPasswordCreateDialog(),
+      builder: (ctx) => BackupPasswordCreateDialog(encryptedOnly: encryptedOnly),
     );
   }
 
@@ -41,6 +42,7 @@ class _BackupPasswordCreateDialogState
   @override
   void initState() {
     super.initState();
+    _protectWithPassword = widget.encryptedOnly;
     _passwordController = TextEditingController();
     _confirmController = TextEditingController();
   }
@@ -154,7 +156,7 @@ class _BackupPasswordCreateDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Option 1: Without password (Default)
+            if (!widget.encryptedOnly)
             _buildChoiceTile(
               context: context,
               title: l10n.backupWithoutPassword,
@@ -190,6 +192,7 @@ class _BackupPasswordCreateDialogState
                   border: const OutlineInputBorder(),
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
+                    tooltip: AppLocalizations.of(context).desktopVisibility,
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility_outlined
@@ -215,6 +218,7 @@ class _BackupPasswordCreateDialogState
                   border: const OutlineInputBorder(),
                   prefixIcon: const Icon(Icons.lock_clock_outlined),
                   suffixIcon: IconButton(
+                    tooltip: AppLocalizations.of(context).desktopVisibility,
                     icon: Icon(
                       _obscureConfirm
                           ? Icons.visibility_outlined
@@ -459,6 +463,7 @@ class _BackupPasswordPromptDialogState
                 border: const OutlineInputBorder(),
                 prefixIcon: const Icon(Icons.password_outlined),
                 suffixIcon: IconButton(
+                    tooltip: AppLocalizations.of(context).desktopVisibility,
                   icon: Icon(
                     _obscurePassword
                         ? Icons.visibility_outlined
