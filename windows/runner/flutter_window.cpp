@@ -84,6 +84,17 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case WM_EXITSIZEMOVE: {
+      RECT rect{};
+      const int dpi = static_cast<int>(GetDpiForWindow(hwnd));
+      if (dpi && !IsZoomed(hwnd) && !IsIconic(hwnd) && GetWindowRect(hwnd, &rect)) {
+        const Size size(MulDiv(rect.right - rect.left, 96, dpi),
+                        MulDiv(rect.bottom - rect.top, 96, dpi));
+        RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
+                        L"WindowSize", REG_BINARY, &size, sizeof(size));
+      }
+      break;
+    }
     case WM_GETMINMAXINFO: {
       auto info = reinterpret_cast<MINMAXINFO*>(lparam);
       const int dpi = static_cast<int>(GetDpiForWindow(hwnd));

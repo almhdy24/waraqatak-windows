@@ -1,5 +1,7 @@
 #include "win32_window.h"
 
+#include <algorithm>
+
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
@@ -134,10 +136,32 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  // Restore logical dimensions only. A disconnected monitor must never
+  // leave the next window off screen.
+  Size restored = size;
+  DWORD length = sizeof(restored);
+  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
+                   L"WindowSize", RRF_RT_REG_BINARY, nullptr, &restored,
+                   &length) != ERROR_SUCCESS || length != sizeof(restored) ||
+      restored.width < 960 || restored.height < 640 ||
+      restored.width > 16384 || restored.height > 16384) {
+    restored = size;
+  }
+  MONITORINFO info{};
+  info.cbSize = sizeof(info);
+  int width = Scale(restored.width, scale_factor);
+  int height = Scale(restored.height, scale_factor);
+  if (GetMonitorInfoW(monitor, &info)) {
+    width = std::min(width, static_cast<int>(info.rcWork.right - info.rcWork.left)
+                               - Scale(origin.x, scale_factor));
+    height = std::min(height, static_cast<int>(info.rcWork.bottom - info.rcWork.top)
+                                 - Scale(origin.y, scale_factor));
+  }
+
   HWND window = CreateWindow(
       window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
       Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
+      width, height,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
