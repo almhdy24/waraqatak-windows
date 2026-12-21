@@ -35,3 +35,7 @@ Desktop run [50840582490](https://github.com/almhdy24/waraqatak-windows/actions/
 Branched from 77b9f1e. Reviewed the server trial and licensing code and the SDK contracts. The Windows Cloud transport bounds requests, validates the configured endpoint, handles proxy settings and classifies failures. The activation cache uses server deadlines. The first-use gate includes owner restore, export and connection diagnostics. No SDK, schema, secret injection or Android changes.
 
 The initial run 50842544609 was superseded. The partial logs showed an obsolete device fallback assertion, a stale paid-cache assertion and stock tests implicitly relying on a trial at first launch. The stock fixture now supplies an explicit server entitlement. Added loopback transport tests, origin and trial guards and startup widget tests. See SERVER_REQUIREMENTS.md and WINDOWS_SETUP.md for provisioning and physical checks.
+
+## Build configuration
+
+Run 50850754605 passed on the startup branch with the old placeholder. The release guard in 50894521278 then rejected a non-Windows configuration before compilation. After owner approval the repository secret was restored from the validated Windows artifact of 50773223890. The source ZIP matched its recorded SHA-256. See WINDOWS_BUILD_CONFIG.md for the release checks and diagnostic paths.
