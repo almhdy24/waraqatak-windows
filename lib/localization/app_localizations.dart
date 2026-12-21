@@ -28,6 +28,14 @@ class LanguageProvider extends InheritedWidget {
 }
 
 class AppLocalizations {
+  String get desktopContactExport => _t('حفظ قائمة العملاء والموردين', 'Save customers and suppliers');
+  String get desktopDocumentsExport => _t('حفظ قائمة المستندات', 'Save documents');
+  String get desktopRow => _t('رقم الصف', 'Row');
+  String get desktopIssue => _t('سبب التجاوز', 'Reason skipped');
+  String get desktopErrorReport => _t('حفظ تقرير الأخطاء', 'Save error report');
+  String get desktopDuplicate => _t('الاسم أو رقم الهاتف موجود من قبل', 'Name or phone already exists');
+  String get desktopInvalidType => _t('اكتب عميل أو مورد في خانة النوع', 'Use customer or supplier in the type column');
+  String get desktopMissingName => _t('أدخل الاسم', 'Enter a name');
   String get desktopPrinter => _t('اختيار الطابعة', 'Select printer');
   String get desktopSystemPrint => _t('نافذة الطباعة في ويندوز', 'Windows print dialog');
   String get desktopPrintError => _t('تعذّرت الطباعة. تأكد من اتصال الطابعة واخترها مرة أخرى. للمساعدة اختر «أرسل ملاحظة» من الإعدادات.', 'Check the printer connection and select it again. For help, use Send feedback in Settings.');

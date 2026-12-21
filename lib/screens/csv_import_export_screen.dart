@@ -1,3 +1,6 @@
+import '../database/database_helper.dart';
+import '../services/access/access_guard.dart';
+import '../services/access/permission_registry.dart';
 import '../services/contact_import_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -80,21 +83,157 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
     }
   }
 
+  Future<void> _saveTable(
+    String name,
+    List<String> headers,
+    List<List<dynamic>> rows,
+  ) async {
+    final bytes = CsvService.instance.exportReportToCsv(
+      headers: headers,
+      rows: rows,
+    );
+    await FilePicker.saveFile(fileName: '$name.csv', bytes: bytes);
+  }
+
+  bool get _canExportDocuments => [
+    PermissionRegistry.salesView,
+    PermissionRegistry.purchasesView,
+    PermissionRegistry.expensesView,
+    PermissionRegistry.dataExportCsv,
+  ].every(AccessGuard.can);
+
+  Future<void> _exportList({required bool contacts}) async {
+    final l = AppLocalizations.of(context);
+    setState(() => _loading = true);
+    try {
+      if (contacts) {
+        AccessGuard.require(PermissionRegistry.contactsView);
+        final rows = await DatabaseHelper.instance.getAllContacts();
+        if (!mounted) return;
+        AccessGuard.require(PermissionRegistry.contactsView);
+        await _saveTable(
+          'contacts',
+          ['name', 'phone', 'type', 'address', 'email', 'notes'],
+          [
+            for (final c in rows)
+              [c.name, c.phone, c.type, c.address, c.email, c.notes],
+          ],
+        );
+      } else if (_canExportDocuments) {
+        final rows = await DatabaseHelper.instance.getAllDocuments();
+        if (!mounted || !_canExportDocuments) return;
+        await _saveTable(
+          'documents',
+          [
+            l.documentNumber,
+            l.date,
+            l.displayName,
+            l.total,
+            l.currency,
+            l.status,
+          ],
+          [
+            for (final d in rows)
+              [
+                d.documentNumber,
+                d.date,
+                d.recipientName,
+                d.total,
+                d.currencyCode,
+                d.status,
+              ],
+          ],
+        );
+      }
+    } catch (_) {
+      if (mounted)
+        AppSnackBar.show(
+          context,
+          l.operationFailed,
+          severity: AppSnackBarSeverity.error,
+        );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Widget _errors(AppLocalizations l, List<List<dynamic>> rows) =>
+      TextButton.icon(
+        icon: const Icon(Icons.download_outlined),
+        label: Text(l.desktopErrorReport),
+        onPressed: () async {
+          try {
+            await _saveTable('import_errors', [
+              l.desktopRow,
+              l.desktopIssue,
+            ], rows);
+          } catch (_) {
+            if (mounted)
+              AppSnackBar.show(
+                context,
+                l.operationFailed,
+                severity: AppSnackBarSeverity.error,
+              );
+          }
+        },
+      );
+
   /// S4-12: customers/suppliers from CSV (preview count, then apply).
   Future<void> _importContacts() async {
     final l10n = AppLocalizations.of(context);
     try {
-      final file = await FilePicker.pickFile(type: FileType.any);
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+      );
       if (file == null) return;
       final rows = await ContactImportService.preview(await file.readAsBytes());
       if (!mounted) return;
       final ok = rows.where((r) => r.contact != null).length;
+      String issue(String? code) => switch (code) {
+        'missing_name' => l10n.desktopMissingName,
+        'duplicate' => l10n.desktopDuplicate,
+        'invalid_type' => l10n.desktopInvalidType,
+        _ => l10n.invalidRow,
+      };
+      final errors = [
+        for (final r in rows)
+          if (r.issue != null) <dynamic>[r.line, issue(r.issue)],
+      ];
       final go = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(l10n.importContactsCsv),
-          content: Text(l10n.importContactsSummary(ok, rows.length - ok)),
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l10n.importContactsSummary(ok, rows.length - ok)),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: rows.length,
+                    itemBuilder: (_, i) {
+                      final row = rows[i];
+                      return ListTile(
+                        dense: true,
+                        leading: Text('${row.line}'),
+                        title: Text(row.contact?.name ?? issue(row.issue)),
+                        subtitle: row.contact?.phone == null
+                            ? null
+                            : Text(row.contact!.phone!),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
           actions: [
+            if (errors.isNotEmpty &&
+                AccessGuard.can(PermissionRegistry.dataExportCsv))
+              _errors(l10n, errors),
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(l10n.cancel),
@@ -122,7 +261,10 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
     final l10n = AppLocalizations.of(context);
     setState(() => _loading = true);
     try {
-      final file = await FilePicker.pickFile(type: FileType.any);
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+      );
 
       if (file == null) {
         setState(() => _loading = false);
@@ -256,6 +398,28 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
                                   icon: const Icon(Icons.description_outlined),
                                   label: Text(l10n.downloadTemplate),
                                 ),
+                              ],
+                            ),
+                            Wrap(
+                              spacing: 12,
+                              children: [
+                                if (AccessGuard.can(
+                                      PermissionRegistry.dataExportCsv,
+                                    ) &&
+                                    AccessGuard.can(
+                                      PermissionRegistry.contactsView,
+                                    ))
+                                  TextButton(
+                                    onPressed: () =>
+                                        _exportList(contacts: true),
+                                    child: Text(l10n.desktopContactExport),
+                                  ),
+                                if (_canExportDocuments)
+                                  TextButton(
+                                    onPressed: () =>
+                                        _exportList(contacts: false),
+                                    child: Text(l10n.desktopDocumentsExport),
+                                  ),
                               ],
                             ),
                           ],
@@ -431,11 +595,23 @@ class _CsvImportExportScreenState extends State<CsvImportExportScreen> {
 
                               const SizedBox(height: 16),
 
-                              // Preview rows list (first 10)
+                              if (_preview!.errorCount > 0 &&
+                                  AccessGuard.can(
+                                    PermissionRegistry.dataExportCsv,
+                                  ))
+                                _errors(l10n, [
+                                  for (final r in _preview!.rows)
+                                    if (!r.isValid)
+                                      [
+                                        r.rowNumber,
+                                        r.errorMessage ?? l10n.invalidRow,
+                                      ],
+                                ]),
+                              // Preview all rows lazily.
                               SizedBox(
                                 height: 200,
                                 child: ListView.separated(
-                                  itemCount: _preview!.rows.length.clamp(0, 50),
+                                  itemCount: _preview!.rows.length,
                                   separatorBuilder: (_, __) =>
                                       const Divider(height: 1),
                                   itemBuilder: (ctx, idx) {
