@@ -121,6 +121,7 @@ Static inventory by source file. Counts include builders and call sites, not eve
 | `lib/widgets/apply_deposit_dialog.dart` | 1 | 0 | 0 | 0 | parent layout or custom presentation |
 | `lib/widgets/backup_password_dialog.dart` | 3 | 0 | 2 | 0 | scroll view |
 | `lib/widgets/cancel_paid_document_dialog.dart` | 2 | 0 | 0 | 0 | scroll view |
+| `lib/widgets/connection_check.dart` | 0 | 0 | 0 | 0 | list |
 | `lib/widgets/contact_autocomplete_field.dart` | 1 | 0 | 0 | 0 | list |
 | `lib/widgets/credit_limit_prompt.dart` | 2 | 0 | 0 | 0 | parent layout or custom presentation |
 | `lib/widgets/customer_statement_dialog.dart` | 1 | 0 | 2 | 0 | centered picker, scroll view |
@@ -145,5 +146,6 @@ Static inventory by source file. Counts include builders and call sites, not eve
 | `lib/widgets/report_export_menu.dart` | 1 | 0 | 0 | 0 | centered picker |
 | `lib/widgets/responsive.dart` | 0 | 0 | 0 | 0 | bounded width, local breakpoints |
 | `lib/widgets/seal_editor_overlay.dart` | 0 | 0 | 0 | 0 | parent layout or custom presentation |
+| `lib/widgets/startup_gate.dart` | 0 | 0 | 0 | 0 | local breakpoints, scroll view |
 | `lib/widgets/status_badge.dart` | 0 | 0 | 0 | 0 | parent layout or custom presentation |
 | `lib/widgets/support_guidance_card.dart` | 0 | 0 | 0 | 0 | parent layout or custom presentation |

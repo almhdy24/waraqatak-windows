@@ -27,3 +27,11 @@ Round 6, [50773223890](https://github.com/almhdy24/waraqatak-windows/actions/run
 Branched from 3c0d436. Replaced floating actions and sheets, added the shell toolbar, permission-aware navigation and shortcut help. CI uses the existing offline fallback for the UX branch.
 
 Desktop CI 50836754000 passed test commands, analysis and packaging before cache cleanup was superseded. Run 50838949667 identified scaled toolbar overflow, duplicate help labels and a database API snapshot violation. Restored the database helper exactly, moved sorting into the screen and fixed the UI. Implemented opt-in desktop backups, position and Settings drop. See WINDOWS_UI_AUDIT.md and WINDOWS_BACKLOG.md.
+
+Desktop run [50840582490](https://github.com/almhdy24/waraqatak-windows/actions/runs/50840582490) passed all six jobs at 989c2ab. The following commit 77b9f1e changed documentation only. The four groups passed 640, 564, 604 and 499 tests with 21 skipped. Verified ZIP integrity, placeholder, fonts, lock, runtime files, setup header and hashes. The release screenshot showed Arabic. Widget captures used placeholder glyphs, so the startup branch now loads test fonts.
+
+## Startup and licence
+
+Branched from 77b9f1e. Reviewed the server trial and licensing code and the SDK contracts. The Windows Cloud transport bounds requests, validates the configured endpoint, handles proxy settings and classifies failures. The activation cache uses server deadlines. The first-use gate includes owner restore, export and connection diagnostics. No SDK, schema, secret injection or Android changes.
+
+The initial run 50842544609 was superseded. The partial logs showed an obsolete device fallback assertion, a stale paid-cache assertion and stock tests implicitly relying on a trial at first launch. The stock fixture now supplies an explicit server entitlement. Added loopback transport tests, origin and trial guards and startup widget tests. See SERVER_REQUIREMENTS.md and WINDOWS_SETUP.md for provisioning and physical checks.
