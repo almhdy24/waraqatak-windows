@@ -214,6 +214,7 @@ class _SensitiveReauthDialogState extends State<_SensitiveReauthDialog> {
               border: const OutlineInputBorder(),
               errorText: _errorMessage,
               suffixIcon: IconButton(
+                    tooltip: AppLocalizations.of(context).desktopVisibility,
                 icon: Icon(
                   _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
                 ),

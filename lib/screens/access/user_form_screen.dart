@@ -594,6 +594,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                               prefixIcon: const Icon(Icons.password_outlined),
                               border: const OutlineInputBorder(),
                               suffixIcon: IconButton(
+                    tooltip: AppLocalizations.of(context).desktopVisibility,
                                 icon: Icon(
                                   _obscureCurrentPassword
                                       ? Icons.visibility_outlined
@@ -627,6 +628,7 @@ class _UserFormScreenState extends State<UserFormScreen> {
                             prefixIcon: const Icon(Icons.lock_outline),
                             border: const OutlineInputBorder(),
                             suffixIcon: IconButton(
+                    tooltip: AppLocalizations.of(context).desktopVisibility,
                               icon: Icon(
                                 _obscurePassword
                                     ? Icons.visibility_outlined

@@ -62,6 +62,7 @@ class AppConfirmDialog extends StatelessWidget {
         : cs.primary;
 
     return AlertDialog(
+      scrollable: true,
       shape: RoundedRectangleBorder(borderRadius: AppDesignTokens.br20),
       backgroundColor: cs.surface,
       surfaceTintColor: Colors.transparent,
@@ -101,6 +102,7 @@ class AppConfirmDialog extends StatelessWidget {
       ),
       actions: [
         TextButton(
+          autofocus: isDestructive,
           onPressed: () => Navigator.pop(context, false),
           style: TextButton.styleFrom(
             minimumSize: const Size(80, AppDesignTokens.minTouchTarget),
@@ -109,6 +111,7 @@ class AppConfirmDialog extends StatelessWidget {
           child: Text(cancelLabel ?? l10n.cancel),
         ),
         FilledButton(
+          autofocus: !isDestructive,
           onPressed: () => Navigator.pop(context, true),
           style: FilledButton.styleFrom(
             backgroundColor: isDestructive

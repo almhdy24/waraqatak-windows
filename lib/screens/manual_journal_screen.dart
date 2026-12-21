@@ -385,6 +385,7 @@ class _ManualEntryFormScreenState extends State<ManualEntryFormScreen> {
                             ),
                             if (_lines.length > 2)
                               IconButton(
+                    tooltip: AppLocalizations.of(context).delete,
                                 icon: const Icon(Icons.delete_outline),
                                 onPressed: () => setState(() {
                                   _lines.remove(l);

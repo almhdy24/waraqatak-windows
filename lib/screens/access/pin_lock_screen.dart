@@ -378,6 +378,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
                   border: const OutlineInputBorder(),
                   errorText: dialogError,
                   suffixIcon: IconButton(
+                    tooltip: AppLocalizations.of(context).desktopVisibility,
                     icon: Icon(
                       obscure
                           ? Icons.visibility_outlined

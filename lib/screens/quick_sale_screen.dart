@@ -2733,6 +2733,7 @@ class _QtyStepper extends StatelessWidget {
             ),
           ),
           IconButton(
+                    tooltip: AppLocalizations.of(context).desktopIncrease,
             constraints: const BoxConstraints(
               minWidth: AppDesignTokens.minTouchTarget,
               minHeight: AppDesignTokens.minTouchTarget,

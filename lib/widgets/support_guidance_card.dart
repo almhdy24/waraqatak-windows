@@ -89,6 +89,7 @@ class SupportGuidanceCard extends StatelessWidget {
                     ),
                   ),
                   IconButton(
+                    tooltip: AppLocalizations.of(context).copy,
                     icon: const Icon(Icons.copy_rounded, size: 16),
                     visualDensity: VisualDensity.compact,
                     onPressed: () {

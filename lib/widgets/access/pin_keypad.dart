@@ -445,6 +445,7 @@ class _PinEntryDialogState extends State<PinEntryDialog> {
             Row(
               children: [
                 IconButton(
+                    tooltip: AppLocalizations.of(context).close,
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context, false),
                 ),

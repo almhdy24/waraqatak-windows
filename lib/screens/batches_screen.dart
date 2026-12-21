@@ -1,3 +1,4 @@
+import '../widgets/app_confirm_dialog.dart';
 import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 
@@ -238,9 +239,25 @@ class _BatchesScreenState extends State<BatchesScreen> {
                           trailing: Text(
                             '${l10n.batchRemaining}: ${FormatUtils.formatQuantity(r.remaining)}',
                           ),
-                          onLongPress: canEdit
-                              ? () => _run(
-                                  () => BatchService.voidBatch(r.batch.id),
+                          leading: canEdit
+                              ? IconButton(
+                                  icon: const Icon(Icons.cancel_outlined),
+                                  tooltip: l10n.voidBatch,
+                                  onPressed: () async {
+                                    final confirmed =
+                                        await AppConfirmDialog.show(
+                                          context,
+                                          title: l10n.voidBatch,
+                                          message: r.batch.batchNo,
+                                          confirmLabel: l10n.voidBatch,
+                                          isDestructive: true,
+                                        );
+                                    if (confirmed && mounted)
+                                      await _run(
+                                        () =>
+                                            BatchService.voidBatch(r.batch.id),
+                                      );
+                                  },
                                 )
                               : null,
                         ),

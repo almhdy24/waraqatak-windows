@@ -71,16 +71,16 @@ void main() {
     test('2. Exact compliance-safe copy in AppLocalizations', () {
       final l10n = AppLocalizations('ar');
 
-      expect(l10n.licenseScreenRedesignTitle, 'تفعيل ورقتك Pro');
+      expect(l10n.licenseScreenRedesignTitle, 'تفعيل ورقتك برو');
       expect(
         l10n.trialActiveStatusWithDays(7),
-        'لديك تجربة مجانية لمدة 14 يوماً لجميع ميزات ورقتك Pro. الأيام المتبقية: 7.',
+        'لديك تجربة مجانية لمدة 14 يوماً لجميع ميزات ورقتك برو. الأيام المتبقية: 7.',
       );
       expect(l10n.whatsappNotInstalled, 'واتساب غير مثبت على جهازك');
       expect(l10n.alreadyHaveKeyTitle, 'لديك مفتاح تفعيل؟');
       expect(
         l10n.activationSuccessDone,
-        'تم التفعيل بنجاح. أصبحت مميزات Pro متاحة لك.',
+        'تم التفعيل بنجاح. أصبحت مميزات برو متاحة لك.',
       );
       expect(l10n.supportCardTitle, 'الدعم والمساعدة');
       expect(l10n.contactEmailAction, 'البريد الإلكتروني');

@@ -227,6 +227,7 @@ class _MultiUserWizardScreenState extends State<MultiUserWizardScreen> {
               border: const OutlineInputBorder(),
               prefixIcon: const Icon(Icons.lock_outline),
               suffixIcon: IconButton(
+                    tooltip: AppLocalizations.of(context).desktopVisibility,
                 icon: Icon(
                   _obscurePassword
                       ? Icons.visibility_outlined
@@ -254,6 +255,7 @@ class _MultiUserWizardScreenState extends State<MultiUserWizardScreen> {
               border: const OutlineInputBorder(),
               prefixIcon: const Icon(Icons.lock_reset_outlined),
               suffixIcon: IconButton(
+                    tooltip: AppLocalizations.of(context).desktopVisibility,
                 icon: Icon(
                   _obscureConfirm
                       ? Icons.visibility_outlined

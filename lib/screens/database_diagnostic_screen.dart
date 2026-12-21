@@ -401,6 +401,7 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                   ),
                 ),
                 IconButton(
+                    tooltip: AppLocalizations.of(context).close,
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(ctx),
                 ),
@@ -1882,6 +1883,7 @@ class _DatabaseDiagnosticScreenState extends State<DatabaseDiagnosticScreen> {
                     ),
                   ),
                   IconButton(
+                    tooltip: AppLocalizations.of(context).close,
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.pop(sheetCtx),
                   ),

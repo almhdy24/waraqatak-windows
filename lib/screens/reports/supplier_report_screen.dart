@@ -402,6 +402,7 @@ class _SupplierReportScreenState extends State<SupplierReportScreen> {
                             prefixIcon: const Icon(Icons.search, size: 18),
                             suffixIcon: _searchController.text.isNotEmpty
                                 ? IconButton(
+                    tooltip: AppLocalizations.of(context).clear,
                                     icon: const Icon(Icons.clear, size: 16),
                                     onPressed: () {
                                       _searchController.clear();

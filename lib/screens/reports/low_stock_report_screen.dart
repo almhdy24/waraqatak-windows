@@ -300,6 +300,7 @@ class _LowStockReportScreenState extends State<LowStockReportScreen> {
                           prefixIcon: const Icon(Icons.search, size: 20),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
+                    tooltip: AppLocalizations.of(context).clear,
                                   icon: const Icon(Icons.clear, size: 18),
                                   onPressed: () {
                                     _searchController.clear();

@@ -219,6 +219,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                       Row(
                         children: [
                           IconButton(
+                    tooltip: AppLocalizations.of(context).desktopYearBack,
                             icon: const Icon(Icons.chevron_left),
                             onPressed: () {
                               setState(() => _year--);
@@ -227,6 +228,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                           ),
                           Text('$_year'),
                           IconButton(
+                    tooltip: AppLocalizations.of(context).desktopYearForward,
                             icon: const Icon(Icons.chevron_right),
                             onPressed: () {
                               setState(() => _year++);

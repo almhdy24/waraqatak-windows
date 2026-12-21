@@ -169,38 +169,57 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
                     children: [
                       for (final e in _rows)
                         ListTile(
-                          enabled: e.isActive,
                           title: Text(e.name),
                           subtitle: Text(
                             '${l10n.monthlySalary}: ${FormatUtils.formatMoney(e.monthlySalary)} · '
                             '${l10n.totalPaidLabel}: ${FormatUtils.formatMoney(_paid[e.id] ?? 0)}',
                           ),
-                          trailing: IconButton(
-                            tooltip: l10n.recordEmployeePayment,
-                            icon: const Icon(Icons.payments_outlined),
-                            onPressed: !e.isActive
-                                ? null
-                                : () async {
-                                    final r = await _ask(
-                                      title: l10n.recordEmployeePayment,
-                                      first: '',
-                                      second: l10n.amount,
-                                      withKind: true,
-                                    );
-                                    if (r != null) {
-                                      await _run(
-                                        () => EmployeeService.recordPayment(
-                                          e.id,
-                                          amount: r.$2 ?? 0,
-                                          kind: r.$3,
-                                          kindLabel: l10n.employeePayKind(r.$3),
-                                        ),
-                                      );
-                                    }
-                                  },
-                          ),
-                          onLongPress: () => _run(
-                            () => EmployeeService.setActive(e.id, !e.isActive),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: l10n.recordEmployeePayment,
+                                icon: const Icon(Icons.payments_outlined),
+                                onPressed: !e.isActive
+                                    ? null
+                                    : () async {
+                                        final r = await _ask(
+                                          title: l10n.recordEmployeePayment,
+                                          first: '',
+                                          second: l10n.amount,
+                                          withKind: true,
+                                        );
+                                        if (r != null) {
+                                          await _run(
+                                            () => EmployeeService.recordPayment(
+                                              e.id,
+                                              amount: r.$2 ?? 0,
+                                              kind: r.$3,
+                                              kindLabel: l10n.employeePayKind(
+                                                r.$3,
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      },
+                              ),
+                              IconButton(
+                                tooltip: e.isActive
+                                    ? l10n.deactivateWarehouse
+                                    : l10n.activateWarehouse,
+                                icon: Icon(
+                                  e.isActive
+                                      ? Icons.person_off_outlined
+                                      : Icons.person_add_alt,
+                                ),
+                                onPressed: () => _run(
+                                  () => EmployeeService.setActive(
+                                    e.id,
+                                    !e.isActive,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                     ],

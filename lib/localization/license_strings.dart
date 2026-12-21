@@ -126,19 +126,19 @@ extension LicenseStrings on AppLocalizations {
   /// [days] is the days left, [date] the end date already formatted (2027/04/03).
   String licenseAlertBody(int id, {int? days, String? date}) => switch (id) {
     -101 => days == null
-        ? _l('أهلاً بك في ورقتك. جميع ميزات Pro متاحة لك خلال الفترة التجريبية.', 'Welcome to Waraqatak. All Pro features are open to you during the trial.')
-        : _l('أهلاً بك في ورقتك. جميع ميزات Pro متاحة لك خلال الفترة التجريبية. الأيام المتبقية: $days.', 'Welcome to Waraqatak. All Pro features are open to you during the trial. Days left: $days.'),
+        ? _l('أهلاً بك في ورقتك. جميع ميزات برو متاحة لك خلال الفترة التجريبية.', 'Welcome to Waraqatak. All Pro features are open to you during the trial.')
+        : _l('أهلاً بك في ورقتك. جميع ميزات برو متاحة لك خلال الفترة التجريبية. الأيام المتبقية: $days.', 'Welcome to Waraqatak. All Pro features are open to you during the trial. Days left: $days.'),
     -102 => days == null
-        ? _l('تقترب الفترة التجريبية من نهايتها. إذا كان لديك مفتاح تفعيل فأدخله لمواصلة استخدام ميزات Pro.', 'Your trial is close to its end. If you have an activation key, enter it to keep using Pro features.')
-        : _l('الأيام المتبقية في الفترة التجريبية: $days. إذا كان لديك مفتاح تفعيل فأدخله لمواصلة استخدام ميزات Pro.', 'Days left in your trial: $days. If you have an activation key, enter it to keep using Pro features.'),
-    -103 => _l('مستنداتك وفواتيرك السابقة محفوظة ومتاحة. إذا كان لديك مفتاح تفعيل فأدخله لمواصلة استخدام ميزات Pro.', 'Your earlier invoices and documents are safe and available. If you have an activation key, enter it to keep using Pro features.'),
+        ? _l('تقترب الفترة التجريبية من نهايتها. إذا كان لديك مفتاح تفعيل فأدخله لمواصلة استخدام ميزات برو.', 'Your trial is close to its end. If you have an activation key, enter it to keep using Pro features.')
+        : _l('الأيام المتبقية في الفترة التجريبية: $days. إذا كان لديك مفتاح تفعيل فأدخله لمواصلة استخدام ميزات برو.', 'Days left in your trial: $days. If you have an activation key, enter it to keep using Pro features.'),
+    -103 => _l('مستنداتك وفواتيرك السابقة محفوظة ومتاحة. إذا كان لديك مفتاح تفعيل فأدخله لمواصلة استخدام ميزات برو.', 'Your earlier invoices and documents are safe and available. If you have an activation key, enter it to keep using Pro features.'),
     -104 => date == null
-        ? _l('ورقتك مفعّلة على هذا الجهاز، وجميع ميزات Pro متاحة.', 'Waraqatak is activated on this device and all Pro features are available.')
+        ? _l('ورقتك مفعّلة على هذا الجهاز، وجميع ميزات برو متاحة.', 'Waraqatak is activated on this device and all Pro features are available.')
         : _l('ورقتك مفعّلة على هذا الجهاز حتى $date.', 'Waraqatak is activated on this device until $date.'),
     -105 => days == null
-        ? _l('يقترب موعد انتهاء التفعيل. إذا كان لديك مفتاح جديد فأدخله لمواصلة استخدام ميزات Pro.', 'Your activation is close to its end. If you have a new key, enter it to keep using Pro features.')
-        : _l('الأيام المتبقية على انتهاء التفعيل: $days. إذا كان لديك مفتاح جديد فأدخله لمواصلة استخدام ميزات Pro.', 'Days left before the activation ends: $days. If you have a new key, enter it to keep using Pro features.'),
-    -106 => _l('انتهى تفعيل ورقتك على هذا الجهاز. يمكنك عرض مستنداتك وطباعتها في أي وقت. لإعادة تفعيل ميزات Pro أدخل مفتاحاً جديداً.', 'The activation on this device has ended. You can still view and print your documents. Enter a new key to unlock Pro features again.'),
+        ? _l('يقترب موعد انتهاء التفعيل. إذا كان لديك مفتاح جديد فأدخله لمواصلة استخدام ميزات برو.', 'Your activation is close to its end. If you have a new key, enter it to keep using Pro features.')
+        : _l('الأيام المتبقية على انتهاء التفعيل: $days. إذا كان لديك مفتاح جديد فأدخله لمواصلة استخدام ميزات برو.', 'Days left before the activation ends: $days. If you have a new key, enter it to keep using Pro features.'),
+    -106 => _l('انتهى تفعيل ورقتك على هذا الجهاز. يمكنك عرض مستنداتك وطباعتها في أي وقت. لإعادة تفعيل ميزات برو أدخل مفتاحاً جديداً.', 'The activation on this device has ended. You can still view and print your documents. Enter a new key to unlock Pro features again.'),
     -107 => _l('أُلغي ترخيص هذا الجهاز، أو نُقل المفتاح إلى جهاز آخر. افتح شاشة التفعيل للتحقق، وللمساعدة تواصل مع الدعم من صفحة «عن ورقتك».', 'The licence of this device was cancelled, or the key was moved to another device. Open the activation screen to check, and contact support from the About page for help.'),
     -108 => _l('تعذّر الاتصال بخدمة التفعيل مؤقتاً. التطبيق يعمل بشكل طبيعي.', 'The activation service could not be reached for now. The app keeps working normally.'),
     _ => '',

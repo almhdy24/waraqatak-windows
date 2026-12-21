@@ -255,7 +255,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('تم التفعيل'), findsOneWidget);
-      expect(find.text('المميزات المتاحة مع Pro:'), findsOneWidget);
+      expect(find.text('المميزات المتاحة مع برو:'), findsOneWidget);
       expect(find.text('الدخول إلى ورقتك'), findsOneWidget);
     });
   });
