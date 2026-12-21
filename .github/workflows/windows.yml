@@ -37,6 +37,19 @@ jobs:
           }
           if (!$batch) { throw 'Empty test partition' }
           flutter test --no-pub --reporter expanded --concurrency=3 --timeout 3m @batch
+      - name: Configure Windows release asset
+        if: matrix.task == 'build' && github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-cloud'
+        env:
+          CLIENT_KEY: ${{ secrets.WARAQATAK_WINDOWS_CLIENT_KEY }}
+        run: |
+          if (!$env:CLIENT_KEY) { Write-Host 'Building offline'; exit 0 }
+          if ($env:CLIENT_KEY -cnotmatch '^ecp_[a-f0-9]{64}$') { throw 'Invalid Windows client key' }
+          $asset = 'assets/elmahdi-services.json'
+          $config = Get-Content $asset -Raw | ConvertFrom-Json
+          if ($config.app -ne 'waraqatak-windows' -or $config.platform -ne 'windows') { throw 'Wrong app identity' }
+          $config.public_key = $env:CLIENT_KEY
+          $config | ConvertTo-Json -Depth 8 | Set-Content $asset -Encoding utf8NoBOM
+          Write-Host 'Configured Windows Cloud client'
       - if: matrix.task == 'build'
         run: flutter build windows --release --no-pub
       - name: Check runtime and package
@@ -45,6 +58,9 @@ jobs:
           $version = ((Select-String -Path pubspec.yaml -Pattern '^version: (.+)$').Matches[0].Groups[1].Value).Trim()
           "VERSION=$version" >> $env:GITHUB_ENV
           $dir = Resolve-Path build/windows/x64/runner/Release
+          $asset = 'assets/elmahdi-services.json'
+          $expected = (Get-FileHash $asset).Hash
+          if ((Get-FileHash "$dir/data/flutter_assets/$asset").Hash -ne $expected) { throw 'Bundled Cloud config mismatch' }
           $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -property installationPath
           $crt = Get-ChildItem "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
           if (!$crt) { throw 'Missing VC++ runtime' }
@@ -64,6 +80,11 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { choco install innosetup --yes --no-progress }
           & $iscc "/DVersion=$version" windows/installer.iss
+          if ($LASTEXITCODE) { throw 'Installer compilation failed' }
+          $target = Join-Path $env:RUNNER_TEMP 'WaraqatakCheck'
+          $install = Start-Process "./waraqatak-windows-$version-setup.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw 'Silent install failed' }
+          if ((Get-FileHash "$target/data/flutter_assets/$asset").Hash -ne $expected) { throw 'Installed Cloud config mismatch' }
       - uses: actions/upload-artifact@v4
         if: matrix.task == 'build'
         with:
