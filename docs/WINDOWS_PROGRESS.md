@@ -17,3 +17,5 @@ Round 2, 50758334257. Release and startup passed. Downloaded and checked both pa
 Round 3, 50760815337. Analyzer, startup, release and three partitions passed. The remaining picker test left a warning timer pending. Added a dismissal assertion and advanced the test clock. Extended Ctrl+F to all searchable tabs, counted keyboard activity and removed temporary PDF copies on cancellation. Rechecked SDK tag and Android database parity.
 
 Round 4, 50762672725. All six jobs passed on b048327. Verified the downloaded packages. Of 31 skips, ten access tests evaluated availability before setup. Require SQLite in those groups and rerun. The remaining skips are opt-in showcase captures.
+
+Round 5, 50764361759 at ad1aa7f. All six jobs passed. 2,291 tests passed with only the 21 opt-in showcase cases skipped. Downloaded artifact 17421104048 and recorded SHA-256 values and limitations in WINDOWS_STATE.md. The follow-up commit updates only these two records. Next step is console provisioning and real PC acceptance in WINDOWS_SETUP.md.

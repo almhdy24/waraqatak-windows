@@ -81,3 +81,16 @@ The lock was recovered from the successful build job. CI assigns entire test fil
 Window dimensions persist in HKCU under Software/Elmahdi Dev/Waraqatak after a manual resize. Launch uses the current work area. CI smoke checks startup and window responsiveness only. The real-printer, multi-screen navigation, installer and live-console checklist is in WINDOWS_SETUP.md.
 
 Run 50760815337 isolated a pending test timer. Run 50762672725 passed analysis, 2,281 tests, release compilation, packaging and startup. Review of 31 skipped cases identified a registration-time SQLite check in access_policy_test.dart. Windows now requires the FFI setup to succeed.
+
+## Verified Windows build
+
+[Run 50764361759](https://github.com/almhdy24/waraqatak-windows/actions/runs/50764361759) at ad1aa7f passed all six jobs on windows-latest. Flutter 3.41.9 resolved the enforced lock, analyzed the project with nonfatal info messages, ran all 323 test files and compiled the x64 release. The four partitions passed 634, 558, 596 and 503 tests. The 21 skips match the optional showcase group of 20 widget captures and one PDF generator. The ten additional access tests passed. The runner found a responsive window within the 45-second startup check.
+
+[Artifact 17421104048](https://github.com/almhdy24/waraqatak-windows/actions/runs/50764361759/artifacts/17421104048) includes the lock and two unsigned packages.
+
+| Package | SHA-256 |
+|---|---|
+| waraqatak-windows-1.6.2+38-portable.zip | bd7ea710d911308642ea7b044408dc53b355084327f3e5296a13e583c9f9df7a |
+| waraqatak-windows-1.6.2+38-setup.exe | afcb8767036206fe9836b90c407b3a5e5b81e21f3df13f7be09daa011707c2cb |
+
+Checked ZIP integrity, DLLs, bundled fonts, identity, version, placeholder and lock. Checked the setup file header only. GitHub reported a Node 20 deprecation warning for upload-artifact v4 and ran it on Node 24 successfully. The smoke test does not navigate, install or communicate with a live console. See WINDOWS_SETUP.md for remaining checks.
