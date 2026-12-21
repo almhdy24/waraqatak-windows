@@ -444,7 +444,7 @@ class ActivationService {
   static Future<TrialSnapshot?> trialStatus(String deviceId) async {
     if (!CloudClients.isConfigured) throw const CloudFailure(CloudIssue.configuration);
     final key = await _license.getOrCreateInstallationKey();
-    if (key == null) throw const CloudFailure(CloudIssue.configuration);
+    if (key == null) throw const CloudFailure(CloudIssue.storage);
     final status = await _withLicenses(key,deviceId,(client) => client.trialStatus());
     return CloudTrialAuthority.snapshotOf(status, includeAvailability: true);
   }

@@ -11,7 +11,7 @@ import 'package:http/http.dart' as http;
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/cloud_config.dart';
 
-enum CloudIssue { offline, dns, timeout, tls, clock, proxy, blocked, throttled, unavailable, malformed, oversized, redirect, configuration, cancelled }
+enum CloudIssue { offline, dns, timeout, tls, clock, proxy, blocked, throttled, unavailable, malformed, oversized, redirect, configuration, storage, cancelled }
 
 class CloudFailure implements Exception {
   const CloudFailure(this.issue, {this.retrySeconds});

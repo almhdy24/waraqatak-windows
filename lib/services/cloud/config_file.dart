@@ -1,27 +1,51 @@
 import 'package:elmahdi_cloud/elmahdi_cloud.dart' as sdk;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../core/constants/cloud_config.dart';
 
-/// Reads the bundled app config file (docs/CLOUD-CONFIG.md in the cloud repo)
-/// with the SDK's strict reader and hands plain values to [AppCloudConfig].
+enum ConfigStatus { missing, invalid, wrongApp, endpoint, permissions, valid }
+
+/// Only validated values reach the client factory. No parser text is logged.
 class CloudConfigFile {
   CloudConfigFile._();
 
   static const String assetPath = 'assets/elmahdi-services.json';
+  static ConfigStatus status = ConfigStatus.missing;
+  static const _services = {'config', 'licenses'};
+  static const _required = {
+    'config.read', 'licenses.use', 'notices.read', 'events.write',
+    'feedback.write', 'crash.write',
+  };
+  static const _allowed = {..._required, 'flags.read', 'push.register'};
 
-  /// Reads the file once at startup. A missing, placeholder or invalid file
-  /// leaves the app unconfigured; it never breaks startup. [loadAsset] is
-  /// injectable for tests.
   static Future<void> load({Future<String> Function(String path)? loadAsset}) async {
+    AppCloudConfig.applyFile(null);
+    status = ConfigStatus.missing;
+    final String text;
     try {
-      final text = await (loadAsset ?? rootBundle.loadString)(assetPath);
+      text = await (loadAsset ?? rootBundle.loadString)(assetPath);
+    } on FormatException {
+      status = ConfigStatus.invalid;
+      return;
+    } catch (_) {
+      return;
+    }
+    status = ConfigStatus.invalid;
+    try {
       final c = sdk.CloudConfig.fromJson(text);
       if (c.platform != 'windows' || c.app != AppCloudConfig.appId ||
-          c.project != AppCloudConfig.project || c.environment != AppCloudConfig.environment ||
-          c.apiBase.toString() != '${AppCloudConfig.apiBaseUrl}/api/v1/') {
-        AppCloudConfig.applyFile(null);
+          c.clientId != 'com.elmahdi.waraqatak.windows' ||
+          c.project != AppCloudConfig.project || c.environment != AppCloudConfig.environment) {
+        status = ConfigStatus.wrongApp;
+        return;
+      }
+      if (c.apiBase.toString() != '${AppCloudConfig.apiBaseUrl}/api/v1/') {
+        status = ConfigStatus.endpoint;
+        return;
+      }
+      if (!c.services.containsAll(_services) || !_services.containsAll(c.services) ||
+          !c.scopes.containsAll(_required) || !_allowed.containsAll(c.scopes)) {
+        status = ConfigStatus.permissions;
         return;
       }
       AppCloudConfig.applyFile(CloudFileValues(
@@ -31,11 +55,9 @@ class CloudConfigFile {
         publicKey: c.publicKey,
         origin: c.origin,
       ));
-    } catch (e) {
-      AppCloudConfig.applyFile(null);
-      if (kDebugMode) {
-        debugPrint('Cloud config file not used: ${e is sdk.CloudConfigError ? e.reason : e.runtimeType}');
-      }
+      status = ConfigStatus.valid;
+    } catch (_) {
+      status = ConfigStatus.invalid;
     }
   }
 }

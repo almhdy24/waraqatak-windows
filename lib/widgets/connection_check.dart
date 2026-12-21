@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/constants/app_constants.dart';
+import '../core/constants/cloud_config.dart';
+import '../services/cloud/config_file.dart';
 import '../localization/app_localizations.dart';
 import '../localization/desktop_cloud_strings.dart';
 import '../services/activation_service.dart';
@@ -16,7 +18,7 @@ typedef CheckResult = ({String title, String detail, bool passed});
 
 String safeReport(Iterable<CheckResult> results) => results.map((r) =>
   '${r.passed ? "✓" : "×"} ${r.title} — ${r.detail}').join('\n')
-  .replaceAll(RegExp(r'(?:ecp_|lic_|eci_|ecs_|ins_)[^\s,;]+|[a-zA-Z0-9_\-]{32,}', caseSensitive:false), '••••');
+  .replaceAll(RegExp(r'(?:ecp_|lic_|eci_|ecs_|ins_)(?!…)[^\s,;]+|[a-zA-Z0-9_\-]{32,}', caseSensitive:false), '••••');
 
 class ConnectionCheckPage extends StatefulWidget {
   const ConnectionCheckPage({super.key});
@@ -33,6 +35,27 @@ class _ConnectionCheckPageState extends State<ConnectionCheckPage> {
   final rows = <CheckResult>[];
   CloudTransport? transport;
   bool running = false;
+  CheckResult? api;
+
+  List<CheckResult> report(AppLocalizations l) {
+    final file = AppCloudConfig.file;
+    final valid = CloudConfigFile.status == ConfigStatus.valid && file != null && CloudClients.isConfigured;
+    final config = valid
+        ? '${l.validConfig} · ${file.app} · windows · ${file.environment} · ${file.origin?.host} · ${file.publicKey.substring(0,4)}… (${l.keyLength} ${file.publicKey.length})'
+        : switch (CloudConfigFile.status) {
+            ConfigStatus.missing => l.noConfig,
+            ConfigStatus.wrongApp => l.wrongConfig,
+            ConfigStatus.endpoint => l.wrongEndpoint,
+            ConfigStatus.permissions => l.wrongPermissions,
+            _ => l.invalidConfig,
+          };
+    return [
+      (title:l.configTitle,detail:config,passed:valid),
+      if (valid && api != null) api!
+      else (title:l.apiTitle,detail:valid ? l.pendingApi : l.skippedApi,passed:false),
+      ...rows,
+    ];
+  }
 
   @override
   void dispose() {
@@ -43,7 +66,7 @@ class _ConnectionCheckPageState extends State<ConnectionCheckPage> {
   Future<void> run() async {
     if (running) return;
     final l = AppLocalizations.of(context);
-    setState(() {running=true; rows.clear();});
+    setState(() {running=true; rows.clear(); api=null;});
     final uri = CloudTransport.endpoint;
     final client = CloudTransport();
     transport = client;
@@ -62,7 +85,7 @@ class _ConnectionCheckPageState extends State<ConnectionCheckPage> {
       add(l.versionTitle,'${AppConstants.appVersion} / 2.3.0');
       await step(l.prefixTitle,() async {
         final hash = await ActivationService.deviceFingerprint();
-        if (hash == null || hash.length < 8) throw const CloudFailure(CloudIssue.configuration);
+        if (hash == null || hash.length < 8) throw const CloudFailure(CloudIssue.storage);
         return hash.substring(0,8);
       });
       await step(l.proxyTitle,() async => await WindowsProxy.current(uri) == 'DIRECT'
@@ -100,7 +123,7 @@ class _ConnectionCheckPageState extends State<ConnectionCheckPage> {
       final skew = client.skew?.inSeconds;
       add(l.clockTitle,skew == null ? problem : skew.abs() > 300 ? '$skew · ${l.cloudError(const CloudFailure(CloudIssue.clock))}' : '$skew',
           skew != null && skew.abs() <= 300);
-      add(l.apiTitle,failure == null ? l.operationSuccessful : problem,failure == null);
+      api = (title:l.apiTitle,detail:failure == null ? l.operationSuccessful : problem,passed:failure == null);
       add(l.latencyTitle,'${elapsed.elapsedMilliseconds}',failure == null);
     } finally {
       client.close();
@@ -116,11 +139,11 @@ class _ConnectionCheckPageState extends State<ConnectionCheckPage> {
         padding:const EdgeInsets.all(20),children:[
           Wrap(spacing:12,runSpacing:8,children:[
             FilledButton(autofocus:true,onPressed: running ? null : run,child:Text(rows.isEmpty ? l.connectionCheck : l.retry)),
-            OutlinedButton(onPressed: running || rows.isEmpty ? null :
-              () => Clipboard.setData(ClipboardData(text:safeReport(rows))),child:Text(l.copyReport)),
+            OutlinedButton(onPressed: running ? null :
+              () => Clipboard.setData(ClipboardData(text:safeReport(report(l)))),child:Text(l.copyReport)),
           ]),
           if (running) const LinearProgressIndicator(),
-          for (final row in rows) Card(child:ListTile(
+          for (final row in report(l)) Card(child:ListTile(
             leading:Icon(row.passed ? Icons.check_circle_outline : Icons.error_outline,
               color:row.passed ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error),
             title:Text(row.title),subtitle:SelectableText(row.detail))),

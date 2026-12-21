@@ -461,7 +461,7 @@ class LicenseService {
           final saved = await storeLicense(licenseKey:'${ActivationService.storedKeyPrefix}••••',
             expiresAt:decision.expiresAt,isActive:true,
             licenseType:decision.expiresAt == null ? LicenseKeyClaims.perpetualType : ActivationService.timedType);
-          if (!saved) throw const CloudFailure(CloudIssue.configuration);
+          if (!saved) throw const CloudFailure(CloudIssue.storage);
           await recordCheck(decision.checkedAt!);
         } else if (decision.outcome == LicenseVerifyOutcome.unreachable) {
           throw decision.failure ?? const CloudFailure(CloudIssue.unavailable);
@@ -472,14 +472,14 @@ class LicenseService {
       final end = result.expiresAt;
       if (result.status == 'active') {
         if (end == null || !await _store.write(key:_kTrialServerExpiry,value:end.toUtc().toIso8601String())) {
-          throw const CloudFailure(CloudIssue.configuration);
+          throw const CloudFailure(CloudIssue.storage);
         }
         await _store.write(key: _confirmed, value:'yes');
       } else if (result.status == 'expired' && end != null) {
         await _store.write(key: _confirmed, value:'yes');
       }
       if (!await _store.write(key:_kTrialServerStatus,value:result.status)) {
-        throw const CloudFailure(CloudIssue.configuration);
+        throw const CloudFailure(CloudIssue.storage);
       }
       invalidateCache();
       if (result.status == 'active' && start && result.eligible) {

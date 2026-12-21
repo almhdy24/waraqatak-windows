@@ -6,6 +6,8 @@ import '../localization/app_localizations.dart';
 import '../localization/desktop_cloud_strings.dart';
 import '../screens/access/pin_lock_screen.dart';
 import '../screens/main_shell.dart';
+import '../screens/about_screen.dart';
+import '../services/cloud/cloud_clients.dart';
 import '../services/access/access_guard.dart';
 import '../services/access/permission_registry.dart';
 import '../services/access/session_manager.dart';
@@ -141,8 +143,9 @@ class _StartupGateState extends State<StartupGate> {
     final disabled=busy || activating || restoring || leaving;
     return ListenableBuilder(listenable:SessionManager.instance,builder:(context,_) {
       if (SessionManager.instance.isLocked) return const PinLockScreen();
+      final configured = CloudClients.isConfigured;
       final actions = Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        if (service.canStartTrial || service.lastOfferedTrial) ...[
+        if (configured && (service.canStartTrial || service.lastOfferedTrial)) ...[
           FilledButton.icon(onPressed:disabled || !service.canStartTrial || service.connectionFailure != null ? null : () => check(start:true),
             icon:const Icon(Icons.timer_outlined),label:Text(l.startServerTrial)),
           const SizedBox(height:16),
@@ -151,16 +154,24 @@ class _StartupGateState extends State<StartupGate> {
           OutlinedButton.icon(onPressed:restoring || activating ? null : () => restore(),
             icon:const Icon(Icons.folder_open),label:Text(l.importData)),
           Text(l.desktopDrop,textAlign:TextAlign.center),
-          TextButton(onPressed:disabled ? null : export,child:Text(l.saveBackupTo)),
+          TextButton(onPressed:disabled ? null : export,child:Text(l.backupBeforeActivation)),
         ],
-        if (service.connectionFailure case final failure?) Text(l.cloudError(failure),
+        if (configured && service.connectionFailure != null) Text(l.cloudError(service.connectionFailure!),
             style:TextStyle(color:Theme.of(context).colorScheme.error)),
         Wrap(spacing:8,children:[
-          TextButton(onPressed:disabled ? null : () => check(),child:Text(l.retry)),
+          if (configured) TextButton(onPressed:disabled ? null : () => check(),child:Text(l.retry)),
           TextButton(onPressed:disabled ? null : () => ConnectionCheckPage.open(context),child:Text(l.connectionCheck)),
         ]),
       ]);
-      final keyInput = AbsorbPointer(absorbing:restoring,child:ExcludeFocus(excluding:restoring,
+      final keyInput = !configured
+          ? Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(l.incompleteInstall,style:TextStyle(color:Theme.of(context).colorScheme.error)),
+              const SizedBox(height:12),
+              OutlinedButton.icon(icon:const Icon(Icons.support_agent),
+                onPressed:() => Navigator.push(context,MaterialPageRoute(builder:(_) => const AboutScreen())),
+                label:Text(l.supportAndContact)),
+            ])
+          : AbsorbPointer(absorbing:restoring,child:ExcludeFocus(excluding:restoring,
         child:ActivationKeyInputWidget(autofocus:true,enabled:!busy && !restoring,onActivated:enterIfVerified,
           onLoadingChanged:(value) {if (mounted) setState(() => activating=value);})));
       return Scaffold(body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(20),
@@ -168,7 +179,7 @@ class _StartupGateState extends State<StartupGate> {
           crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(l.firstStart,style:Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height:8),
-            Text(l.firstInternet),
+            if (configured) Text(l.firstInternet),
             if (busy || restoring) const LinearProgressIndicator(),
             const SizedBox(height:12),
             Card(child:Padding(padding:const EdgeInsets.all(20),child:LayoutBuilder(builder:(context,size) =>

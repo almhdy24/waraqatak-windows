@@ -15,7 +15,19 @@ extension DesktopCloudStrings on AppLocalizations {
   String get certOwner => _pair('صاحب الشهادة','Subject');
   String get certIssuer => _pair('جهة الإصدار','Issuer');
   String get certDates => _pair('مدة الصلاحية','Validity');
-  String get apiTitle => _pair('قراءة إعدادات ورقتك','Read app configuration');
+  String get apiTitle => _pair('طلب موثّق إلى الخادم','Authenticated API call');
+  String get configTitle => _pair('إعدادات التطبيق','App configuration');
+  String get incompleteInstall => _pair('تثبيت ورقتك غير مكتمل. نزّل آخر نسخة من المثبّت الرسمي وثبّتها من جديد. إذا استمرت المشكلة تواصل مع الدعم.', 'This installation is incomplete. Download and reinstall the latest official installer. Contact support if the problem continues.');
+  String get noConfig => _pair('ملف الإعدادات غير موجود. أعد تثبيت النسخة الرسمية.', 'Configuration file missing. Reinstall the official build.');
+  String get invalidConfig => _pair('ملف الإعدادات موجود لكنه غير صالح. أعد تثبيت النسخة الرسمية.', 'Configuration present but invalid. Reinstall the official build.');
+  String get wrongConfig => _pair('ملف الإعدادات يخص تطبيقاً أو نظاماً أو بيئة أخرى. أعد تثبيت النسخة الرسمية.', 'Configuration is for another app, platform or environment. Reinstall the official build.');
+  String get wrongEndpoint => _pair('عنوان الخادم في ملف الإعدادات غير معتمد. أعد تثبيت النسخة الرسمية.', 'Unapproved server address. Reinstall the official build.');
+  String get wrongPermissions => _pair('خدمات التطبيق أو صلاحياته غير صحيحة. تواصل مع الدعم.', 'Service or permission mismatch. Contact support.');
+  String get validConfig => _pair('الملف موجود وصالح','File present and valid');
+  String get keyLength => _pair('طول المفتاح','Key length');
+  String get skippedApi => _pair('تعذّر إرسال الطلب لأن إعدادات التطبيق غير صالحة.', 'Cannot send the request without a valid configuration.');
+  String get pendingApi => _pair('ابدأ الفحص للتحقق من الاتصال بالخادم.', 'Run the check to verify access.');
+  String get backupBeforeActivation => _pair('حفظ نسخة احتياطية من البيانات الموجودة','Back up existing data');
   String get latencyTitle => _pair('زمن الطلب بالمللي ثانية','Request time in milliseconds');
   String get versionTitle => _pair('إصدار ورقتك ومكتبة الاتصال','App and SDK versions');
   String get prefixTitle => _pair('بداية بصمة الكمبيوتر','Fingerprint prefix');
@@ -40,7 +52,8 @@ extension DesktopCloudStrings on AppLocalizations {
       ? _pair('طلبات كثيرة. انتظر قليلاً ثم أعد المحاولة.', 'Too many requests. Wait before retrying.')
       : _pair('أعد المحاولة بعد ${error.retrySeconds} ثانية.', 'Retry after ${error.retrySeconds} seconds.'),
     CloudIssue.oversized || CloudIssue.malformed => _pair('وصل رد غير صالح. أعد المحاولة ثم أرسل تقرير الاتصال للدعم.', 'Unexpected response. Retry or send the connection report to support.'),
-    CloudIssue.configuration => _pair('إعدادات الاتصال غير مكتملة. اطلب من الدعم نسخة مهيّأة لهذا الكمبيوتر.', 'Contact support for a configured Windows build.'),
+    CloudIssue.configuration => incompleteInstall,
+    CloudIssue.storage => _pair('تعذّر حفظ بيانات التفعيل. تحقق من مساحة التخزين وصلاحيات حساب ويندوز ثم أعد المحاولة.', 'Check free space and Windows account permissions, then retry.'),
     CloudIssue.cancelled => _pair('توقف الفحص. أعد المحاولة.', 'Check cancelled. Retry.'),
     CloudIssue.unavailable => _pair('الخدمة غير متاحة الآن. حاول لاحقاً، وإذا استمرت المشكلة أرسل ملاحظة للدعم.', 'Try again later. If the issue persists, send feedback to support.'),
   };

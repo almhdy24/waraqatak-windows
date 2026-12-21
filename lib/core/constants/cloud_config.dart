@@ -13,27 +13,11 @@ class CloudFileValues {
   });
 }
 
-/// Elmahdi Cloud connection settings for Waraqatak.
-///
-/// The public key is a client key (`ecp_` + 64 hex characters). It is NOT a
-/// server secret, but it is still supplied at build time and never committed:
-///
-///     flutter build windows --dart-define=ELMAHDI_PUBLIC_KEY=ecp_...
-///
-/// Without it the app runs fully offline: no licence redeem or check, no
-/// remote config, no notices, no events and no crash reports are sent.
+/// Only the validated bundled Windows asset can supply credentials.
 class AppCloudConfig {
   AppCloudConfig._();
 
-  /// Placeholder returned when no key was supplied at build time. It is
-  /// deliberately not a valid key, so the SDK is never constructed with it.
   static const String placeholderKey = 'ecp_SET_AT_BUILD_TIME_WITH_DART_DEFINE';
-
-  /// Build-time override: `--dart-define=ELMAHDI_PUBLIC_KEY=ecp_...`.
-  static const String _definedKey = String.fromEnvironment(
-    'ELMAHDI_PUBLIC_KEY',
-    defaultValue: placeholderKey,
-  );
 
   /// Values read from `assets/elmahdi-services.json` by
   /// `services/cloud/config_file.dart`, or null when the file is missing, still
@@ -49,10 +33,7 @@ class AppCloudConfig {
   @visibleForTesting
   static void debugUseFile(CloudFileValues? values) => _file = values;
 
-  /// The key in use: the build-time define wins when it is a valid key,
-  /// otherwise the key from the config file, otherwise the placeholder.
   static String get publicKey {
-    if (isValidKey(_definedKey)) return _definedKey;
     final fromFile = _file?.publicKey;
     if (fromFile != null && isValidKey(fromFile)) return fromFile;
     return placeholderKey;
