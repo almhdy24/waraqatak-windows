@@ -13,3 +13,5 @@
 6. CI round 1, 50757454892. Analysis passed. Release failed in image 4.11.0 against archive 4.0.9. Pin image 4.9.2 and shard the full suite in round 2.
 
 Round 2, 50758334257. Release and startup passed. Downloaded and checked both package names, portable contents and CI lock. Addressed path handling, LF, shared fixtures, camera test, viewport and focus failures.
+
+Round 3, 50760815337. Analyzer, startup, release and three partitions passed. The remaining picker test left a warning timer pending. Added a dismissal assertion and advanced the test clock. Extended Ctrl+F to all searchable tabs, counted keyboard activity and removed temporary PDF copies on cancellation. Rechecked SDK tag and Android database parity.
