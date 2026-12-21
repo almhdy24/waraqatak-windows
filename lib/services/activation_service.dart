@@ -236,7 +236,7 @@ class ActivationService {
     }
     if (!CloudClients.isConfigured) {
       return const DetailedActivationResult(
-        outcome: ActivationOutcome.serverUnreachable,
+        outcome: ActivationOutcome.serverUnreachable, failure: CloudFailure(CloudIssue.configuration),
       );
     }
     if (deviceId.trim().isEmpty) {
@@ -414,7 +414,7 @@ class ActivationService {
     required String deviceId,
   }) async {
     if (!CloudClients.isConfigured) {
-      return const LicenseVerifyDecision(LicenseVerifyOutcome.unreachable);
+      return const LicenseVerifyDecision(LicenseVerifyOutcome.unreachable, failure: CloudFailure(CloudIssue.configuration));
     }
     try {
       final installation = await _license.readInstallationKey();

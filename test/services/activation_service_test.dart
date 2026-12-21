@@ -361,7 +361,7 @@ void main() {
       );
     });
 
-    test('without a cloud key the trial falls back to the local rules', () async {
+    test('without a cloud key no trial is issued', () async {
       CloudClients.debugUse(publicKey: null);
       expect(
         await ActivationService.claimTrial(deviceId: deviceId),
@@ -398,7 +398,7 @@ void main() {
       expect(requests, hasLength(1));
     });
 
-    test('a disabled, converted or failing trial leaves the local rules', () async {
+    test('a disabled, converted or failing trial grants no trial', () async {
       for (final state in ['disabled', 'converted']) {
         serve((request) => http.Response(
               jsonEncode({
@@ -414,7 +414,7 @@ void main() {
             ));
         expect(await ActivationService.claimTrial(deviceId: deviceId), isNull);
       }
-      // Trials switched off in the console answer 403 trial_disabled: the local rules apply, nothing is shown.
+      // Trials switched off in the console answer 403 trial_disabled: nothing is granted.
       serve((request) => http.Response('{"ok":false,"code":"trial_disabled"}', 403,
           headers: {'content-type': 'application/json'}));
       expect(await ActivationService.claimTrial(deviceId: deviceId), isNull);

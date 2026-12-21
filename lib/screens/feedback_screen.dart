@@ -1,3 +1,4 @@
+import '../localization/desktop_cloud_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
@@ -72,7 +73,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       AppSnackBar.show(context, _outcome(l, result.outcome));
       Navigator.of(context).pop(true);
     } else {
-      setState(() => _error = _outcome(l, result.outcome));
+      setState(() => _error = result.failure == null ? _outcome(l, result.outcome) : l.cloudError(result.failure!));
     }
   }
 

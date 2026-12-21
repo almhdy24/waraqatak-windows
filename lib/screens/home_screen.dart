@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
+import '../widgets/connection_check.dart';
 import '../models/business.dart';
 import '../models/date_range_filter.dart';
 import '../models/document.dart';
@@ -73,7 +74,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
-    AppOpsService.instance.init();
+    AppOpsService.instance.init().then((_) { if (mounted) _refreshEntitlement(); });
   }
 
   @override
@@ -397,6 +398,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 children: [
                   // Subscription status banner (trial countdown / renewal warning)
                   if (_buildSubscriptionBanner(l10n) case final banner?) banner,
+                  if (_entitlement != null && (LicenseService.instance.lastCheck != null || LicenseService.instance.connectionFailure != null))
+                    VerificationActions(reload:() async {await _refreshEntitlement();}),
 
                   // Quick actions
                   // UX-1 X-03: only actions this user may complete.

@@ -175,7 +175,7 @@ class LicenseService {
     return model;
   }
 
-  /// Device identifier sent to the licensing server as `machine_id`.
+  /// Local identifier used only as input to the SDK fingerprint.
   ///
   /// An already stored id is always kept, so existing activations stay valid.
   /// New installs derive the id from a hash of the MachineGuid, which is
@@ -443,6 +443,18 @@ class LicenseService {
       if (result == null || !result.success) throw const CloudFailure(CloudIssue.malformed);
       if ((await licenseKey)?.isNotEmpty == true) return;
       await recordCheck(result.serverTime ?? _clock());
+      if (result.status == 'converted') {
+        final decision = await ActivationService.verifyLicenseDecision(deviceId: device);
+        if (decision.outcome == LicenseVerifyOutcome.valid) {
+          final saved = await storeLicense(licenseKey:'${ActivationService.storedKeyPrefix}••••',
+            expiresAt:decision.expiresAt,isActive:true,
+            licenseType:decision.expiresAt == null ? LicenseKeyClaims.perpetualType : ActivationService.timedType);
+          if (!saved) throw const CloudFailure(CloudIssue.configuration);
+          await recordCheck(decision.checkedAt!);
+        } else if (decision.outcome == LicenseVerifyOutcome.unreachable) {
+          throw decision.failure ?? const CloudFailure(CloudIssue.unavailable);
+        }
+      }
       canStartTrial = result.status == 'eligible' && result.eligible;
       final end = result.expiresAt;
       if (result.status == 'active') {
@@ -490,6 +502,7 @@ class LicenseService {
         deviceId: deviceId,
       );
 
+      if (key != await licenseKey) return;
       if (decision.checkedAt != null) await recordCheck(decision.checkedAt!);
       switch (decision.outcome) {
         case LicenseVerifyOutcome.unreachable:

@@ -114,7 +114,7 @@ class AppOpsService {
     await refreshUnreadCount();
 
     // Trigger initial background sync
-    unawaited(syncAll());
+    await syncAll();
   }
 
   /// Refreshes the unread count from the local SQLite database.

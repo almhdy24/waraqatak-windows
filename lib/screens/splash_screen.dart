@@ -6,6 +6,7 @@ import '../services/access/session_manager.dart';
 import '../services/analytics/analytics_service.dart';
 import '../services/license_service.dart';
 import 'main_shell.dart';
+import '../widgets/startup_gate.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -25,9 +26,6 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _init() async {
-    // Pre-warm the entitlement cache while the splash is visible.
-    // HomeScreen reads the cache on load; no blocking gate here — the app
-    // is never fully locked, only paid creation actions are gated.
     await Future.wait([
       Future<void>(() async {
         try {
@@ -44,7 +42,7 @@ class _SplashScreenState extends State<SplashScreen> {
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const MainShell()),
+      MaterialPageRoute(builder: (_) => LicenseService.instance.previouslyConfirmed ? const MainShell() : const StartupGate()),
     );
   }
 

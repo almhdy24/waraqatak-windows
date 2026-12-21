@@ -12,6 +12,8 @@ import '../database/database_helper.dart';
 import '../features/reference_currency/reference_currency_feature.dart';
 import '../features/wholesale/wholesale_feature.dart';
 import '../localization/app_localizations.dart';
+import '../widgets/connection_check.dart';
+import '../localization/desktop_cloud_strings.dart';
 import '../models/entitlement.dart';
 import '../services/backup_service.dart';
 import '../services/license_service.dart';
@@ -1056,6 +1058,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const Divider(height: 1, indent: 16, endIndent: 16),
+                    ListTile(
+                      leading: const Icon(Icons.network_check),
+                      title: Text(l10n.connectionCheck),
+                      onTap: () => ConnectionCheckPage.open(context),
+                    ),
                     ListTile(
                       leading: const Icon(Icons.feedback_outlined),
                       title: Text(l10n.feedbackTitle),

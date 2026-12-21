@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/constants/app_constants.dart';
 import '../localization/app_localizations.dart';
+import '../widgets/connection_check.dart';
+import '../localization/desktop_cloud_strings.dart';
 import '../localization/license_strings.dart';
 import '../models/entitlement.dart';
 import '../services/feature_access.dart';
@@ -224,7 +226,9 @@ class _LicenseScreenState extends State<LicenseScreen> {
                     ],
                     ..._buildStateSpecificLayout(context, l10n, cs, textTheme),
                     const SizedBox(height: 16),
+                    VerificationActions(reload:_reload),
                     const DeviceFingerprintTile(),
+                    Text(l10n.cloudPrivacy),
                   ],
                 ),
         ),

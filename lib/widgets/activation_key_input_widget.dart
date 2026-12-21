@@ -1,3 +1,4 @@
+import '../localization/desktop_cloud_strings.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +19,7 @@ class ActivationKeyInputWidget extends StatefulWidget {
   final ValueChanged<bool>? onLoadingChanged;
   final bool showHeader;
   final bool autofocus;
+  final bool enabled;
 
   const ActivationKeyInputWidget({
     super.key,
@@ -26,6 +28,7 @@ class ActivationKeyInputWidget extends StatefulWidget {
     this.onLoadingChanged,
     this.showHeader = true,
     this.autofocus = false,
+    this.enabled = true,
   });
 
   @override
@@ -117,7 +120,7 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
   Future<void> _activate() async {
     final rawKey = _ctrl.text;
     final normalizedKey = ActivationService.normalizeKey(rawKey);
-    if (!ActivationKeyInputWidget.isFormatValid(rawKey)) return;
+    if (!widget.enabled || _loading || !ActivationKeyInputWidget.isFormatValid(rawKey)) return;
 
     _focusNode.unfocus();
     try {
@@ -179,7 +182,7 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
 
       final text = LicenseMessages.forOutcome(res.outcome, l10n);
       setState(() {
-        _error = text.message;
+        _error = res.failure == null ? text.message : l10n.cloudError(res.failure!);
         _tip = text.tip;
       });
     } catch (_) {
@@ -236,7 +239,7 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
 
     final rawKey = _ctrl.text;
     final isValid = ActivationKeyInputWidget.isFormatValid(rawKey);
-    final canSubmit = !_loading && _cooldownSeconds == 0 && isValid;
+    final canSubmit = widget.enabled && !_loading && _cooldownSeconds == 0 && isValid;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -309,6 +312,7 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
             ),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
+          textInputAction: TextInputAction.done,
           onSubmitted: canSubmit ? (_) => _activate() : null,
         ),
         if (_error != null) ...[
