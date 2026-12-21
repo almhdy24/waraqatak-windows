@@ -348,7 +348,7 @@ class AnalyticsService {
       // the device: no device model, OS version, location or install id.
       await _sink.initialize(
         projectKey: key,
-        // Legacy stream never sends first_open (product analytics v2 owns it).
+        // Do not synthesize first_open when consent is granted later.
         autoFirstOpen: false,
       );
 

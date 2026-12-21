@@ -79,7 +79,8 @@ void main() {
           l10n: AppLocalizations('ar'),
           paperSize: paper,
         );
-        final name = file.uri.pathSegments.last;
+        expect(file, isNotNull);
+        final name = file!.uri.pathSegments.last;
         expect(name, '$number.pdf');
         expect(name.toLowerCase(), isNot(contains('escpos')));
         expect(name.toLowerCase().endsWith('.bin'), isFalse);

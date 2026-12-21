@@ -27,53 +27,56 @@ import '../widgets/desktop_pdf_preview.dart';
 import 'analytics/analytics_service.dart';
 
 class PdfService {
-  /// Test hooks: where share files are written and who receives the share
-  /// request (the platform share sheet when null).
+  /// The test sink exercises Android-compatible PDF file validation on disk.
   @visibleForTesting
   static Directory? shareDirectoryOverride;
   @visibleForTesting
   static Future<void> Function(ShareParams params)? shareSinkOverride;
 
-  /// Single choke point for every PDF share: writes `<baseName>.pdf` to the
-  /// temp dir (rejecting non-PDF bytes, see [PdfShareFile]) and shares it as
-  /// `application/pdf`. Never used for ESC/POS printer files.
-  static Future<File> _sharePdfBytes(
+  /// Validate before opening the native dialog. On cancellation no temporary
+  /// copy of the customer's document should be left on disk.
+  static Future<File?> _sharePdfBytes(
     Uint8List bytes, {
     required String baseName,
     String? text,
   }) async {
-    final file = await PdfShareFile.write(
-      bytes: bytes,
-      baseName: baseName,
-      directory: shareDirectoryOverride,
-    );
-    final name = file.uri.pathSegments.last;
-    final params = ShareParams(
-      files: [XFile(file.path, mimeType: PdfShareFile.mimeType, name: name)],
-      text: text,
-    );
+    final name = PdfShareFile.fileNameFor(baseName);
+    PdfShareFile.assertSharable(name, bytes);
     final sink = shareSinkOverride;
     if (sink != null) {
-      await sink(params);
-    } else {
-      final saved = await FilePicker.saveFile(
-        fileName: name,
+      final file = await PdfShareFile.write(
         bytes: bytes,
-        mimeType: 'application/pdf',
+        baseName: baseName,
+        directory: shareDirectoryOverride,
       );
-      if (saved != null && saved.scheme == 'file') {
-        final output = File.fromUri(saved);
-        if (output.path.toLowerCase().endsWith('.pdf')) {
-          try {
-            await launchUrl(saved);
-          } catch (_) {
-            // Saving succeeded even if no PDF reader is installed.
-          }
-        }
-        return output;
+      await sink(
+        ShareParams(
+          files: [
+            XFile(file.path, mimeType: PdfShareFile.mimeType, name: name),
+          ],
+          text: text,
+        ),
+      );
+      return file;
+    }
+
+    final saved = await FilePicker.saveFile(
+      fileName: name,
+      bytes: bytes,
+      mimeType: PdfShareFile.mimeType,
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+    );
+    if (saved == null) return null;
+    final output = File.fromUri(saved);
+    if (output.path.toLowerCase().endsWith('.pdf')) {
+      try {
+        await launchUrl(saved);
+      } catch (_) {
+        // Saving succeeded even if no PDF reader is installed.
       }
     }
-    return file;
+    return output;
   }
 
   static Future<Uint8List> generateDocumentPdf({
@@ -114,7 +117,7 @@ class PdfService {
     );
   }
 
-  static Future<File> sharePdf({
+  static Future<File?> sharePdf({
     required Document doc,
     required Business business,
     Contact? contact,
@@ -135,6 +138,7 @@ class PdfService {
       sealSnapshot: sealSnapshot,
     );
     final file = await _sharePdfBytes(bytes, baseName: doc.documentNumber);
+    if (file == null) return null;
     try {
       AnalyticsService.instance.track(AnalyticsEvent.pdfShared, {
         'kind': 'document',
@@ -186,7 +190,8 @@ class PdfService {
 
     final baseName =
         'statement_${statement.contact.name}_${DateFormat('yyyyMMdd').format(statement.to)}';
-    await _sharePdfBytes(bytes, baseName: baseName, text: text);
+    if (await _sharePdfBytes(bytes, baseName: baseName, text: text) == null)
+      return;
     try {
       AnalyticsService.instance.track(AnalyticsEvent.pdfShared, {
         'kind': 'statement',
@@ -258,7 +263,8 @@ class PdfService {
               ? fileName.substring(0, fileName.length - 4)
               : fileName)
         : '${data.title}_${DateFormat('yyyyMMdd').format(DateTime.now())}';
-    await _sharePdfBytes(bytes, baseName: rawBase, text: caption);
+    if (await _sharePdfBytes(bytes, baseName: rawBase, text: caption) == null)
+      return;
     try {
       AnalyticsService.instance.track(AnalyticsEvent.pdfShared, {
         'kind': 'report',

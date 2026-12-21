@@ -375,7 +375,7 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
     if (lower == 'open_store_listing' ||
         lower == 'store' ||
         lower == 'app://store') {
-      UrlLauncherUtils.launch(context, AppConstants.playStoreUrl);
+      UrlLauncherUtils.launch(context, AppConstants.websiteUrl);
       return;
     }
     if (lower == 'settings' || lower == 'app://settings') {

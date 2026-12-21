@@ -120,7 +120,7 @@ void main() {
       expect(fakeSink.isInitialized, isTrue);
     });
 
-    test('legacy stream never auto-sends first_open (v2 owns it)', () async {
+    test('enabling analytics does not synthesize first_open', () async {
       AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
       await AnalyticsService.instance.initialize();
 
