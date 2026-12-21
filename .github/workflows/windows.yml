@@ -1,7 +1,7 @@
 name: Windows
 on:
   push:
-    branches: [feat/windows-cloud, feat/windows-desktop-ux, feat/windows-startup-licence]
+    branches: [feat/windows-cloud, feat/windows-desktop-ux, feat/windows-startup-licence, feat/windows-installer]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -31,6 +31,17 @@ jobs:
         env:
           ELMAHDI_SERVICES_JSON: ${{ secrets.ELMAHDI_SERVICES_JSON }}
         run: python -B tool/windows_config.py inject
+      - name: Prepare pinned Inno Setup and artwork
+        if: matrix.task == 'build'
+        run: |
+          ./installer/compiler.ps1
+          ./installer/artwork.ps1
+      - uses: actions/upload-artifact@v4
+        if: matrix.task == 'build'
+        with:
+          name: installer-artwork
+          path: build/installer-art/
+          if-no-files-found: error
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.9'
@@ -54,6 +65,8 @@ jobs:
       - if: matrix.task == 'build'
         run: flutter build windows --release --no-pub
       - name: Check runtime and package
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         if: matrix.task == 'build'
         run: |
           $version = ((Select-String -Path pubspec.yaml -Pattern '^version: (.+)$').Matches[0].Groups[1].Value).Trim()
@@ -66,6 +79,28 @@ jobs:
           if (!$crt) { throw 'Missing VC++ runtime' }
           Copy-Item "$crt/*.dll" $dir
           if (!(Get-ChildItem $dir -Recurse -Filter '*sqlite*.dll')) { throw 'Missing native SQLite asset' }
+          # Signing disabled. Sign and timestamp the app here before creating either package.
+          Compress-Archive -Path "$dir/*" -DestinationPath "waraqatak-windows-$version-portable.zip"
+          python -B tool/windows_config.py zip "waraqatak-windows-$version-portable.zip"
+          if ($LASTEXITCODE) { throw 'Portable configuration failed validation' }
+          $marketing = $version.Split('+')[0]
+          $resource = $version.Replace('+','.')
+          $compile = & $env:ISCC_PATH "/DVersion=$version" "/DMarketing=$marketing" "/DResourceVersion=$resource" windows/installer.iss 2>&1
+          $result = $LASTEXITCODE
+          $compile | Write-Output
+          if ($result -or ($compile -match 'Warning:')) { throw 'Installer compiler warning or failure' }
+          # Signing disabled. Sign and timestamp setup here before verification and hashing.
+          $target = Join-Path $env:RUNNER_TEMP 'WaraqatakCheck'
+          $install = Start-Process "./waraqatak-windows-$version-setup.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw 'Silent install failed' }
+          python -B tool/windows_config.py directory "$target"
+          if ($LASTEXITCODE) { throw 'Installed configuration failed validation' }
+          ./installer/verify.ps1 -Target $target -Version $version
+          foreach ($name in "waraqatak-windows-$version-portable.zip","waraqatak-windows-$version-setup.exe") {
+            $digest = (Get-FileHash $name).Hash.ToLowerInvariant()
+            "$digest  $name" | Set-Content "$name.sha256" -Encoding ascii
+            Write-Host "$name $digest"
+          }
           # Exercise offline startup without sending requests to the live API.
           $smoke = Join-Path $env:RUNNER_TEMP 'WaraqatakOfflineSmoke'
           Copy-Item -Path $dir -Destination $smoke -Recurse
@@ -107,20 +142,6 @@ jobs:
               }
             } catch { Write-Warning 'Optional release capture unavailable' }
           } finally { if (!$proc.HasExited) { Stop-Process -Id $proc.Id } }
-          Compress-Archive -Path "$dir/*" -DestinationPath "waraqatak-windows-$version-portable.zip"
-          python -B tool/windows_config.py zip "waraqatak-windows-$version-portable.zip"
-          if ($LASTEXITCODE) { throw 'Portable configuration failed validation' }
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (!(Test-Path $iscc)) { choco install innosetup --yes --no-progress }
-          & $iscc "/DVersion=$version" windows/installer.iss
-          if ($LASTEXITCODE) { throw 'Installer compilation failed' }
-          $target = Join-Path $env:RUNNER_TEMP 'WaraqatakCheck'
-          $install = Start-Process "./waraqatak-windows-$version-setup.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -Wait -PassThru
-          if ($install.ExitCode -ne 0) { throw 'Silent install failed' }
-          python -B tool/windows_config.py directory "$target"
-          if ($LASTEXITCODE) { throw 'Installed configuration failed validation' }
-          Get-FileHash "waraqatak-windows-$version-portable.zip","waraqatak-windows-$version-setup.exe" |
-            ForEach-Object { Write-Host "$([IO.Path]::GetFileName($_.Path)) $($_.Hash)" }
       - uses: actions/upload-artifact@v4
         if: matrix.task == 'build'
         with:
@@ -128,6 +149,7 @@ jobs:
           path: |
             waraqatak-windows-*-portable.zip
             waraqatak-windows-*-setup.exe
+            waraqatak-windows-*.sha256
             pubspec.lock
           if-no-files-found: error
 
