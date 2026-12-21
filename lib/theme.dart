@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'widgets/app_design_tokens.dart';
 
 class AppTheme {
@@ -56,14 +55,6 @@ class AppTheme {
     required Color background,
     required Color textColor,
   }) {
-    final isDark = brightness == Brightness.dark;
-    final overlay = (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-        .copyWith(
-      statusBarColor: Colors.transparent,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarDividerColor: Colors.transparent,
-      systemNavigationBarContrastEnforced: false,
-    );
     final radius12 = AppDesignTokens.br12;
 
     return ThemeData(
@@ -97,7 +88,6 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 1,
         centerTitle: true,
-        systemOverlayStyle: overlay,
         titleTextStyle: TextStyle(
           fontFamily: 'Tajawal',
           fontWeight: FontWeight.bold,
@@ -270,11 +260,13 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: radius12),
       ),
       dialogTheme: DialogThemeData(
+        constraints: const BoxConstraints(maxWidth: 640),
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
+        constraints: const BoxConstraints(maxWidth: 760),
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,

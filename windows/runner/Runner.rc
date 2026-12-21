@@ -94,8 +94,8 @@ BEGIN
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "Waraqatak" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Elmahdi Dev. All rights reserved." "\0"
-            VALUE "OriginalFilename", "Waraqatak.exe" "\0"
-            VALUE "ProductName", "Waraqatak" "\0"
+            VALUE "OriginalFilename", "waraqatak.exe" "\0"
+            VALUE "ProductName", L"Waraqatak - \x0648\x0631\x0642\x062A\x0643" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

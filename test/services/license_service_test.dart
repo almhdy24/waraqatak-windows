@@ -386,16 +386,17 @@ void main() {
     );
 
     test(
-      'derives stable UUID v8 from Android ID hash when no ID is stored',
+      'derives stable UUID v8 from MachineGuid when no ID is stored',
       () async {
-        const dummySha256 =
-            '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-        final expectedUuid = LicenseService.uuidFromHash(dummySha256);
+        const guid = '01234567-89ab-cdef-0123-456789abcdef';
+        const expectedUuid = 'a53c4a46-36b4-8713-b9de-79d8c0d0403c';
+        expect(LicenseService.machineId(guid.toUpperCase()), expectedUuid);
+        expect(LicenseService.machineId('invalid'), isNull);
 
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(deviceChannel, (call) async {
-              if (call.method == 'stableIdHash') {
-                return dummySha256;
+              if (call.method == 'machineGuid') {
+                return guid;
               }
               return null;
             });
@@ -420,7 +421,7 @@ void main() {
       () async {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(deviceChannel, (call) async {
-              if (call.method == 'stableIdHash') {
+              if (call.method == 'machineGuid') {
                 return null;
               }
               return null;
