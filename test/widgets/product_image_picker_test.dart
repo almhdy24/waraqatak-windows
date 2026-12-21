@@ -127,6 +127,9 @@ void main() {
 
         // Verify warning snackbar
         expect(find.text(l10n.photoPermissionDenied), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.photoPermissionDenied), findsNothing);
       },
     );
 
