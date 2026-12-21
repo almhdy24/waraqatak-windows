@@ -443,7 +443,11 @@ class LicenseService {
     if (start) lastOfferedTrial = false;
     canStartTrial = false;
     try {
-      if (!start && !CloudClients.isConfigured) throw const CloudFailure(CloudIssue.configuration);
+      if (!start && !CloudClients.isConfigured) {
+        // A previous offer is meaningful only while the app is configured.
+        lastOfferedTrial = false;
+        throw const CloudFailure(CloudIssue.configuration);
+      }
       final device = await getOrCreateDeviceId();
       final result = start
           ? await ActivationService.trialAuthority.claim(deviceId:device)

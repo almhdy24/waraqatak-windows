@@ -26,7 +26,11 @@ void main() {
           tester.view.resetPhysicalSize();
           tester.view.resetDevicePixelRatio();
           CloudClients.debugReset();
-          LicenseService.instance.invalidateCache();
+          LicenseService.instance
+            ..invalidateCache()
+            ..canStartTrial = false
+            ..lastOfferedTrial = false
+            ..connectionFailure = null;
         });
         FlutterSecureStorage.setMockInitialValues({'wq_device_id':'test-machine','wq_device_model_cache':'test'});
         final paths=<String>[];
@@ -56,6 +60,14 @@ void main() {
           await tester.pumpAndSettle();
           expect(paths,['status','redeem']);
           expect(find.text(l.activationInvalidKey),findsOneWidget);
+          // Removing the configuration must also remove a stale trial offer.
+          CloudClients.debugUse(publicKey:'');
+          await tester.ensureVisible(find.text(l.retry));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l.retry));
+          await tester.pumpAndSettle();
+          expect(find.text(l.startServerTrial),findsNothing);
+          expect(paths,['status','redeem']);
         }
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.ensureVisible(find.text(l.connectionCheck));
