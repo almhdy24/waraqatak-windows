@@ -169,3 +169,15 @@ jobs:
           name: desktop-captures-${{ matrix.task }}
           path: build/ux/*.png
           if-no-files-found: ignore
+      - name: Capture wizard pages when a desktop is available
+        if: matrix.task == 'build'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: ./installer/capture.ps1
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.task == 'build'
+        continue-on-error: true
+        with:
+          name: installer-wizard-preview
+          path: build/wizard-preview/*.png
+          if-no-files-found: ignore

@@ -45,15 +45,15 @@ function Save-Art($w,$h,$name,$small) {
     $g.DrawImage($logo, [Drawing.Rectangle]::new(0,0,$w,$h))
   } else {
     $g.ScaleTransform(($w/202.0),($h/386.0))
-    $fill = [Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(0,0),[Drawing.Point]::new(175,386),(New-Color '#155E63'),(New-Color '#092F35'))
+    $fill = [Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(0,0),[Drawing.Point]::new(206,390),(New-Color '#155E63'),(New-Color '#092F35'))
     $g.FillRectangle($fill,0,0,202,386)
     $line = [Drawing.Pen]::new([Drawing.Color]::FromArgb(52,111,195,184),0.8)
     foreach ($r in 42,56,70,84,98,112,126,140) {
       $g.DrawEllipse($line,(-4-$r),(-25-$r),(2*$r),(2*$r))
-      $g.DrawEllipse($line,(202-$r),(398-$r),(2*$r),(2*$r))
+      $g.DrawEllipse($line,(218-$r),(426-$r),(2*$r),(2*$r))
     }
     $g.FillEllipse([Drawing.Brushes]::White,56,65,90,90)
-    $g.DrawImage($logo,[Drawing.Rectangle]::new(67,76,68,68))
+    $g.DrawImage($logo,[Drawing.Rectangle]::new(69,78,64,64))
     Draw-Label $g 'ورقتك' 32 165 '#FFFFFF' 'Bold'
     Draw-Label $g 'Waraqatak' 18 211 '#BDEDE5' 'Bold'
     Draw-Label $g 'ورقتك جاهزة' 15 252 '#FFFFFF' 'Regular'
