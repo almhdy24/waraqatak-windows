@@ -190,6 +190,24 @@ void main() {
     expect(report,contains('TLS'));
   });
 
+  test('authenticated config check is read-only and contains no licence identity',() async {
+    reply=(r) {
+      expect(r.method,'GET');
+      expect(r.uri.queryParameters['platform'],'windows');
+      expect(r.headers.value('x-project-key') == projectKey,true);
+      expect(r.headers.value('x-installation-key') == null,true);
+      r.response.write(jsonEncode({'ok':true,'revision':1,'values':{},'status':{}}));
+    };
+    await CloudClients.probe(client);
+    expect(calls,['config']);
+  });
+
+  test('closing the transport cancels new calls',() async {
+    client.close();
+    await expectLater(client.get(endpoint),throwsA(isA<CloudFailure>().having((e)=>e.issue,'issue',CloudIssue.cancelled)));
+    expect(calls,isEmpty);
+  });
+
   test('old local markers confer no rights',() async {
     store.data['wq_trial_start']=now.toIso8601String();
     store.data['wq_last_launch']=now.toIso8601String();

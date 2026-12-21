@@ -68,6 +68,9 @@ void main() {
       (_) async => 'not json',
       (_) async => _file(key: 'ecs_${'b2' * 32}'),
       (_) async => _file(project: 'Bad Project'),
+      (_) async => _file().replaceFirst('https://','http://'),
+      (_) async => _file().replaceFirst('api.almhdy24.com','example.invalid'),
+      (_) async => _file().replaceFirst('waraqatak-windows','other'),
     ]) {
       await CloudConfigFile.load(loadAsset: loader);
       expect(AppCloudConfig.file, isNull);
