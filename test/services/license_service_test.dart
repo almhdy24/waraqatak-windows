@@ -386,15 +386,15 @@ void main() {
     );
 
     test(
-      'derives stable UUID v8 from the Windows machine GUID when no ID is stored',
+      'derives stable UUID v8 from Android ID hash when no ID is stored',
       () async {
         const dummySha256 =
             '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-        final expectedUuid = LicenseService.uuidFromHash('e739d55b7f51ba2a9102506bf4c529e6f9b2a003847799826af91dcfcf1ade14');
+        final expectedUuid = LicenseService.uuidFromHash(dummySha256);
 
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(deviceChannel, (call) async {
-              if (call.method == 'machineGuid') {
+              if (call.method == 'stableIdHash') {
                 return dummySha256;
               }
               return null;
@@ -420,7 +420,7 @@ void main() {
       () async {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(deviceChannel, (call) async {
-              if (call.method == 'machineGuid') {
+              if (call.method == 'stableIdHash') {
                 return null;
               }
               return null;
@@ -478,29 +478,6 @@ void main() {
         );
       },
     );
-  });
-
-  // ── Item 2: classifyVerifyError table-driven tests ────────────────────────
-
-  group('ActivationService.classifyVerifyError', () {
-    final cases = <(String?, LicenseVerifyOutcome)>[
-      ('license_expired', LicenseVerifyOutcome.expired),
-      ('Revoked', LicenseVerifyOutcome.rejected),
-      ('device_mismatch', LicenseVerifyOutcome.rejected),
-      ('license_not_found', LicenseVerifyOutcome.rejected),
-      ('rate_limited', LicenseVerifyOutcome.unreachable),
-      ('invalid_request', LicenseVerifyOutcome.unreachable),
-      ('', LicenseVerifyOutcome.unreachable),
-      (null, LicenseVerifyOutcome.unreachable),
-    ];
-    for (final (input, expected) in cases) {
-      test('classifyVerifyError("$input") → $expected', () {
-        expect(
-          ActivationService.classifyVerifyError(input),
-          expected,
-        );
-      });
-    }
   });
 
   // ── Item 3: storeLicense returns false when write fails ───────────────────

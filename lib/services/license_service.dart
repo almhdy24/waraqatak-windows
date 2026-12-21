@@ -1,6 +1,9 @@
-import 'analytics/analytics_service.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
+import 'dart:async';
+
+import 'package:elmahdi_cloud/elmahdi_cloud.dart' show newInstallationKey;
+import 'analytics/analytics_service.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting, debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -30,15 +33,11 @@ class LicenseStorageException implements Exception {
   String toString() => 'LicenseStorageException($key): $cause';
 }
 
-/// Android Keystore-backed storage (EncryptedSharedPreferences).
+/// Windows secure storage.
 class SecureLicenseStorage implements LicenseStorage {
   const SecureLicenseStorage();
 
-  // v11 uses RSA-OAEP + AES-GCM via Android Keystore by default (API 23+).
-  // resetOnError: false — don't silently wipe data on Keystore errors.
-  static const _store = FlutterSecureStorage(
-    aOptions: AndroidOptions(resetOnError: false),
-  );
+  static const _store = FlutterSecureStorage();
 
   @override
   Future<String?> read({required String key}) async {
@@ -71,15 +70,7 @@ class SecureLicenseStorage implements LicenseStorage {
 
 /// Manages device identity, trial tracking, and license persistence.
 ///
-/// All sensitive values are stored in Android EncryptedSharedPreferences
-/// (backed by the Android Keystore).
-///
-/// **Persistence note:** Android's EncryptedSharedPreferences are deleted on
-/// uninstall, but device identity is derived deterministically from hardware
-/// identifiers (Settings.Secure.ANDROID_ID hashed with SHA-256) and verified
-/// against the central licensing server (`app_trials`). Reinstalling or clearing
-/// app data does not grant a fresh trial: the server-authoritative trial window
-/// and original trial start timestamp are preserved.
+/// Device identity is derived locally from the Windows registry.
 class LicenseService {
   LicenseService._(this._store, this._clock);
   static final instance =
@@ -110,6 +101,7 @@ class LicenseService {
   static const _kTrialServerExpiry = 'wq_trial_server_expiry';
   static const _kTrialServerStatus = 'wq_trial_server_status';
   static const _kDeviceModelCache = 'wq_device_model_cache';
+  static const _kInstallationKey = 'wq_cloud_installation';
 
   static const int _trialDays = 14;
 
@@ -153,11 +145,11 @@ class LicenseService {
   /// Device identifier sent to the licensing server as `machine_id`.
   ///
   /// An already stored id is always kept, so existing activations stay valid.
-  /// New installs derive the id from a hash of the Android ID, which is
+  /// New installs derive the id from a hash of the MachineGuid, which is
   /// stable across uninstall/reinstall on the same device, so a reinstall
   /// can re-activate the same key.
   ///
-  /// If the platform channel cannot obtain a valid Android ID (e.g. broken emulator
+  /// If the platform channel cannot obtain a valid MachineGuid (e.g. broken emulator
   /// value, restricted OS environment, or platform channel error), this method throws
   /// a [StateError] instead of generating a random transient UUID that would break
   /// device identity stability across reinstallations.
@@ -178,12 +170,17 @@ class LicenseService {
 
   Future<String?> _stableDeviceId() async {
     try {
-      final id = await _deviceChannel.invokeMethod<String>('machineGuid');
-      if (id == null || id.trim().isEmpty) return null;
-      return uuidFromHash(sha256.convert(utf8.encode('waraqatak/windows/v1/${id.trim().toLowerCase()}')).toString());
+      final guid = await _deviceChannel.invokeMethod<String>('machineGuid');
+      return machineId(guid);
     } catch (_) {
       return null;
     }
+  }
+
+  static String? machineId(String? guid) {
+    final value = guid?.trim().toLowerCase();
+    if (value == null || !RegExp(r'^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$').hasMatch(value)) return null;
+    return uuidFromHash(sha256.convert(utf8.encode('waraqatak-windows:$value')).toString());
   }
 
   /// Formats the first 128 bits of a hex digest as a UUID (version 8,
@@ -196,6 +193,38 @@ class LicenseService {
     b[6] = (b[6] & 0x0f) | 0x80; // version 8
     b[8] = (b[8] & 0x3f) | 0x80; // variant 10
     return _formatUuid(b);
+  }
+
+  // ── Cloud installation key ─────────────────────────────────────────────────
+
+  Future<String?> _installationLock = Future.value(null);
+
+  /// The per-install secret the licence API binds a seat to.
+  ///
+  /// Created once, persisted and read back BEFORE it is used, never
+  /// regenerated (not on startup, not when a licence is removed). Returns null
+  /// when it cannot be stored, in which case nothing may be redeemed.
+  /// Calls are serialised so two taps cannot create two keys.
+  Future<String?> getOrCreateInstallationKey() {
+    final next = _installationLock.then((_) => _createInstallationKey());
+    _installationLock = next.catchError((_) => null);
+    return next;
+  }
+
+  Future<String?> _createInstallationKey() async {
+    final existing = await _read(_kInstallationKey);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final key = newInstallationKey();
+    final ok = await _store.write(key: _kInstallationKey, value: key);
+    if (!ok) return null;
+    final back = await _read(_kInstallationKey);
+    return back == key ? key : null;
+  }
+
+  /// The stored installation key, or null when none was ever created.
+  Future<String?> readInstallationKey() async {
+    final v = await _read(_kInstallationKey);
+    return (v == null || v.isEmpty) ? null : v;
   }
 
   // ── Entitlement ────────────────────────────────────────────────────────────
@@ -218,7 +247,7 @@ class LicenseService {
     try {
       deviceId = await getOrCreateDeviceId();
     } catch (_) {
-      // In restricted environments where Android ID cannot be obtained and no ID
+      // In restricted environments where MachineGuid cannot be obtained and no ID
       // was previously stored, fall back to an unpersisted placeholder so basic trial
       // evaluation and offline documents flow can continue without crashing.
       deviceId = '00000000-0000-0000-0000-000000000000';
@@ -523,12 +552,13 @@ class LicenseService {
       final key = await _read(_kLicenseKey);
       if (key == null || key.isEmpty) return;
 
-      final token = await _read(_kActivationToken);
-      final tokenOrKey = (token != null && token.isNotEmpty) ? token : key;
-      final deviceId = await getOrCreateDeviceId();
+      // A licence stored by the retired server has no cloud seat. It is
+      // honoured offline until its own expiry and never revoked by a cloud
+      // check, which could not know it. The owner re-issues a cloud code.
+      if (!ActivationService.isCloudStoredKey(key)) return;
 
+      final deviceId = await getOrCreateDeviceId();
       final decision = await ActivationService.verifyLicenseDecision(
-        tokenOrKey: tokenOrKey,
         deviceId: deviceId,
       );
 
@@ -541,24 +571,42 @@ class LicenseService {
           invalidateCache();
           await LicenseNotificationService.instance.onLicenseExpired();
         case LicenseVerifyOutcome.rejected:
-          await _store.write(key: _kLicenseStatus, value: 'revoked');
-          invalidateCache();
-          await LicenseNotificationService.instance
-              .onLicenseRevoked(reason: decision.reason ?? '');
+          // The API reports a lapsed licence the same way as a revoked one
+          // (no Pro grant). The stored end date tells them apart.
+          final expiryStr = await _read(_kLicenseExpiry);
+          final expiry = (expiryStr == null || expiryStr.isEmpty)
+              ? null
+              : DateTime.tryParse(expiryStr);
+          if (expiry != null && !expiry.isAfter(_clock())) {
+            await _store.write(key: _kLicenseStatus, value: 'expired');
+            invalidateCache();
+            await LicenseNotificationService.instance.onLicenseExpired();
+          } else {
+            await _store.write(key: _kLicenseStatus, value: 'revoked');
+            invalidateCache();
+            await LicenseNotificationService.instance
+                .onLicenseRevoked(reason: decision.reason ?? '');
+          }
         case LicenseVerifyOutcome.valid:
-          // Confirmed valid by server
+          // Confirmed valid by server; follow its end date (a renewal or a
+          // shortened grant), empty means no end.
           await _store.write(key: _kLicenseStatus, value: 'active');
-          final data = decision.result?.data;
-          if (data != null && data['expires_at'] != null) {
-            final expStr = data['expires_at'].toString();
-            await _store.write(key: _kLicenseExpiry, value: expStr);
-            final expDate = DateTime.tryParse(expStr);
-            if (expDate != null) {
-              final days = expDate.difference(_clock()).inDays;
-              if (days > 0 && days <= 7) {
-                await LicenseNotificationService.instance
-                    .onLicenseExpiring(daysRemaining: days);
-              }
+          final expDate = decision.expiresAt;
+          await _store.write(
+            key: _kLicenseExpiry,
+            value: expDate?.toIso8601String() ?? '',
+          );
+          await _store.write(
+            key: _kLicenseType,
+            value: expDate == null
+                ? LicenseKeyClaims.perpetualType
+                : ActivationService.timedType,
+          );
+          if (expDate != null) {
+            final days = expDate.difference(_clock()).inDays;
+            if (days > 0 && days <= 7) {
+              await LicenseNotificationService.instance
+                  .onLicenseExpiring(daysRemaining: days);
             }
           }
           invalidateCache();

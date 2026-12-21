@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/analytics/analytics_service.dart';
+import 'package:warqatek/services/analytics/usage_events.dart';
 
 class FakeAnalyticsSink implements AnalyticsSink {
   bool isInitialized = false;
@@ -11,15 +12,6 @@ class FakeAnalyticsSink implements AnalyticsSink {
   @override
   Future<void> initialize({
     required String projectKey,
-    String? appVersion,
-    String? platform,
-    String? platformVersion,
-    String? deviceModel,
-    String? country,
-    String? region,
-    String? storagePath,
-    int? maxQueueSize,
-    bool debug = false,
     bool autoFirstOpen = false,
   }) async {
     isInitialized = true;
@@ -28,12 +20,21 @@ class FakeAnalyticsSink implements AnalyticsSink {
   @override
   void track(String event, {Map<String, dynamic>? properties}) {
     if (isOptedOut) return;
+    // Funnel milestones are covered by usage_analytics_test; they are noise here.
+    if (event.startsWith('ms_')) return;
     events.add({
       'event': event,
       'properties': properties != null
           ? Map<String, dynamic>.from(properties)
           : null,
     });
+  }
+
+  final List<String> crashes = [];
+
+  @override
+  Future<void> reportCrash(String message, String stack) async {
+    crashes.add(message);
   }
 
   @override
@@ -63,7 +64,6 @@ void main() {
     AnalyticsService.instance.setSinkForTesting(fakeSink);
     AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
     await AnalyticsService.instance.initialize(
-      storagePath: 'test_buffer.json',
       forceEnable: true,
     );
   });
@@ -101,7 +101,14 @@ void main() {
 
       expect(fakeSink.events.length, equals(testScreens.length));
       for (int i = 0; i < testScreens.length; i++) {
-        expect(fakeSink.events[i]['event'], equals('screen_viewed'));
+        expect(
+          fakeSink.events[i]['event'],
+          equals(
+            UsageEvents.screens.contains(testScreens[i])
+                ? 'screen_${testScreens[i]}'
+                : 'screen_viewed',
+          ),
+        );
         expect(
           fakeSink.events[i]['properties'],
           equals({'screen': testScreens[i]}),
@@ -117,7 +124,7 @@ void main() {
       });
 
       expect(fakeSink.events.length, equals(1));
-      expect(fakeSink.events.first['event'], equals('document_created'));
+      expect(fakeSink.events.first['event'], equals('document_created_invoice'));
       expect(
         fakeSink.events.first['properties'],
         equals({
@@ -255,7 +262,7 @@ void main() {
       expect(fakeSink.events.length, equals(3));
       expect(fakeSink.events[0]['event'], equals('paywall_viewed'));
       expect(fakeSink.events[1]['event'], equals('activation_started'));
-      expect(fakeSink.events[2]['event'], equals('activation_result'));
+      expect(fakeSink.events[2]['event'], equals('activation_result_ok'));
       expect(
         fakeSink.events[2]['properties'],
         equals({'ok': true, 'reason': 'success'}),

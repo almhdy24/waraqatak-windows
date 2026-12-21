@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warqatek/localization/app_localizations.dart';
 import 'package:warqatek/screens/activation_screen.dart';
 import 'package:warqatek/services/activation_service.dart';
-import 'package:warqatek/services/license_key.dart';
+import 'package:warqatek/services/license_messages.dart';
 import 'package:warqatek/widgets/activation_key_input_widget.dart';
 
 Widget _buildTestHost({
@@ -30,14 +30,7 @@ Widget _buildTestHost({
   );
 }
 
-String _createValidKey() {
-  const payload = 'ABCDEFGHJKM';
-  var sum = 0;
-  for (var i = 0; i < payload.length; i++) {
-    sum += ShortLicenseKey.alphabet.indexOf(payload[i]);
-  }
-  return '$payload${ShortLicenseKey.alphabet[sum % 32]}';
-}
+String _createValidKey() => 'lic_${'0123456789abcdef' * 3}';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -59,20 +52,22 @@ void main() {
   });
 
   tearDown(() {
-    ActivationService.debugResetClient();
+    ActivationService.debugReset();
   });
 
   group('ActivationKeyInputWidget Unit & Format Validation', () {
     test(
-      'Format validation accepts valid Crockford checksum keys and rejects invalid',
+      'Format validation accepts cloud activation codes and rejects other shapes',
       () {
-        final validCrockford = _createValidKey();
-        expect(ActivationKeyInputWidget.isFormatValid(validCrockford), isTrue);
+        expect(ActivationKeyInputWidget.isFormatValid(_createValidKey()), isTrue);
+        expect(ActivationKeyInputWidget.isFormatValid('ABCD-EFGH-JKM5'), isFalse);
 
         // Empty and invalid keys
         expect(ActivationKeyInputWidget.isFormatValid(''), isFalse);
         expect(ActivationKeyInputWidget.isFormatValid('INVALID'), isFalse);
         expect(ActivationKeyInputWidget.isFormatValid('123456789012'), isFalse);
+        // The retired 12-character key shape is no longer accepted.
+        expect(ActivationKeyInputWidget.isFormatValid('ABCD-EFGH-JKM5'), isFalse);
         expect(
           ActivationKeyInputWidget.isFormatValid('WQ-ABCD-EFGH-ZZZZ'),
           isFalse,
@@ -136,38 +131,23 @@ void main() {
       'All ActivationOutcome values map to unique localized error and tip messages',
       () {
         final l10n = AppLocalizations('ar');
-
-        final errorMessages = {
-          ActivationOutcome.invalid: l10n.invalidOrExpiredKey,
-          ActivationOutcome.tooManyAttempts: l10n.activationTooManyAttempts,
-          ActivationOutcome.serverUnreachable: l10n.activationServerUnreachable,
-          ActivationOutcome.deviceUnavailable: l10n.activationDeviceUnavailable,
-          ActivationOutcome.storageFailed: l10n.activationStorageFailed,
+        final failures = ActivationOutcome.values
+            .where((o) => o != ActivationOutcome.success)
+            .toList();
+        final errors = {
+          for (final o in failures) o: LicenseMessages.forOutcome(o, l10n).message,
         };
-
-        final tipMessages = {
-          ActivationOutcome.invalid: l10n.activationTipKeyFormat,
-          ActivationOutcome.tooManyAttempts: l10n.activationTipAttempts,
-          ActivationOutcome.serverUnreachable: l10n.activationTipServer,
-          ActivationOutcome.deviceUnavailable: l10n.activationTipDevice,
-          ActivationOutcome.storageFailed: l10n.activationTipStorage,
+        final tips = {
+          for (final o in failures) o: LicenseMessages.forOutcome(o, l10n).tip,
         };
-
-        // Ensure every non-success outcome has a distinct error and tip
-        for (final outcome in errorMessages.keys) {
-          expect(errorMessages[outcome]!.isNotEmpty, isTrue);
-          expect(tipMessages[outcome]!.isNotEmpty, isTrue);
+        for (final o in failures) {
+          expect(errors[o]!.isNotEmpty, isTrue, reason: '$o has a message');
+          expect(tips[o]!.isNotEmpty, isTrue, reason: '$o has a tip');
         }
-        expect(
-          errorMessages.values.toSet().length,
-          5,
-          reason: 'Errors must not collapse',
-        );
-        expect(
-          tipMessages.values.toSet().length,
-          5,
-          reason: 'Tips must not collapse',
-        );
+        expect(errors.values.toSet().length, failures.length,
+            reason: 'Errors must not collapse');
+        expect(tips.values.toSet().length, failures.length,
+            reason: 'Tips must not collapse');
       },
     );
   });

@@ -383,7 +383,6 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             )
           : null,
       body: ResponsiveCenter(
-        maxWidth: 1320,
         child: RefreshIndicator(
           onRefresh: _load,
           child: SingleChildScrollView(
@@ -429,9 +428,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   horizontal: 10,
                                 ),
                                 backgroundColor: primaryColor,
-                                foregroundColor: Theme.of(
-                                  context,
-                                ).colorScheme.onPrimary,
+                                foregroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimary,
                               ),
                             ),
                           ),
@@ -502,92 +501,65 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
                 PermissionGate(
                   permission: PermissionRegistry.dashboardViewTotals,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final pairs = <Widget>[
-                        _metricPair(
-                          _statCard(
-                            l10n.salesPeriod,
-                            '${_numFmt.format(sales)} $currencySymbol',
-                            icon: Icons.trending_up_rounded,
-                            color: AppStatusColors.fg(
-                              context,
-                              AppStatus.success,
-                            ),
-                          ),
-                          _statCard(
-                            l10n.purchasesPeriod,
-                            '${_numFmt.format(purchases)} $currencySymbol',
-                            icon: Icons.shopping_cart_outlined,
-                            color: AppStatusColors.fg(
-                              context,
-                              AppStatus.warning,
-                            ),
-                          ),
+                  child: Column(
+                    children: [
+                      // Financial cards 2x2
+                      _metricPair(
+                        _statCard(
+                          l10n.salesPeriod,
+                          '${_numFmt.format(sales)} $currencySymbol',
+                          icon: Icons.trending_up_rounded,
+                          color: AppStatusColors.fg(context, AppStatus.success),
                         ),
-
-                        _metricPair(
-                          _statCard(
-                            l10n.paymentsIn,
-                            '${_numFmt.format(paymentsIn)} $currencySymbol',
-                            icon: Icons.call_received_rounded,
-                            color: cs.tertiary,
-                          ),
-                          _statCard(
-                            l10n.paymentsOut,
-                            '${_numFmt.format(paymentsOut)} $currencySymbol',
-                            icon: Icons.call_made_rounded,
-                            color: cs.error,
-                          ),
+                        _statCard(
+                          l10n.purchasesPeriod,
+                          '${_numFmt.format(purchases)} $currencySymbol',
+                          icon: Icons.shopping_cart_outlined,
+                          color: AppStatusColors.fg(context, AppStatus.warning),
                         ),
-
-                        // Balance cards (all-time)
-                        _metricPair(
-                          _statCard(
-                            key: const ValueKey('home_receivable_card'),
-                            l10n.receivable,
-                            '${_numFmt.format(customerOutstanding)} $currencySymbol',
-                            icon: Icons.person_outlined,
-                            // UX-1: money owed to you is good news (never
-                            // red); zero is neutral.
-                            color: customerOutstanding > 0
-                                ? AppStatusColors.fg(context, AppStatus.success)
-                                : AppStatusColors.fg(
-                                    context,
-                                    AppStatus.neutral,
-                                  ),
-                            subtitle: l10n.allTimeBalance,
-                          ),
-                          _statCard(
-                            key: const ValueKey('home_payable_card'),
-                            l10n.payable,
-                            '${_numFmt.format(supplierPayable)} $currencySymbol',
-                            icon: Icons.store_outlined,
-                            color: supplierPayable > 0
-                                ? AppStatusColors.fg(context, AppStatus.warning)
-                                : AppStatusColors.fg(
-                                    context,
-                                    AppStatus.neutral,
-                                  ),
-                            subtitle: l10n.allTimeBalance,
-                          ),
+                      ),
+                      const SizedBox(height: _gap),
+                      _metricPair(
+                        _statCard(
+                          l10n.paymentsIn,
+                          '${_numFmt.format(paymentsIn)} $currencySymbol',
+                          icon: Icons.call_received_rounded,
+                          color: cs.tertiary,
                         ),
-                      ];
-                      if (constraints.maxWidth >= 1130 &&
-                          MediaQuery.textScalerOf(context).scale(14) <= 16) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final pair in pairs) ...[
-                              if (pair != pairs.first)
-                                const SizedBox(width: _gap),
-                              Expanded(child: pair),
-                            ],
-                          ],
-                        );
-                      }
-                      return Column(spacing: _gap, children: pairs);
-                    },
+                        _statCard(
+                          l10n.paymentsOut,
+                          '${_numFmt.format(paymentsOut)} $currencySymbol',
+                          icon: Icons.call_made_rounded,
+                          color: cs.error,
+                        ),
+                      ),
+                      const SizedBox(height: _gap),
+                      // Balance cards (all-time)
+                      _metricPair(
+                        _statCard(
+                          key: const ValueKey('home_receivable_card'),
+                          l10n.receivable,
+                          '${_numFmt.format(customerOutstanding)} $currencySymbol',
+                          icon: Icons.person_outlined,
+                          // UX-1: money owed to you is good news (never
+                          // red); zero is neutral.
+                          color: customerOutstanding > 0
+                              ? AppStatusColors.fg(context, AppStatus.success)
+                              : AppStatusColors.fg(context, AppStatus.neutral),
+                          subtitle: l10n.allTimeBalance,
+                        ),
+                        _statCard(
+                          key: const ValueKey('home_payable_card'),
+                          l10n.payable,
+                          '${_numFmt.format(supplierPayable)} $currencySymbol',
+                          icon: Icons.store_outlined,
+                          color: supplierPayable > 0
+                              ? AppStatusColors.fg(context, AppStatus.warning)
+                              : AppStatusColors.fg(context, AppStatus.neutral),
+                          subtitle: l10n.allTimeBalance,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
 
@@ -1135,9 +1107,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  static TextStyle? _cardTitleStyle(BuildContext context) => Theme.of(
-    context,
-  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600);
+  static TextStyle? _cardTitleStyle(BuildContext context) =>
+      Theme.of(context).textTheme.titleSmall
+          ?.copyWith(fontWeight: FontWeight.w600);
 
   Widget _badge(String text, Color color) {
     return Container(

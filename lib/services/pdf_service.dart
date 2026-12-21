@@ -23,7 +23,6 @@ import 'pdf/pdf_report_builder.dart';
 import 'pdf/pdf_share_file.dart';
 import 'package:printing/printing.dart';
 import 'analytics/analytics_service.dart';
-import 'analytics/v2/product_analytics.dart';
 
 class PdfService {
   /// Test hooks: where share files are written and who receives the share
@@ -41,7 +40,6 @@ class PdfService {
     required String baseName,
     String? text,
   }) async {
-    ProductAnalytics.instance.feature(PaFeature.sharePdf);
     final file = await PdfShareFile.write(
       bytes: bytes,
       baseName: baseName,
@@ -217,7 +215,6 @@ class PdfService {
     final safeName = '${safeFileName(rawBase)}.pdf';
 
     await Printing.layoutPdf(onLayout: (format) async => bytes, name: safeName);
-    ProductAnalytics.instance.feature(PaFeature.print);
     try {
       AnalyticsService.instance.track(AnalyticsEvent.pdfShared, {
         'kind': 'report',

@@ -3,16 +3,17 @@ import 'package:flutter/material.dart';
 import '../core/constants/app_constants.dart';
 import '../localization/app_localizations.dart';
 import '../models/app_notification.dart';
+import '../localization/cloud_strings.dart';
 import '../services/app_ops_service.dart';
+import '../services/cloud/feedback_replies.dart';
+import '../services/inbox_presenter.dart';
 import '../utils/date_format_utils.dart';
 import '../utils/url_launcher_utils.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_snackbar.dart';
-import '../widgets/app_status_colors.dart';
 import '../widgets/responsive.dart';
 import 'about_screen.dart';
 import 'database_diagnostic_screen.dart';
-
 import 'license_screen.dart';
 import 'settings_screen.dart';
 
@@ -49,10 +50,17 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
       return;
     }
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    // Items the presenter hides (a non-Arabic local item that is not a known alert)
+    // never reach the list.
+    final shown = [
+      for (final n in items)
+        if (InboxPresenter.present(n, l10n) != null) n,
+    ];
     setState(() {
-      _notifications = items;
+      _notifications = shown;
       // Prune selected IDs that no longer exist
-      final existingIds = items.map((n) => n.serverId).toSet();
+      final existingIds = shown.map((n) => n.serverId).toSet();
       _selectedIds.retainWhere(existingIds.contains);
       _loading = false;
     });
@@ -233,10 +241,15 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
       _load(silent: true);
     }
 
+    final original = item.isFeedbackReply
+        ? await FeedbackReplies.originalText(item.feedbackTicketId)
+        : null;
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final dateStr = AppDateUtils.formatDateTime(item.publishedAt.toLocal());
+    final text = InboxPresenter.present(item, l10n) ?? InboxText(item.title, item.body);
+    final title = text.title;
 
     showModalBottomSheet<void>(
       context: context,
@@ -258,7 +271,6 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
             children: [
               Row(
                 children: [
-                  _categoryChip(item.category, l10n),
                   const Spacer(),
                   Text(
                     dateStr,
@@ -270,17 +282,43 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                item.title,
+                title,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 12),
+              if (original != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.feedbackYourMessage,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        original,
+                        style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 320),
                 child: SingleChildScrollView(
                   child: Text(
-                    item.body,
+                    text.body,
                     style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
                   ),
                 ),
@@ -387,16 +425,6 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
     );
   }
 
-  Widget _categoryChip(String category, AppLocalizations l10n) {
-    final (AppStatus status, String label) = switch (category) {
-      'update' => (AppStatus.info, l10n.categoryUpdate),
-      'critical' => (AppStatus.danger, l10n.categoryCritical),
-      'tips' => (AppStatus.success, l10n.categoryTips),
-      _ => (AppStatus.warning, l10n.categoryAnnouncement),
-    };
-    return AppStatusBadge(label: label, status: status, fontSize: 12);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -423,15 +451,14 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
               ],
             )
           : AppBar(
-              title: Text(l10n.inboxTitle),
-              centerTitle: true,
+              // Never cut: the title shrinks to fit next to the two actions.
+              title: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(l10n.inboxTitle, maxLines: 1),
+              ),
+              centerTitle: false,
               actions: [
-                if (unreadCount > 0)
-                  IconButton(
-                    icon: const Icon(Icons.done_all),
-                    tooltip: l10n.markAllRead,
-                    onPressed: _markAllAsRead,
-                  ),
                 IconButton(
                   icon: const Icon(Icons.refresh),
                   tooltip: l10n.retry,
@@ -542,17 +569,13 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                                       ? (_) => _toggleSelection(item)
                                       : null,
                                 )
-                              : Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    _categoryChip(item.category, l10n)
-                                  ],
-                                ),
+                              : null,
                           title: Row(
                             children: [
                               Expanded(
                                 child: Text(
-                                  item.title,
+                                  InboxPresenter.present(item, l10n)?.title ??
+                                      item.title,
                                   style: TextStyle(
                                     fontWeight: item.isRead
                                         ? FontWeight.normal
@@ -580,7 +603,8 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                             children: [
                               const SizedBox(height: 4),
                               Text(
-                                item.body,
+                                InboxPresenter.present(item, l10n)?.body ??
+                                    item.body,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
@@ -597,23 +621,6 @@ class _NotificationsInboxScreenState extends State<NotificationsInboxScreen> {
                                       color: theme.colorScheme.outline,
                                     ),
                                   ),
-                                  if (!item.isDismissible) ...[
-                                    const SizedBox(width: 8),
-                                    Icon(
-                                      Icons.lock_outline,
-                                      size: 12,
-                                      color: theme.colorScheme.error,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      l10n.categoryCritical,
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                        color: theme.colorScheme.error,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                  ],
                                 ],
                               ),
                             ],

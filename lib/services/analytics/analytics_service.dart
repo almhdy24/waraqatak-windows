@@ -1,15 +1,13 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:almhdy_analytics/almhdy_analytics.dart' hide SessionManager;
 import '../../core/analytics/analytics_config.dart';
-import '../../core/constants/app_constants.dart';
 import '../access/session_manager.dart';
 import '../app_diagnostics_service.dart';
-import '../license_service.dart';
+import 'cloud_analytics_sink.dart';
 import 'error_sanitizer.dart';
-import 'v2/product_analytics.dart';
+import 'usage_analytics.dart';
+import 'usage_events.dart';
 
 /// Strictly allowlisted analytics events for Waraqatak.
 enum AnalyticsEvent {
@@ -42,82 +40,27 @@ enum AnalyticsEvent {
 }
 
 /// Abstract sink interface enabling decoupled testing and SDK isolation.
+///
+/// The production sink is [CloudAnalyticsSink]. Event [properties] are handed
+/// to the sink but the cloud events route accepts names only, so they are not
+/// transmitted; see `AnalyticsService.wireName` for the names that carry the
+/// two properties worth keeping.
 abstract class AnalyticsSink {
   Future<void> initialize({
     required String projectKey,
-    String? appVersion,
-    String? platform,
-    String? platformVersion,
-    String? deviceModel,
-    String? country,
-    String? region,
-    String? storagePath,
-    int? maxQueueSize,
-    bool debug = false,
     bool autoFirstOpen = false,
   });
 
   void track(String event, {Map<String, dynamic>? properties});
+
+  /// Sends one already-sanitised crash report.
+  Future<void> reportCrash(String message, String stack);
 
   Future<void> optOut();
 
   Future<void> optIn();
 
   void dispose();
-}
-
-/// Default real sink wrapping AlmHdyAnalytics.
-class AlmHdyAnalyticsSink implements AnalyticsSink {
-  @override
-  Future<void> initialize({
-    required String projectKey,
-    String? appVersion,
-    String? platform,
-    String? platformVersion,
-    String? deviceModel,
-    String? country,
-    String? region,
-    String? storagePath,
-    int? maxQueueSize,
-    bool debug = false,
-    bool autoFirstOpen = false,
-  }) async {
-    await AlmHdyAnalytics.instance.initialize(
-      projectKey: projectKey,
-      appVersion: appVersion,
-      platform: platform,
-      platformVersion: platformVersion,
-      deviceModel: deviceModel,
-      country: country,
-      region: region,
-      storagePath: storagePath,
-      maxQueueSize: maxQueueSize,
-      debug: debug,
-      autoFirstOpen: autoFirstOpen,
-      // Legacy endpoint keeps main's (SDK 1.2.0) wire format exactly.
-      envelopeExtras: false,
-    );
-  }
-
-  @override
-  void track(String event, {Map<String, dynamic>? properties}) {
-    AlmHdyAnalytics.instance.track(event, properties: properties);
-  }
-
-  @override
-  Future<void> optOut() async {
-    await AlmHdyAnalytics.instance.optOut();
-  }
-
-  @override
-  Future<void> optIn() async {
-    await AlmHdyAnalytics.instance.optIn();
-  }
-
-  @override
-  void dispose() {
-    AlmHdyAnalytics.instance.dispose();
-  }
 }
 
 /// Core Analytics Service providing allowlist validation, consent persistence,
@@ -138,14 +81,10 @@ class AnalyticsService {
   static const String _kPendingMigrationToKey = 'analytics_pending_mig_to';
   static const String _kPendingMigrationOkKey = 'analytics_pending_mig_ok';
 
-  AnalyticsSink _sink = AlmHdyAnalyticsSink();
+  AnalyticsSink _sink = CloudAnalyticsSink();
   bool _isDiagnosticsConsentGranted = false;
   bool _isInitialized = false;
   String? _testProjectKey;
-  String? _deviceModel;
-  String? _country;
-  String? _region;
-  String? _platformVersion;
 
   bool get isDiagnosticsConsentGranted => _isDiagnosticsConsentGranted;
   bool get isUsageEnabled => _isDiagnosticsConsentGranted;
@@ -154,31 +93,6 @@ class AnalyticsService {
   /// Backward-compatible alias for [isDiagnosticsConsentGranted].
   bool get isEnabled => _isDiagnosticsConsentGranted;
   bool get isInitialized => _isInitialized;
-
-  /// Resolved hardware device model.
-  String? get deviceModel => _deviceModel;
-
-  /// Resolved geographic country code (e.g. SA, EG, SD).
-  String? get country => _country;
-
-  /// Resolved geographic region or subdivision.
-  String? get region => _region;
-
-  /// Resolved platform OS version.
-  String? get platformVersion => _platformVersion;
-
-  /// Creates an authenticated reporting client for querying the centralized AlmHdy Analytics & Reports API.
-  AlmHdyReportsClient createReportsClient({
-    String baseUrl = 'https://api.almhdy24.com',
-    String? token,
-    int projectId = 1,
-  }) {
-    return AlmHdyReportsClient(
-      baseUrl: baseUrl,
-      token: token,
-      defaultProjectId: projectId,
-    );
-  }
 
   // --- Allowed property values sets ---
   static const Set<String> _allowedLanguages = {'ar', 'en'};
@@ -361,12 +275,8 @@ class AnalyticsService {
     _testProjectKey = null;
     _sessionErrorCount = 0;
     _seenErrorSignatures.clear();
-    _deviceModel = null;
-    _country = null;
-    _region = null;
-    _platformVersion = null;
     AnalyticsConfig.reset();
-    _sink = AlmHdyAnalyticsSink();
+    _sink = CloudAnalyticsSink();
   }
 
   /// Migrates legacy consent settings (analytics_enabled, error_reporting_enabled,
@@ -406,15 +316,7 @@ class AnalyticsService {
   }
 
   /// Initializes analytics in a safe, unawaited, non-blocking manner.
-  Future<void> initialize({
-    String? storagePath,
-    int? maxQueueSize,
-    bool forceEnable = false,
-    String? deviceModel,
-    String? country,
-    String? region,
-    String? platformVersion,
-  }) async {
+  Future<void> initialize({bool forceEnable = false}) async {
     try {
       // 1. Load persisted consent and perform legacy migration
       final prefs = await SharedPreferences.getInstance();
@@ -426,13 +328,12 @@ class AnalyticsService {
       if (!_isDiagnosticsConsentGranted) {
         _isInitialized = false;
         await _sink.optOut();
-        await ProductAnalytics.instance.disable();
+        await UsageAnalytics.instance.disable();
         return;
       }
 
-      // Product analytics v2 has its own ingest key; independent of the
-      // legacy key below but behind the same consent.
-      unawaited(ProductAnalytics.instance.enable());
+      // Milestones and session end go through the same sink, behind the same consent.
+      UsageAnalytics.instance.enable();
 
       // 2. Read project key from AnalyticsConfig (or testing override)
       final key = _testProjectKey ?? AnalyticsConfig.projectKey;
@@ -443,42 +344,11 @@ class AnalyticsService {
         return;
       }
 
-      // 3. Resolve technical device metadata
-      _deviceModel = deviceModel;
-      if (_deviceModel == null) {
-        try {
-          _deviceModel = await LicenseService.instance.getDeviceModel();
-        } catch (_) {}
-      }
-
-      // Geographic country and region are only recorded if explicitly provided
-      // from a verified location source. Locale format (locale.countryCode) is
-      // not a physical device location and must never be presented as verified geo.
-      // When null, the server authoritatively resolves network GeoIP / CF headers.
-      _country = country;
-      _region = region;
-      _platformVersion = platformVersion;
-      if (_platformVersion == null) {
-        try {
-          _platformVersion = Platform.operatingSystemVersion;
-        } catch (_) {}
-      }
-
-      // 4. Initialize sink (SDK auto-resolves mobile storagePath if null)
+      // 3. Initialize sink. Only event names and sanitised crash text leave
+      // the device: no device model, OS version, location or install id.
       await _sink.initialize(
         projectKey: key,
-        appVersion: AppConstants.appVersion,
-        platform: Platform.operatingSystem,
-        platformVersion: _platformVersion,
-        deviceModel: _deviceModel,
-        country: _country,
-        region: _region,
-        storagePath: storagePath,
-        maxQueueSize: maxQueueSize ?? AnalyticsConfig.defaultMaxQueueSize,
-        debug: kDebugMode,
-        // Legacy stream never sends first_open: it would carry the raw Play
-        // install referrer and fire once for every existing install on update.
-        // Product analytics v2 owns first_open (mapped labels only).
+        // Legacy stream never sends first_open (product analytics v2 owns it).
         autoFirstOpen: false,
       );
 
@@ -505,15 +375,15 @@ class AnalyticsService {
         await prefs.remove(_kPendingMigrationToKey);
         await prefs.remove(_kPendingMigrationOkKey);
         await _sink.optOut();
-        await ProductAnalytics.instance.disable();
+        await UsageAnalytics.instance.disable();
       } else {
         if (!_isInitialized) {
           await initialize();
         } else {
           await _sink.optIn();
-          // Legacy stayed initialized through the opt-out; v2 was stopped,
-          // so restart it now instead of on the next app start.
-          unawaited(ProductAnalytics.instance.enable());
+          // The service stayed initialized through the opt-out; the usage
+          // tracker was stopped, so restart it now instead of on the next app start.
+          UsageAnalytics.instance.enable();
         }
       }
       await AppDiagnosticsService.instance.onConsentChanged(enabled);
@@ -586,12 +456,38 @@ class AnalyticsService {
     } catch (_) {}
   }
 
+  /// Name sent to the cloud. The events route takes names only (40 distinct
+  /// per day), so two properties are folded into the name and the rest are
+  /// not transmitted: `document_created_<type>` and `activation_result_ok` /
+  /// `activation_result_failed`.
+  @visibleForTesting
+  static String wireName(AnalyticsEvent event, Map<String, dynamic>? props) {
+    switch (event) {
+      case AnalyticsEvent.documentCreated:
+        final type = props?['type'];
+        if (type is String && _allowedDocTypes.contains(type)) {
+          return '${event.eventName}_$type';
+        }
+      case AnalyticsEvent.screenViewed:
+        final screen = props?['screen'];
+        if (screen is String && UsageEvents.screens.contains(screen)) {
+          return 'screen_$screen';
+        }
+      case AnalyticsEvent.activationResult:
+        final ok = props?['ok'];
+        if (ok is bool) return '${event.eventName}_${ok ? 'ok' : 'failed'}';
+      default:
+        break;
+    }
+    return event.eventName;
+  }
+
   /// Tracks an allowlisted event with strict validation.
   /// Fire-and-forget; never awaited by callers.
   void track(AnalyticsEvent event, [Map<String, dynamic>? properties]) {
-    // v2 follows the legacy multi-user rule: nothing while the session is locked.
+    // Milestones follow the same rule: nothing while a multi-user session is locked.
     if (_isDiagnosticsConsentGranted && !SessionManager.instance.isLocked) {
-      PaLegacyBridge.forward(event.eventName, properties);
+      UsageAnalytics.instance.onEvent(event.eventName, properties);
     }
     if (!_isDiagnosticsConsentGranted || !_isInitialized) return;
 
@@ -600,7 +496,7 @@ class AnalyticsService {
 
     try {
       final sanitized = _validateAndSanitize(event, properties);
-      _sink.track(event.eventName, properties: sanitized);
+      _sink.track(wireName(event, sanitized), properties: sanitized);
     } catch (e) {
       if (kDebugMode) {
         // Re-throw in debug/tests to catch invalid event construction early
@@ -610,12 +506,34 @@ class AnalyticsService {
     }
   }
 
+  /// Sends one name from the fixed [UsageEvents] list (milestones, session end,
+  /// session start). Same gates as [track]: consent, initialised, not locked.
+  /// Returns whether the name was handed to the sink.
+  bool trackUsage(String name) {
+    if (!_isDiagnosticsConsentGranted || !_isInitialized) return false;
+    if (SessionManager.instance.isLocked) return false;
+    if (!UsageEvents.isAllowed(name)) return false;
+    try {
+      _sink.track(name);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Sends the queued names now (called when the app goes to the background).
+  Future<void> flushNow() async {
+    final sink = _sink;
+    if (sink is CloudAnalyticsSink) {
+      try {
+        await sink.flush();
+      } catch (_) {}
+    }
+  }
+
   /// Records an observed application error/crash with deep sanitization.
   /// Deduplicates repeated errors, caps session reports at 20, and never throws.
   void recordError(dynamic error, [StackTrace? stackTrace, String? context]) {
-    if (_isDiagnosticsConsentGranted && !SessionManager.instance.isLocked) {
-      ProductAnalytics.instance.error('unknown');
-    }
     if (!_isDiagnosticsConsentGranted || !_isInitialized) return;
 
     // Drop all error reports if multi-user session is currently locked
@@ -640,26 +558,13 @@ class AnalyticsService {
       _seenErrorSignatures.add(signature);
       _sessionErrorCount++;
 
-      final props = <String, dynamic>{
-        'error_type': exType,
-        'sanitized_message': msg,
-        'app_version': AppConstants.appVersion,
-        'platform': Platform.operatingSystem,
-        'os_version': ErrorSanitizer.sanitizeOsVersion(
-          Platform.operatingSystemVersion,
-        ),
-        'sanitized_stack': stack,
-      };
-
-      if (_deviceModel != null && _deviceModel!.isNotEmpty) {
-        props['device_model'] = _deviceModel;
-      }
-
+      // Crash text is already sanitised: no paths, ids, keys or numbers that
+      // look like phone numbers. The server folds identical crashes.
+      var message = '$exType: $msg';
       if (context != null && context.isNotEmpty) {
-        props['context'] = ErrorSanitizer.sanitizeExceptionType(context);
+        message = '$message [${ErrorSanitizer.sanitizeExceptionType(context)}]';
       }
-
-      _sink.track(AnalyticsEvent.errorReport.eventName, properties: props);
+      unawaited(_sink.reportCrash(message, stack).catchError((_) {}));
     } catch (_) {
       // Error reporter must never throw or disrupt application execution
     }

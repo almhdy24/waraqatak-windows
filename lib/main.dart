@@ -4,7 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'services/cloud/config_file.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme_mode_scope.dart';
@@ -21,7 +21,6 @@ import 'services/license_service.dart';
 import 'screens/splash_screen.dart';
 import 'theme.dart';
 import 'utils/quick_sale_settings.dart';
-import 'services/analytics/v2/product_analytics.dart';
 
 Future<void> main() async {
   runZonedGuarded<Future<void>>(
@@ -58,6 +57,7 @@ Future<void> main() async {
         return true;
       };
 
+      await CloudConfigFile.load();
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
       await databaseFactory.setDatabasesPath((await getApplicationSupportDirectory()).path);
@@ -125,7 +125,6 @@ class WarqatekApp extends StatefulWidget {
 }
 
 class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
-  final _paObserver = PaNavigatorObserver();
   late String _langCode;
   late ThemeMode _themeMode;
 
@@ -194,7 +193,6 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
           onChangeThemeMode: changeThemeMode,
           child: MaterialApp(
             navigatorKey: SessionManager.navigatorKey,
-            navigatorObservers: [_paObserver],
             debugShowCheckedModeBanner: false,
             onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
             theme: AppTheme.lightTheme,
@@ -212,7 +210,7 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
               child: Listener(
                 onPointerDown: (_) => SessionManager.instance.recordActivity(),
                 behavior: HitTestBehavior.translucent,
-                child: _SystemInsets(child: child!),
+                child: child!,
               ),
             ),
             home: const SplashScreen(),
@@ -223,31 +221,3 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
   }
 }
 
-/// Keeps every route clear of the system navigation bar and of display
-/// cutouts in landscape (Android 15+ always draws edge-to-edge).
-///
-/// App bars still extend under the status bar; the bottom inset is painted
-/// with the surface color so it blends with the navigation bar.
-class _SystemInsets extends StatelessWidget {
-  final Widget child;
-  const _SystemInsets({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-          .copyWith(
-            statusBarColor: Colors.transparent,
-            systemNavigationBarColor: Colors.transparent,
-            systemNavigationBarDividerColor: Colors.transparent,
-            systemNavigationBarContrastEnforced: false,
-          ),
-      child: ColoredBox(
-        color: theme.colorScheme.surface,
-        child: SafeArea(top: false, child: child),
-      ),
-    );
-  }
-}

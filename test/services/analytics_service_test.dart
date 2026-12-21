@@ -1,25 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:warqatek/core/analytics/analytics_config.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/analytics/analytics_service.dart';
-import 'package:warqatek/services/analytics/v2/pa_queue.dart';
-import 'package:warqatek/services/analytics/v2/product_analytics.dart';
+import 'package:warqatek/services/analytics/usage_analytics.dart';
+import 'package:warqatek/services/analytics/usage_events.dart';
 
 class FakeAnalyticsSink implements AnalyticsSink {
   bool isInitialized = false;
   bool? autoFirstOpen;
   String? projectKey;
-  String? appVersion;
-  String? platform;
-  String? platformVersion;
-  String? deviceModel;
-  String? country;
-  String? region;
-  String? storagePath;
-  int? maxQueueSize;
   bool isOptedOut = false;
   bool shouldThrowOnInit = false;
   bool shouldThrowOnTrack = false;
@@ -29,15 +19,6 @@ class FakeAnalyticsSink implements AnalyticsSink {
   @override
   Future<void> initialize({
     required String projectKey,
-    String? appVersion,
-    String? platform,
-    String? platformVersion,
-    String? deviceModel,
-    String? country,
-    String? region,
-    String? storagePath,
-    int? maxQueueSize,
-    bool debug = false,
     bool autoFirstOpen = false,
   }) async {
     if (shouldThrowOnInit) {
@@ -45,14 +26,6 @@ class FakeAnalyticsSink implements AnalyticsSink {
     }
     isInitialized = true;
     this.projectKey = projectKey;
-    this.appVersion = appVersion;
-    this.platform = platform;
-    this.platformVersion = platformVersion;
-    this.deviceModel = deviceModel;
-    this.country = country;
-    this.region = region;
-    this.storagePath = storagePath;
-    this.maxQueueSize = maxQueueSize;
     this.autoFirstOpen = autoFirstOpen;
   }
 
@@ -62,12 +35,27 @@ class FakeAnalyticsSink implements AnalyticsSink {
       throw Exception('Server rejected key: HTTP 403 Forbidden / Key Revoked');
     }
     if (isOptedOut) return;
+    // Funnel milestones are covered by usage_analytics_test; they are noise here.
+    if (event.startsWith('ms_')) return;
     trackedEvents.add({
       'event': event,
       'properties': properties != null
           ? Map<String, dynamic>.from(properties)
           : null,
     });
+  }
+
+  final List<String> crashes = [];
+  final List<String> crashStacks = [];
+
+  @override
+  Future<void> reportCrash(String message, String stack) async {
+    if (shouldThrowOnTrack) {
+      throw Exception('Server rejected key: HTTP 403 Forbidden / Key Revoked');
+    }
+    if (isOptedOut) return;
+    crashes.add(message);
+    crashStacks.add(stack);
   }
 
   @override
@@ -130,8 +118,6 @@ void main() {
 
       expect(AnalyticsService.instance.isInitialized, isTrue);
       expect(fakeSink.isInitialized, isTrue);
-      expect(fakeSink.maxQueueSize, equals(500));
-      expect(fakeSink.storagePath, isNull);
     });
 
     test('legacy stream never auto-sends first_open (v2 owns it)', () async {
@@ -203,7 +189,7 @@ void main() {
           StackTrace.current,
           'sync',
         );
-        expect(fakeSink.trackedEvents, isEmpty);
+        expect(fakeSink.crashes, isEmpty);
 
         // Re-enable consent
         await AnalyticsService.instance.setConsent(true);
@@ -221,7 +207,6 @@ void main() {
     test('opt-out stops tracking immediately and notifies sink', () async {
       AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
       await AnalyticsService.instance.initialize(
-        storagePath: 'test_buffer.json',
         forceEnable: true,
       );
 
@@ -244,7 +229,6 @@ void main() {
     test('re-enabling tracking restores event dispatch', () async {
       AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
       await AnalyticsService.instance.initialize(
-        storagePath: 'test_buffer.json',
         forceEnable: true,
       );
 
@@ -259,80 +243,41 @@ void main() {
       expect(fakeSink.trackedEvents.length, equals(1));
     });
 
-    test('opting back in restarts product analytics v2 in the same session',
+    test('opting back in restarts the usage tracker in the same session',
         () async {
-      final pa = ProductAnalytics.instance;
-      pa.configureForTesting(
-        uploader: () => PaUploader(
-          store: PaMemoryStore(),
-          endpoint: Uri.parse('https://example.invalid/e'),
-          projectKey: 'ak_test_key_1234567890',
-          clientFactory: () =>
-              MockClient((_) async => http.Response('', 503)),
-        ),
-        meta: {
-          'app_version': '1.5.0',
-          'build': '33',
-          'locale': 'en',
-          'device_class': 'phone',
-          'os': 'android',
-          'os_version': '14',
-        },
-        referrer: () => null,
-      );
-      addTearDown(pa.resetForTesting);
+      final usage = UsageAnalytics.instance;
+      addTearDown(usage.resetForTesting);
       AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
       await AnalyticsService.instance.initialize();
       await pumpEventQueue();
-      expect(pa.isEnabled, isTrue);
+      expect(usage.isEnabled, isTrue);
 
       await AnalyticsService.instance.setConsent(false);
-      expect(pa.isEnabled, isFalse);
+      expect(usage.isEnabled, isFalse);
 
       await AnalyticsService.instance.setConsent(true);
       await pumpEventQueue();
-      expect(pa.isEnabled, isTrue);
+      expect(usage.isEnabled, isTrue);
     });
 
-    test('product analytics v2 gets nothing while the session is locked',
-        () async {
-      final pa = ProductAnalytics.instance;
-      late PaUploader up;
-      pa.configureForTesting(
-        uploader: () => up = PaUploader(
-          store: PaMemoryStore(),
-          endpoint: Uri.parse('https://example.invalid/e'),
-          projectKey: 'ak_test_key_1234567890',
-          clientFactory: () =>
-              MockClient((_) async => http.Response('', 503)),
-        ),
-        meta: {
-          'app_version': '1.5.0',
-          'build': '33',
-          'locale': 'en',
-          'device_class': 'phone',
-          'os': 'android',
-          'os_version': '14',
-        },
-        referrer: () => null,
-      );
-      addTearDown(pa.resetForTesting);
+    test('usage names are not sent while the session is locked', () async {
+      addTearDown(UsageAnalytics.instance.resetForTesting);
       addTearDown(
         () => SessionManager.instance.setMultiUserEnabledForTesting(false),
       );
       AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
       await AnalyticsService.instance.initialize();
       await pumpEventQueue();
-      expect(pa.isEnabled, isTrue);
-      final before = up.length;
+      final before = fakeSink.trackedEvents.length;
 
       SessionManager.instance.setMultiUserEnabledForTesting(true);
       SessionManager.instance.lock();
+      UsageAnalytics.instance.milestone(UsageMilestone.firstItem);
+      expect(AnalyticsService.instance.trackUsage('session_end'), isFalse);
       AnalyticsService.instance.track(AnalyticsEvent.reportOpened, {
         'report': 'sales',
       });
-      AnalyticsService.instance.recordError(Exception('locked'));
-      expect(up.length, before);
+      expect(fakeSink.trackedEvents.length, before);
     });
   });
 
@@ -340,27 +285,25 @@ void main() {
     setUp(() async {
       AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
       await AnalyticsService.instance.initialize(
-        storagePath: 'test_buffer.json',
         forceEnable: true,
       );
     });
 
-    test('records sanitized error event to sink', () {
+    test('records a sanitized crash report to the sink', () {
       AnalyticsService.instance.recordError(
         FormatException('Invalid phone +249912345678 in payment of 100 USD'),
         StackTrace.fromString('#0 main (package:warqatek/main.dart:10:5)'),
         'payment_flow',
       );
 
-      expect(fakeSink.trackedEvents.length, equals(1));
-      final event = fakeSink.trackedEvents.first;
-      expect(event['event'], equals('error_report'));
-      final props = event['properties'] as Map<String, dynamic>;
-      expect(props['error_type'], equals('FormatException'));
-      expect(props['sanitized_message'], contains('[number redacted]'));
-      expect(props['sanitized_message'], contains('[amount redacted]'));
-      expect(props['context'], equals('payment_flow'));
-      expect(props['platform'], isNotEmpty);
+      expect(fakeSink.trackedEvents, isEmpty);
+      expect(fakeSink.crashes.length, equals(1));
+      final message = fakeSink.crashes.first;
+      expect(message, startsWith('FormatException: '));
+      expect(message, contains('[number redacted]'));
+      expect(message, contains('[amount redacted]'));
+      expect(message, isNot(contains('249912345678')));
+      expect(message, contains('[payment_flow]'));
     });
 
     test('deduplicates identical repeated errors in same session', () {
@@ -373,7 +316,7 @@ void main() {
       AnalyticsService.instance.recordError(err, stack);
 
       // Only first instance is dispatched
-      expect(fakeSink.trackedEvents.length, equals(1));
+      expect(fakeSink.crashes.length, equals(1));
     });
 
     test('caps error events at 20 per session', () {
@@ -384,7 +327,7 @@ void main() {
         );
       }
 
-      expect(fakeSink.trackedEvents.length, equals(20));
+      expect(fakeSink.crashes.length, equals(20));
     });
 
     test('drops error reports when error reporting is disabled', () async {
@@ -394,7 +337,7 @@ void main() {
         Exception('Should not report'),
       );
 
-      expect(fakeSink.trackedEvents, isEmpty);
+      expect(fakeSink.crashes, isEmpty);
     });
 
     test('drops error reports when multi-user session is locked', () {
@@ -403,7 +346,7 @@ void main() {
       expect(SessionManager.instance.isLocked, isTrue);
 
       AnalyticsService.instance.recordError(Exception('Locked session error'));
-      expect(fakeSink.trackedEvents, isEmpty);
+      expect(fakeSink.crashes, isEmpty);
 
       SessionManager.instance.setMultiUserEnabledForTesting(false);
     });
@@ -419,7 +362,7 @@ void main() {
         expect(AnalyticsService.instance.isInitialized, isFalse);
 
         AnalyticsService.instance.recordError(Exception('Empty key error'));
-        expect(fakeSink.trackedEvents, isEmpty);
+        expect(fakeSink.crashes, isEmpty);
       },
     );
 
@@ -442,7 +385,6 @@ void main() {
     setUp(() async {
       AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
       await AnalyticsService.instance.initialize(
-        storagePath: 'test_buffer.json',
         forceEnable: true,
       );
     });
@@ -455,7 +397,7 @@ void main() {
       });
 
       expect(fakeSink.trackedEvents.length, equals(1));
-      expect(fakeSink.trackedEvents.first['event'], equals('document_created'));
+      expect(fakeSink.trackedEvents.first['event'], equals('document_created_invoice'));
       expect(
         fakeSink.trackedEvents.first['properties'],
         equals({
@@ -549,7 +491,6 @@ void main() {
 
         AnalyticsService.instance.setProjectKeyForTesting('ak_live_test_key');
         await AnalyticsService.instance.initialize(
-          storagePath: 'test_buffer.json',
           forceEnable: true,
         );
 
@@ -566,61 +507,70 @@ void main() {
     );
   });
 
-  group('Unified AlmHdy Analytics & Centralized Reports Integration', () {
-    test('initialize captures and passes technical deviceModel, country, and region to sink', () async {
-      AnalyticsService.instance.setProjectKeyForTesting('ak_live_unified_key');
-      await AnalyticsService.instance.initialize(
-        deviceModel: 'Samsung Galaxy Tab S9',
-        country: 'SA',
-        region: 'Riyadh',
-        storagePath: 'unified_buffer.json',
+  group('Cloud wire names and privacy of crash text', () {
+    test('wireName folds only document type and activation result', () {
+      expect(
+        AnalyticsService.wireName(AnalyticsEvent.documentCreated, {
+          'type': 'invoice',
+          'has_payment': true,
+        }),
+        equals('document_created_invoice'),
       );
-
-      expect(fakeSink.isInitialized, isTrue);
-      expect(fakeSink.deviceModel, equals('Samsung Galaxy Tab S9'));
-      expect(fakeSink.country, equals('SA'));
-      expect(fakeSink.region, equals('Riyadh'));
-      expect(fakeSink.platform, isNotNull);
-      expect(AnalyticsService.instance.deviceModel, equals('Samsung Galaxy Tab S9'));
-      expect(AnalyticsService.instance.country, equals('SA'));
-      expect(AnalyticsService.instance.region, equals('Riyadh'));
+      expect(
+        AnalyticsService.wireName(AnalyticsEvent.activationResult, {
+          'ok': false,
+          'reason': 'invalid_key',
+        }),
+        equals('activation_result_failed'),
+      );
+      expect(
+        AnalyticsService.wireName(AnalyticsEvent.screenViewed, {
+          'screen': 'home',
+        }),
+        equals('screen_home'),
+      );
+      // A screen outside the five shell tabs has no name of its own.
+      expect(
+        AnalyticsService.wireName(AnalyticsEvent.screenViewed, {
+          'screen': 'reports',
+        }),
+        equals('screen_viewed'),
+      );
     });
 
-    test('initialize does not masquerade locale country as verified device country when country is null', () async {
-      AnalyticsService.instance.setProjectKeyForTesting('ak_live_unified_key');
-      await AnalyticsService.instance.initialize(
-        deviceModel: 'Test Device',
-        storagePath: 'unified_buffer_null_country.json',
-      );
-
-      expect(fakeSink.isInitialized, isTrue);
-      expect(fakeSink.country, isNull);
-      expect(AnalyticsService.instance.country, isNull);
+    test('every wire name is accepted by the cloud events route', () {
+      final route = RegExp(r'^[a-z][a-z0-9_]{1,39}$');
+      for (final e in AnalyticsEvent.values) {
+        expect(route.hasMatch(e.eventName), isTrue, reason: e.eventName);
+      }
+      for (final name in UsageEvents.all) {
+        expect(route.hasMatch(name), isTrue, reason: name);
+      }
+      for (final type in ['invoice', 'purchase', 'quotation', 'receipt', 'expense', 'custom']) {
+        expect(
+          route.hasMatch(AnalyticsService.wireName(
+              AnalyticsEvent.documentCreated, {'type': type})),
+          isTrue,
+        );
+      }
     });
 
-    test('recordError includes device_model in error_report properties', () async {
-      AnalyticsService.instance.setProjectKeyForTesting('ak_live_unified_key');
-      await AnalyticsService.instance.initialize(
-        deviceModel: 'Pixel 9 Pro',
-        country: 'EG',
-      );
-
+    test('crash text carries no device model, location or install id', () async {
+      AnalyticsService.instance.setProjectKeyForTesting('ecp_test');
+      await AnalyticsService.instance.initialize();
       AnalyticsService.instance.recordError(
         FormatException('Invalid payload data'),
         StackTrace.current,
         'pdf_export',
       );
-
-      expect(fakeSink.trackedEvents.length, equals(1));
-      final errEvent = fakeSink.trackedEvents.first;
-      expect(errEvent['event'], equals('error_report'));
-      expect(errEvent['properties']['device_model'], equals('Pixel 9 Pro'));
-      expect(errEvent['properties']['error_type'], equals('FormatException'));
+      expect(fakeSink.crashes.length, equals(1));
+      expect(fakeSink.crashes.first, startsWith('FormatException: '));
+      expect(fakeSink.crashStacks.first.length, lessThanOrEqualTo(4000));
     });
 
     test('reportOpened allowlist accepts payments report', () async {
-      AnalyticsService.instance.setProjectKeyForTesting('ak_live_unified_key');
-      await AnalyticsService.instance.initialize(storagePath: 'buffer.json');
+      AnalyticsService.instance.setProjectKeyForTesting('ecp_test');
+      await AnalyticsService.instance.initialize();
 
       AnalyticsService.instance.track(AnalyticsEvent.reportOpened, {
         'report': 'payments',
@@ -628,19 +578,6 @@ void main() {
 
       expect(fakeSink.trackedEvents.length, equals(1));
       expect(fakeSink.trackedEvents.first['event'], equals('report_opened'));
-      expect(fakeSink.trackedEvents.first['properties'], equals({'report': 'payments'}));
-    });
-
-    test('createReportsClient builds AlmHdyReportsClient targeting centralized API', () {
-      final client = AnalyticsService.instance.createReportsClient(
-        baseUrl: 'https://api.almhdy24.com',
-        token: 'admin_bearer_pat_999',
-        projectId: 7,
-      );
-
-      expect(client.baseUrl, equals('https://api.almhdy24.com'));
-      expect(client.token, equals('admin_bearer_pat_999'));
-      expect(client.defaultProjectId, equals(7));
     });
   });
 }

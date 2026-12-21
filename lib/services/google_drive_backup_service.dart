@@ -103,6 +103,7 @@ class DefaultGoogleDriveClient implements GoogleDriveClient {
   drive.DriveApi? _driveApi;
 
   Future<void> _ensureInitialized() async {
+    if (Platform.isWindows) throw UnsupportedError('Drive requires mobile sign-in');
     if (!_initialized) {
       await _googleSignIn.initialize(serverClientId: serverClientId);
       _initialized = true;

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "kind": "elmahdi-cloud-app-config",
+  "project": "waraqatak",
+  "environment": "prod",
+  "app": "waraqatak-windows",
+  "platform": "windows",
+  "client_id": "com.elmahdi.waraqatak.windows",
+  "api_base": "https://api.almhdy24.com/api/v1/",
+  "public_key": "ecp_SET_AT_BUILD_TIME_WITH_DART_DEFINE",
+  "services": [
+    "config",
+    "licenses"
+  ],
+  "scopes": [
+    "config.read",
+    "crash.write",
+    "events.write",
+    "feedback.write",
+    "flags.read",
+    "licenses.use",
+    "notices.read"
+  ],
+  "generated_at": "2026-12-20T21:45:31.749Z"
+}

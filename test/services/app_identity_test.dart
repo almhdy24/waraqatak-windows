@@ -12,16 +12,9 @@ void main() {
       expect(AppConstants.packageName, AppConstants.appId);
     });
 
-    test('android/app/build.gradle.kts applicationId matches AppConstants.appId', () {
-      final file = File('android/app/build.gradle.kts');
-      expect(file.existsSync(), isTrue, reason: 'build.gradle.kts must exist');
-
-      final content = file.readAsStringSync();
-      final match = RegExp(r'applicationId\s*=\s*"([^"]+)"').firstMatch(content);
-
-      expect(match, isNotNull, reason: 'applicationId must be declared in build.gradle.kts');
-      final appId = match!.group(1);
-      expect(appId, equals(AppConstants.appId));
+    test('Windows binary name matches the installer', () {
+      expect(File('windows/CMakeLists.txt').readAsStringSync(),
+          contains('set(BINARY_NAME "waraqatak")'));
     });
 
     test('AppConstants.appVersion and appBuild match pubspec.yaml', () {

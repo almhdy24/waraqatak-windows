@@ -4,10 +4,10 @@ class AppConstants {
   static const String appId = 'com.elmahdi.waraqatak';
 
   /// Semantic version of the application.
-  static const String appVersion = '0.1.0';
+  static const String appVersion = '1.6.2';
 
   /// Monotonically increasing build number.
-  static const int appBuild = 1;
+  static const int appBuild = 38;
 
   /// Short display name of the developer / publisher.
   static const String developerName = 'Elmahdi Abdallh';
@@ -25,7 +25,7 @@ class AppConstants {
       'https://www.facebook.com/profile.php?id=61593843478292';
   static const String websiteUrl = 'https://almhdy24.com';
   static const String playStoreUrl =
-      'https://github.com/almhdy24/waraqatak-windows/releases';
+      'https://play.google.com/store/apps/details?id=com.elmahdi.waraqatak';
 
   // ── Website URL allowlist ───────────────────────────────────────────────
   // Every URL the app opens is declared here and allowlisted by the

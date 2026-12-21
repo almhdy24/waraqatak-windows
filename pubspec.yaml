@@ -4,7 +4,7 @@ description: Waraqatak - invoices and business documents.
 
 publish_to: 'none'
 
-version: 0.1.0+1
+version: 1.6.2+38
 
 environment:
   sdk: '>=3.11.0 <4.0.0'
@@ -59,13 +59,8 @@ dependencies:
   cryptography_flutter: ^2.3.4
   unorm_dart: ^0.3.3
 
-  # Elmahdi Pay — subscription & license SDK
-  elmahdi_pay_flutter:
-    path: packages/elmahdi_pay_flutter
-
-  # AlmHdy Analytics — offline-resilient telemetry SDK
-  almhdy_analytics:
-    path: packages/almhdy_analytics
+  elmahdi_cloud:
+    path: packages/elmahdi_cloud
 
   google_sign_in: ^7.2.0
   googleapis: ^17.0.0
@@ -84,6 +79,7 @@ flutter:
 
   assets:
     - assets/logo.svg
+    - assets/elmahdi-services.json
 
   fonts:
     - family: Tajawal
@@ -97,7 +93,3 @@ flutter_launcher_icons:
   adaptive_icon_background: "#315C52"
   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
 
-hooks:
-  user_defines:
-    sqlite3:
-      source: system
