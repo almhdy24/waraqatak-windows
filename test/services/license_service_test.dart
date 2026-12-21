@@ -65,14 +65,14 @@ void main() {
           EntitlementStatus.licenseExpired);
     });
 
-    test('a running session is re-evaluated when forced', () async {
+    test('a running session cannot use a stale active grant', () async {
       await store(expiresAt: expiry, type: 'monthly');
       expect((await evaluateAt(DateTime.utc(2026, 5, 31))).status,
           EntitlementStatus.licensed);
-      // Cached until forced: a plain check still returns the old state.
+      // Even a plain check must respect expiry.
       now = DateTime.utc(2026, 6, 2);
       expect((await service.checkEntitlement()).status,
-          EntitlementStatus.licensed);
+          EntitlementStatus.licenseExpired);
       expect((await service.checkEntitlement(force: true)).status,
           EntitlementStatus.licenseExpired);
     });

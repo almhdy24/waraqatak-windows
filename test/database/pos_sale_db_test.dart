@@ -22,7 +22,12 @@ void main() {
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
-    FlutterSecureStorage.setMockInitialValues({});
+    // Inventory enforcement is a Pro feature. Model an existing server grant.
+    FlutterSecureStorage.setMockInitialValues({
+      'wq_device_id':'fixture',
+      'wq_trial_server_status':'active',
+      'wq_trial_server_expiry':DateTime.utc(2100).toIso8601String(),
+    });
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     final dir = await getDatabasesPath();
