@@ -69,6 +69,10 @@ void main() {
           expect(find.text(l.startServerTrial),findsNothing);
           expect(paths,['status','redeem']);
         }
+        expect(find.text(l.incompleteInstall),findsOneWidget);
+        expect(find.text(l.retry),findsNothing);
+        expect(find.text(l.supportAndContact),findsOneWidget);
+        expect(find.text(l.saveBackupTo),findsNothing);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.ensureVisible(find.text(l.connectionCheck));
         await tester.pumpAndSettle();
@@ -76,6 +80,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ConnectionCheckPage),findsOneWidget);
         expect(find.text(l.copyReport),findsOneWidget);
+        for (final title in [l.configTitle,l.apiTitle]) {
+          final tile = find.ancestor(of:find.text(title),matching:find.byType(ListTile));
+          final icon = tester.widget<Icon>(find.descendant(of:tile,matching:find.byIcon(Icons.error_outline)));
+          expect(icon.color,Theme.of(tester.element(tile)).colorScheme.error);
+        }
+        expect(find.text(l.noConfig),findsOneWidget);
+        expect(find.text(l.skippedApi),findsOneWidget);
         expect(tester.takeException(),isNull);
       });
     }

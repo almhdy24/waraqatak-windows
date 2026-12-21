@@ -16,11 +16,11 @@ String _file({String? key, String project = 'waraqatak'}) =>
   "environment": "prod",
   "app": "waraqatak-windows",
   "platform": "windows",
-  "client_id": "com.elmahdi.waraqatak",
+  "client_id": "com.elmahdi.waraqatak.windows",
   "api_base": "https://api.almhdy24.com/api/v1/",
   "public_key": "${key ?? _goodKey}",
   "services": ["config", "licenses"],
-  "scopes": ["config.read", "licenses.use"],
+  "scopes": ["config.read", "licenses.use", "crash.write", "events.write", "notices.read", "feedback.write"],
   "generated_at": "2026-12-20T00:00:00.000Z"
 }
 ''';
@@ -34,7 +34,8 @@ void main() {
   test('a valid file supplies the key, identity and origin', () async {
     await CloudConfigFile.load(loadAsset: (_) async => _file());
     expect(AppCloudConfig.file, isNotNull);
-    expect(AppCloudConfig.publicKey, _goodKey);
+    expect(AppCloudConfig.publicKey == _goodKey, isTrue);
+    expect(CloudConfigFile.status, ConfigStatus.valid);
     expect(AppCloudConfig.isConfigured, isTrue);
     expect(AppCloudConfig.activeApp, 'waraqatak-windows');
     expect(AppCloudConfig.activeOrigin?.host, 'api.almhdy24.com');
@@ -42,8 +43,8 @@ void main() {
     expect(CloudClients.app, isNotNull);
   });
 
-  test('shipped Windows placeholder cannot create any network clients', () async {
-    final text = File('assets/elmahdi-services.json').readAsStringSync();
+  test('offline test fixture cannot create any network clients', () async {
+    final text = File('test/fixtures/elmahdi-services.placeholder.json').readAsStringSync();
     await CloudConfigFile.load(loadAsset: (_) async => text);
     expect(AppCloudConfig.activeApp, 'waraqatak-windows');
     expect(CloudClients.app, isNull);
@@ -76,6 +77,34 @@ void main() {
       expect(AppCloudConfig.file, isNull);
       expect(AppCloudConfig.isConfigured, isFalse);
     }
+  });
+
+  test('missing file is distinct from empty or malformed data', () async {
+    await CloudConfigFile.load(loadAsset: (_) async => throw const FileSystemException());
+    expect(CloudConfigFile.status,ConfigStatus.missing);
+    for (final text in ['', 'not json', _file(key:''), _file(key:AppCloudConfig.placeholderKey),
+      _file().replaceFirst('https://','http://')]) {
+      await CloudConfigFile.load(loadAsset: (_) async => text);
+      expect(CloudConfigFile.status,ConfigStatus.invalid);
+      expect(CloudClients.isConfigured,isFalse);
+    }
+  });
+
+  test('rejects cross-app, platform, client, environment and service mismatches', () async {
+    for (final text in [_file(project:'other'), _file().replaceFirst('waraqatak-windows','other'),
+      _file().replaceFirst('"windows"','"android"'), _file().replaceFirst('prod','stage'),
+      _file().replaceFirst('com.elmahdi.waraqatak.windows','other')]) {
+      await CloudConfigFile.load(loadAsset: (_) async => text);
+      expect(CloudConfigFile.status,ConfigStatus.wrongApp);
+      expect(CloudClients.isConfigured,isFalse);
+    }
+    for (final text in [_file().replaceFirst('"licenses"','"other"'),
+        _file().replaceFirst('licenses.use','flags.read')]) {
+      await CloudConfigFile.load(loadAsset: (_) async => text);
+      expect(CloudConfigFile.status,ConfigStatus.permissions);
+    }
+    await CloudConfigFile.load(loadAsset: (_) async => _file().replaceFirst('api.almhdy24.com','example.invalid'));
+    expect(CloudConfigFile.status,ConfigStatus.endpoint);
   });
 
   test('a failed reload clears a previously loaded file', () async {
