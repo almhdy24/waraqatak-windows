@@ -100,3 +100,6 @@ GoogleService-Info.plist
 service-account*.json
 .flutter-plugins*
 .packages
+
+# Generated from the Windows Actions repository secret.
+/assets/elmahdi-services.json

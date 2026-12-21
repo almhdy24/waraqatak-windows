@@ -19,6 +19,18 @@ jobs:
         task: [analyze, build, 0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v6
+      - name: Reject tracked credentials
+        run: python -B tool/windows_config.py guard
+      - name: Test the Windows config validator
+        run: python -B tool/test_windows_config.py
+      - name: Prepare offline test fixture
+        if: matrix.task != 'build'
+        run: python -B tool/windows_config.py fixture
+      - name: Configure Windows release asset
+        if: matrix.task == 'build'
+        env:
+          ELMAHDI_SERVICES_JSON: ${{ secrets.ELMAHDI_SERVICES_JSON }}
+        run: python -B tool/windows_config.py inject
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.9'
@@ -39,19 +51,6 @@ jobs:
           }
           if (!$batch) { throw 'Empty test partition' }
           flutter test --no-pub --reporter expanded --concurrency=3 --timeout 3m @batch
-      - name: Configure Windows release asset
-        if: matrix.task == 'build' && github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-cloud'
-        env:
-          CLIENT_KEY: ${{ secrets.WARAQATAK_WINDOWS_CLIENT_KEY }}
-        run: |
-          if (!$env:CLIENT_KEY) { Write-Host 'Building offline'; exit 0 }
-          if ($env:CLIENT_KEY -cnotmatch '^ecp_[a-f0-9]{64}$') { throw 'Invalid Windows client key' }
-          $asset = 'assets/elmahdi-services.json'
-          $config = Get-Content $asset -Raw | ConvertFrom-Json
-          if ($config.app -ne 'waraqatak-windows' -or $config.platform -ne 'windows') { throw 'Wrong app identity' }
-          $config.public_key = $env:CLIENT_KEY
-          $config | ConvertTo-Json -Depth 8 | Set-Content $asset -Encoding utf8NoBOM
-          Write-Host 'Configured Windows Cloud client'
       - if: matrix.task == 'build'
         run: flutter build windows --release --no-pub
       - name: Check runtime and package
@@ -60,15 +59,18 @@ jobs:
           $version = ((Select-String -Path pubspec.yaml -Pattern '^version: (.+)$').Matches[0].Groups[1].Value).Trim()
           "VERSION=$version" >> $env:GITHUB_ENV
           $dir = Resolve-Path build/windows/x64/runner/Release
-          $asset = 'assets/elmahdi-services.json'
-          $expected = (Get-FileHash $asset).Hash
-          if ((Get-FileHash "$dir/data/flutter_assets/$asset").Hash -ne $expected) { throw 'Bundled Cloud config mismatch' }
+          python -B tool/windows_config.py directory "$dir"
+          if ($LASTEXITCODE) { throw 'Bundled configuration failed validation' }
           $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -property installationPath
           $crt = Get-ChildItem "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
           if (!$crt) { throw 'Missing VC++ runtime' }
           Copy-Item "$crt/*.dll" $dir
           if (!(Get-ChildItem $dir -Recurse -Filter '*sqlite*.dll')) { throw 'Missing native SQLite asset' }
-          $proc = Start-Process "$dir/waraqatak.exe" -PassThru
+          # Exercise offline startup without sending requests to the live API.
+          $smoke = Join-Path $env:RUNNER_TEMP 'WaraqatakOfflineSmoke'
+          Copy-Item -Path $dir -Destination $smoke -Recurse
+          Remove-Item "$smoke/data/flutter_assets/assets/elmahdi-services.json"
+          $proc = Start-Process "$smoke/waraqatak.exe" -PassThru
           try {
             for ($i=0; $i -lt 45; $i++) {
               Start-Sleep 1
@@ -106,6 +108,8 @@ jobs:
             } catch { Write-Warning 'Optional release capture unavailable' }
           } finally { if (!$proc.HasExited) { Stop-Process -Id $proc.Id } }
           Compress-Archive -Path "$dir/*" -DestinationPath "waraqatak-windows-$version-portable.zip"
+          python -B tool/windows_config.py zip "waraqatak-windows-$version-portable.zip"
+          if ($LASTEXITCODE) { throw 'Portable configuration failed validation' }
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (!(Test-Path $iscc)) { choco install innosetup --yes --no-progress }
           & $iscc "/DVersion=$version" windows/installer.iss
@@ -113,7 +117,10 @@ jobs:
           $target = Join-Path $env:RUNNER_TEMP 'WaraqatakCheck'
           $install = Start-Process "./waraqatak-windows-$version-setup.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw 'Silent install failed' }
-          if ((Get-FileHash "$target/data/flutter_assets/$asset").Hash -ne $expected) { throw 'Installed Cloud config mismatch' }
+          python -B tool/windows_config.py directory "$target"
+          if ($LASTEXITCODE) { throw 'Installed configuration failed validation' }
+          Get-FileHash "waraqatak-windows-$version-portable.zip","waraqatak-windows-$version-setup.exe" |
+            ForEach-Object { Write-Host "$([IO.Path]::GetFileName($_.Path)) $($_.Hash)" }
       - uses: actions/upload-artifact@v4
         if: matrix.task == 'build'
         with:
