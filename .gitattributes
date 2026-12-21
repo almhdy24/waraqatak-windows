@@ -3,3 +3,7 @@
 *.png binary
 *.ico binary
 *.ttf binary
+
+# Preserve exact upstream language and license bytes.
+installer/languages/*.isl -text -diff
+installer/languages/LICENSE.txt -text -diff
