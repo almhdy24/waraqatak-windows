@@ -19,3 +19,5 @@ Round 3, 50760815337. Analyzer, startup, release and three partitions passed. Th
 Round 4, 50762672725. All six jobs passed on b048327. Verified the downloaded packages. Of 31 skips, ten access tests evaluated availability before setup. Require SQLite in those groups and rerun. The remaining skips are opt-in showcase captures.
 
 Round 5, 50764361759 at ad1aa7f. All six jobs passed. 2,291 tests passed with only the 21 opt-in showcase cases skipped. Downloaded artifact 17421104048 and recorded SHA-256 values and limitations in WINDOWS_STATE.md. The follow-up commit updates only these two records. Next step is console provisioning and real PC acceptance in WINDOWS_SETUP.md.
+
+Round 6, [50773223890](https://github.com/almhdy24/waraqatak-windows/actions/runs/50773223890) at 1548518. Rebuilt with the owner-supplied Windows Cloud config using a temporary Actions secret, since removed. All six jobs passed with 2,291 tests passed and 21 optional skips. Verified the client key by hash and every config field in the downloaded ZIP. CI checked the same asset after silent installation. No live activation or feedback transaction was tested.

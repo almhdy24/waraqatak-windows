@@ -94,3 +94,12 @@ Run 50760815337 isolated a pending test timer. Run 50762672725 passed analysis, 
 | waraqatak-windows-1.6.2+38-setup.exe | afcb8767036206fe9836b90c407b3a5e5b81e21f3df13f7be09daa011707c2cb |
 
 Checked ZIP integrity, DLLs, bundled fonts, identity, version, placeholder and lock. Checked the setup file header only. GitHub reported a Node 20 deprecation warning for upload-artifact v4 and ran it on Node 24 successfully. The smoke test does not navigate, install or communicate with a live console. See WINDOWS_SETUP.md for remaining checks.
+
+## Configured Windows rebuild
+
+[Run 50773223890](https://github.com/almhdy24/waraqatak-windows/actions/runs/50773223890) supersedes the offline build above. [Artifact 17425966859](https://github.com/almhdy24/waraqatak-windows/actions/runs/50773223890/artifacts/17425966859) uses the same filenames and version with the supplied Windows client configuration. The release job verified the asset in the release folder and after silent installation. The downloaded portable config matched the original including its client key. Future builds default to offline unless configured. The supplied push scope remains unused.
+
+| Package | SHA-256 |
+|---|---|
+| waraqatak-windows-1.6.2+38-portable.zip | 8d31b8cead4a165262f8b08f03fb3207b15fd3cf2bda219757d4522535b81b56 |
+| waraqatak-windows-1.6.2+38-setup.exe | 156ec2229aeaaf45ce2ce013983e2649220747bd1b697e25003c19976f9c38b0 |
