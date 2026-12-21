@@ -9,3 +9,5 @@
 4. Recorded design questions only in WINDOWS_SECURITY_AND_SYNC_PLAN.md.
 
 5. Added desktop navigation, MachineGuid, scanner and encrypted envelope tests plus Android cloud config, consent, whitelist, messages, guard and SQLite suites.
+
+6. CI round 1, 50757454892. Analysis passed. Release failed in image 4.11.0 against archive 4.0.9. Pin image 4.9.2 and shard the full suite in round 2.

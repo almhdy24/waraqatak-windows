@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [analyze, test, build]
+        task: [analyze, build, 0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -28,8 +28,8 @@ jobs:
       - run: flutter pub get
       - if: matrix.task == 'analyze'
         run: flutter analyze --no-pub --no-fatal-infos
-      - if: matrix.task == 'test'
-        run: flutter test --no-pub --reporter expanded --concurrency=3 --timeout 3m
+      - if: matrix.task != 'analyze' && matrix.task != 'build'
+        run: flutter test --no-pub --reporter expanded --concurrency=3 --timeout 3m --total-shards=4 --shard-index=${{ matrix.task }}
       - if: matrix.task == 'build'
         run: flutter build windows --release --no-pub
       - name: Check runtime and package
