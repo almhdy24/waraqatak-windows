@@ -1955,8 +1955,8 @@ class AppLocalizations {
   String get licenseScreenRedesignTitle =>
       _t('تفعيل ورقتك برو', 'Activate Waraqatak Pro');
   String trialActiveStatusWithDays(int days) => _t(
-    'لديك تجربة مجانية لمدة 14 يوماً لجميع ميزات ورقتك برو. الأيام المتبقية: $days.',
-    'You have a 14-day free trial for all Waraqatak Pro features. Days left: $days.',
+    'تجربة ورقتك برو مفعّلة. الأيام المتبقية: $days.',
+    'Your Pro trial is active. Days left: $days.',
   );
   String get trialExpiredStatusMessage => _t(
     'انتهت التجربة المجانية. يمكنك إدخال مفتاح التفعيل للاستمرار في استخدام ميزات برو.',
@@ -1967,8 +1967,8 @@ class AppLocalizations {
     'WhatsApp is not installed on your device',
   );
   String get freeVsProIntroText => _t(
-    'تحميل ورقتك مجاني. جرّب برو كاملاً لمدة 14 يوماً دون أي رسوم، وبعدها تحتاج إلى مفتاح تفعيل.',
-    'Waraqatak is free to download. Try the full Pro experience free for 14 days; after that, an activation key is required.',
+    'عند انتهاء التجربة يمكنك إدخال مفتاح التفعيل أو الاستمرار بالميزات المجانية.',
+    'After the trial you can enter your activation key or keep using the free features.',
   );
   String get freeTierHeader => _t('المجاني', 'Free');
   String get proTierHeader => _t('Pro (مع المفتاح)', 'Pro (with key)');
