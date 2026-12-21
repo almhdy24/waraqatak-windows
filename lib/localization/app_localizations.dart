@@ -994,7 +994,7 @@ class AppLocalizations {
   );
   String get arabicEnglishSupport =>
       _t('العربية والإنجليزية', 'Arabic & English');
-  String get offlineFirst => _t('يعمل بدون إنترنت', 'Works fully offline');
+  String get offlineFirst => _t('يعمل دون إنترنت بعد التفعيل', 'Works offline after verification');
   String get paymentTracking =>
       _t('متابعة المدفوعات والإيصالات', 'Payment & receipt tracking');
   String get documentStatusTracking =>
@@ -1975,8 +1975,8 @@ class AppLocalizations {
   String get alreadyHaveKeyTitle =>
       _t('لديك مفتاح تفعيل؟', 'Already have a key?');
   String get activationKeyHelperText => _t(
-    'هذه الصفحة لمن وصله مفتاح تفعيل. الصق المفتاح كما هو ثم انقر «تفعيل». يُستعمل المفتاح مرة واحدة ويُربط بهذا الجهاز. ويمكنك استخدام التطبيق بدون مفتاح أيضاً.',
-    'This screen is for people who received an activation key. Paste it as it is and click Activate. A key is used once and is tied to this device. The app also works without one.',
+    'الصق المفتاح كاملاً ثم انقر «تفعيل». يُستخدم المفتاح مرة واحدة ويرتبط بهذا الكمبيوتر.',
+    'Paste the full key and click Activate. The key is used once and tied to this computer.',
   );
   String get supportCardTitle => _t('الدعم والمساعدة', 'Help & Support');
   String get supportCardSubtitle => _t(

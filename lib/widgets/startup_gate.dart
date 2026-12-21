@@ -16,6 +16,7 @@ import 'access/sensitive_action_gate.dart';
 import 'activation_key_input_widget.dart';
 import 'app_snackbar.dart';
 import 'connection_check.dart';
+import 'device_fingerprint_tile.dart';
 
 abstract interface class ImportSource {
   Future<bool> restore(BuildContext context, {String? path});
@@ -141,8 +142,8 @@ class _StartupGateState extends State<StartupGate> {
     return ListenableBuilder(listenable:SessionManager.instance,builder:(context,_) {
       if (SessionManager.instance.isLocked) return const PinLockScreen();
       final actions = Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        if (service.canStartTrial) ...[
-          FilledButton.icon(onPressed:disabled || service.connectionFailure != null ? null : () => check(start:true),
+        if (service.canStartTrial || service.lastOfferedTrial) ...[
+          FilledButton.icon(onPressed:disabled || !service.canStartTrial || service.connectionFailure != null ? null : () => check(start:true),
             icon:const Icon(Icons.timer_outlined),label:Text(l.startServerTrial)),
           const SizedBox(height:16),
         ],
@@ -159,7 +160,7 @@ class _StartupGateState extends State<StartupGate> {
           TextButton(onPressed:disabled ? null : () => ConnectionCheckPage.open(context),child:Text(l.connectionCheck)),
         ]),
       ]);
-      final keyInput = AbsorbPointer(absorbing:busy || restoring,child:ExcludeFocus(excluding:restoring,
+      final keyInput = AbsorbPointer(absorbing:restoring,child:ExcludeFocus(excluding:restoring,
         child:ActivationKeyInputWidget(autofocus:true,enabled:!busy && !restoring,onActivated:enterIfVerified,
           onLoadingChanged:(value) {if (mounted) setState(() => activating=value);})));
       return Scaffold(body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(20),
@@ -175,6 +176,7 @@ class _StartupGateState extends State<StartupGate> {
                 Expanded(flex:6,child:keyInput),const SizedBox(width:32),Expanded(flex:5,child:actions),
               ]) : Column(children:[keyInput,const Divider(height:32),actions])))),
             const SizedBox(height:8),
+            const DeviceFingerprintTile(),
             Text(l.cloudPrivacy,style:Theme.of(context).textTheme.bodySmall),
           ])))));
     });

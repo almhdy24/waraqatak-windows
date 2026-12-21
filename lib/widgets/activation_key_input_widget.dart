@@ -81,8 +81,8 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
     super.dispose();
   }
 
-  void _startCooldown() {
-    _cooldownSeconds = 30;
+  void _startCooldown([int? retrySeconds]) {
+    _cooldownSeconds = retrySeconds ?? 30;
     _cooldownTimer?.cancel();
     _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
@@ -177,13 +177,13 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
       }
 
       if (res.outcome == ActivationOutcome.tooManyAttempts) {
-        _startCooldown();
+        _startCooldown(res.failure?.retrySeconds);
       }
 
       final text = LicenseMessages.forOutcome(res.outcome, l10n);
       setState(() {
         _error = res.failure == null ? text.message : l10n.cloudError(res.failure!);
-        _tip = text.tip;
+        _tip = res.failure == null ? text.tip : null;
       });
     } catch (_) {
       if (!mounted) return;
@@ -278,6 +278,7 @@ class _ActivationKeyInputWidgetState extends State<ActivationKeyInputWidget> {
             FilteringTextInputFormatter.allow(ActivationService.keyCharacter),
           ],
           decoration: InputDecoration(
+            errorText: rawKey.isNotEmpty && !isValid ? l10n.activationKeyHint : null,
             labelText: l10n.enterActivationKey,
             hintText: l10n.activationKeyHint,
             prefixIcon: const Icon(Icons.vpn_key_outlined),

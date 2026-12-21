@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -69,16 +70,22 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   static final _numFmt = NumberFormat('#,##0', 'en_US');
   static final _dateFmt = DateFormat('dd/MM/yyyy', 'en_US');
 
+  Timer? _expiryTimer;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _expiryTimer = Timer.periodic(const Duration(minutes:1), (_) {
+      if (mounted && _entitlement?.isSubscriptionActive == true) _refreshEntitlement();
+    });
     _load();
     AppOpsService.instance.init().then((_) { if (mounted) _refreshEntitlement(); });
   }
 
   @override
   void dispose() {
+    _expiryTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -833,7 +840,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final e = _entitlement;
     if (e == null) return null;
 
-    String? message;
+    late String message;
     AppStatus status = AppStatus.info;
     bool isWarning = false;
     bool dismissible = false;
@@ -848,6 +855,8 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         actionLabel = l10n.enterActivationKeyAction;
         onAction = _openActivationScreen;
       case EntitlementStatus.licensed:
+        message = l10n.activatedStatus;
+        status = AppStatus.success;
         if (e.licenseExpiresAt != null) {
           final daysLeft = e.licenseExpiresAt!
               .difference(DateTime.now())
@@ -879,7 +888,6 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         onAction = _openActivationScreen;
     }
 
-    if (message == null) return null;
 
     final bgColor = AppStatusColors.bg(context, status);
     final textColor = AppStatusColors.fg(context, status);

@@ -137,7 +137,7 @@ void main() {
     test('response ${pair.key} maps safely and only reads retry',() async {
       reply=(r) {
         r.response.statusCode=pair.key;
-        r.response.headers.set('Retry-After','37');
+        if (pair.key==429) r.response.headers.set('Retry-After','37');
         r.response.write('<html>maintenance</html>');
       };
       await expectLater(client.get(endpoint),throwsA(isA<CloudFailure>()

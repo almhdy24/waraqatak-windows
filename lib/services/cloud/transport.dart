@@ -22,9 +22,12 @@ class CloudFailure implements Exception {
 
   static CloudFailure from(Object error) {
     if (error is CloudFailure) return error;
+    if (error is FormatException || error is TypeError) return const CloudFailure(CloudIssue.malformed);
+    if (error is HttpException && error.message.contains('407')) return const CloudFailure(CloudIssue.proxy);
     if (error is TlsException) return const CloudFailure(CloudIssue.tls);
     if (error is TimeoutException) return const CloudFailure(CloudIssue.timeout);
     if (error is SocketException) {
+      if (error.osError?.errorCode == 11001) return const CloudFailure(CloudIssue.dns);
       return CloudFailure(error.message.toLowerCase().contains('lookup') ? CloudIssue.dns : CloudIssue.offline);
     }
     return const CloudFailure(CloudIssue.unavailable);
@@ -136,6 +139,10 @@ class CloudTransport extends http.BaseClient {
     if (status == 407) throw const CloudFailure(CloudIssue.proxy);
     if (status == 429) throw CloudFailure(CloudIssue.throttled,
       retrySeconds: retryAfter(response.headers.value('retry-after'),serverDate ?? now));
+    if (status == 503 && response.headers.value('retry-after') != null) {
+      throw CloudFailure(CloudIssue.throttled,
+          retrySeconds:retryAfter(response.headers.value('retry-after'),serverDate ?? now));
+    }
     if (status >= 500) throw const CloudFailure(CloudIssue.unavailable);
     if (status >= 300 && status < 400 && status != 304) throw const CloudFailure(CloudIssue.redirect);
     if (response.contentLength > maxBytes) throw const CloudFailure(CloudIssue.oversized);

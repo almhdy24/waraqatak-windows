@@ -97,6 +97,7 @@ class LicenseService {
   DateTime? lastCheck;
   CloudFailure? connectionFailure;
   bool canStartTrial = false;
+  bool lastOfferedTrial = false;
   bool previouslyConfirmed = false;
   bool clockRollback = false;
 
@@ -157,7 +158,7 @@ class LicenseService {
 
   static const _deviceChannel = MethodChannel('com.elmahdi.waraqatak/device');
 
-  /// Hardware device name / model (e.g. "Samsung Galaxy A16").
+  /// Generic desktop model.
   /// Informational metadata for display only — not used as an identity secret.
   Future<String> getDeviceModel() async {
     final cached = await _read(_kDeviceModelCache);
@@ -282,8 +283,8 @@ class LicenseService {
       deviceId = await getOrCreateDeviceId();
     } catch (_) {
       // In restricted environments where MachineGuid cannot be obtained and no ID
-      // was previously stored, fall back to an unpersisted placeholder so basic trial
-      // evaluation and offline documents flow can continue without crashing.
+      // was previously stored, use a display-only placeholder. Activation
+      // and trial calls require a real identifier from getOrCreateDeviceId.
       deviceId = '00000000-0000-0000-0000-000000000000';
     }
     final now = _clock();
@@ -414,7 +415,11 @@ class LicenseService {
       invalidateCache();
       return false;
     }
-    if (isActive) await _store.write(key: _confirmed, value:'yes');
+    if (isActive) {
+      canStartTrial = false;
+      lastOfferedTrial = false;
+      await _store.write(key: _confirmed, value:'yes');
+    }
     invalidateCache();
     return true;
   }
@@ -432,7 +437,8 @@ class LicenseService {
 
   Future<void> syncTrialWithServer({bool force = false, bool start = false}) async {
     if ((await licenseKey)?.isNotEmpty == true) return;
-    if (start && !canStartTrial) return;
+    if (start && (!canStartTrial || connectionFailure != null)) return;
+    if (start) lastOfferedTrial = false;
     canStartTrial = false;
     try {
       if (!start && !CloudClients.isConfigured) throw const CloudFailure(CloudIssue.configuration);
@@ -456,6 +462,7 @@ class LicenseService {
         }
       }
       canStartTrial = result.status == 'eligible' && result.eligible;
+      lastOfferedTrial = canStartTrial;
       final end = result.expiresAt;
       if (result.status == 'active') {
         if (end == null || !await _store.write(key:_kTrialServerExpiry,value:end.toUtc().toIso8601String())) {
