@@ -231,7 +231,7 @@ class LicenseService {
 
   // ── Cloud installation key ─────────────────────────────────────────────────
 
-  Future<String?> _installationLock = Future.value(null);
+  Future<String?>? _installationLock;
 
   /// The per-install secret the licence API binds a seat to.
   ///
@@ -240,9 +240,11 @@ class LicenseService {
   /// when it cannot be stored, in which case nothing may be redeemed.
   /// Calls are serialised so two taps cannot create two keys.
   Future<String?> getOrCreateInstallationKey() {
-    final next = _installationLock.then((_) => _createInstallationKey());
-    _installationLock = next.catchError((_) => null);
-    return next;
+    // Share only an in-flight read. Do not retain the secret or a completed
+    // asynchronous context after it has been safely persisted.
+    return _installationLock ??= _createInstallationKey().whenComplete(() {
+      _installationLock = null;
+    });
   }
 
   Future<String?> _createInstallationKey() async {

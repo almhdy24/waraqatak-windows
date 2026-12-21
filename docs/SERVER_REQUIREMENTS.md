@@ -35,7 +35,7 @@ The gateway applies IP budgets of 12 for redeem, 6 for trial start and 60 for st
 - The API supplies no signed offline lease or independent grace deadline. The cache relies on HTTPS and Windows secure storage. Existing legacy key handling is preserved. A stronger offline guarantee would require a server-issued signed grant bound to installation and fingerprint with issue time, access expiry, offline deadline, entitlement set, key identifier and SDK verification support. Client assertions and local storage alone cannot prevent a privileged local user from changing state.
 - The startup source interface reserves future local import options. Phone pairing and cloud data import are outside this build.
 
-See `lib/services/license_service.dart:73`, `lib/services/license_service.dart:380`, `lib/services/license_service.dart:438`, `lib/widgets/startup_gate.dart:21` and `lib/screens/splash_screen.dart:45`.
+See `lib/services/license_service.dart:73`, `lib/services/license_service.dart:382`, `lib/services/license_service.dart:440`, `lib/widgets/startup_gate.dart:21` and `lib/screens/splash_screen.dart:45`.
 
 ## Connection review
 
