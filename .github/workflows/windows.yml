@@ -1,0 +1,68 @@
+name: Windows
+on:
+  push:
+    branches: [feat/windows-cloud]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [analyze, test, build]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: stable
+          cache: true
+          pub-cache: true
+      - run: flutter pub get
+      - if: matrix.task == 'analyze'
+        run: flutter analyze --no-pub --no-fatal-infos
+      - if: matrix.task == 'test'
+        run: flutter test --no-pub --reporter expanded --concurrency=3 --timeout 3m
+      - if: matrix.task == 'build'
+        run: flutter build windows --release --no-pub
+      - name: Check runtime and package
+        if: matrix.task == 'build'
+        run: |
+          $version = ((Select-String -Path pubspec.yaml -Pattern '^version: (.+)$').Matches[0].Groups[1].Value).Trim()
+          "VERSION=$version" >> $env:GITHUB_ENV
+          $dir = Resolve-Path build/windows/x64/runner/Release
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$crt) { throw 'Missing VC++ runtime' }
+          Copy-Item "$crt/*.dll" $dir
+          if (!(Get-ChildItem $dir -Recurse -Filter '*sqlite*.dll')) { throw 'Missing native SQLite asset' }
+          $proc = Start-Process "$dir/waraqatak.exe" -PassThru
+          try {
+            for ($i=0; $i -lt 45; $i++) {
+              Start-Sleep 1
+              $proc.Refresh()
+              if ($proc.HasExited) { throw "Startup failed $($proc.ExitCode)" }
+              if ($proc.MainWindowHandle -ne 0 -and $proc.Responding) { break }
+            }
+            if (!$proc.MainWindowHandle -or !$proc.Responding) { throw 'No responsive Flutter window' }
+          } finally { if (!$proc.HasExited) { Stop-Process -Id $proc.Id } }
+          Compress-Archive -Path "$dir/*" -DestinationPath "waraqatak-windows-$version-portable.zip"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup --yes --no-progress }
+          & $iscc "/DVersion=$version" windows/installer.iss
+      - uses: actions/upload-artifact@v4
+        if: matrix.task == 'build'
+        with:
+          name: waraqatak-windows-${{ env.VERSION }}
+          path: |
+            waraqatak-windows-*-portable.zip
+            waraqatak-windows-*-setup.exe
+            pubspec.lock
+          if-no-files-found: error
