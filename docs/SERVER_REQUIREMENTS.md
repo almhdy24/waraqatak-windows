@@ -13,7 +13,7 @@ The services/scopes difference is expected. In the API source under `elmahdi-fre
 
 ## Wire contract
 
-The root is `https://api.almhdy24.com/api/v1/projects/waraqatak/envs/prod/apps/waraqatak-windows/`. The SDK sets X-Project-Key. Licence requests also include X-Installation-Key (random persistent installation secret) and X-Hardware-Fingerprint (SDK SHA-256 over project, environment and a machine-derived identifier). The raw MachineGuid stays on the computer. See `lib/services/license_service.dart:204` and `packages/elmahdi_cloud/lib/elmahdi_cloud.dart:228`.
+The root is `https://api.almhdy24.com/api/v1/projects/waraqatak/envs/prod/apps/waraqatak-windows/`. The SDK sets X-Project-Key. Licence requests also include X-Installation-Key (random persistent installation secret) and X-Hardware-Fingerprint (SDK SHA-256 over project, environment and a machine-derived identifier). The raw MachineGuid stays on the computer. See `lib/services/license_service.dart:214` and `packages/elmahdi_cloud/lib/elmahdi_cloud.dart:229`.
 
 | Request | Input | Successful JSON response, in addition to ok |
 |---|---|---|
@@ -23,7 +23,7 @@ The root is `https://api.almhdy24.com/api/v1/projects/waraqatak/envs/prod/apps/w
 | POST licenses/redeem | code, name | active, features, grants, server_time |
 | POST licenses/check | empty JSON object | same access fields |
 
-The SDK uses Unix seconds. A new trial must be eligible and include pro. Active trials need pro and an expiry. Status can also be expired, disabled or converted. Conversion triggers a paid check. Each grant has mode, features and expires. A null paid expiry denotes a perpetual grant. A trial grant in a check never proves paid activation. See `Cloud/Trials.php:79`, `Cloud/Trials.php:105`, `Cloud/Trials.php:138`, `Cloud/Licensing.php:132`, `Cloud/Licensing.php:161` and `packages/elmahdi_cloud/lib/elmahdi_cloud.dart:128`.
+The SDK uses Unix seconds. A new trial must be eligible and include pro. Active trials need pro and an expiry. Status can also be expired, disabled or converted. Conversion triggers a paid check. Each grant has mode, features and expires. A null paid expiry denotes a perpetual grant. A trial grant in a check never proves paid activation. See `Cloud/Trials.php:79`, `Cloud/Trials.php:105`, `Cloud/Trials.php:138`, `Cloud/Licensing.php:131`, `Cloud/Licensing.php:161` and `packages/elmahdi_cloud/lib/elmahdi_cloud.dart:128`.
 
 The gateway applies IP budgets of 12 for redeem, 6 for trial start and 60 for status, an app budget of 60 for trial start and a daily reservation of 300 for new trials. See `Controllers/Gateway.php:93` and `Controllers/Gateway.php:311`. Trial claims match installation, hardware and account where present. No account is sent by this desktop flow. The server may report invalid_invite for wrong, already consumed, cancelled or expired invitations. Distinct already_bound, hardware_mismatch and inactive_license codes receive separate messages. More specific refusal reasons would need distinct server responses.
 
