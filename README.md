@@ -1,17 +1,5 @@
-# warqatek
+# Waraqatak for Windows
 
-A new Flutter project.
+Windows x64 desktop port of Android 1.6.2+38, with local SQLite, Arabic and English UI, encrypted backup files, desktop printing and a separate Elmahdi Cloud app.
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Start with [Windows setup and acceptance tests](docs/WINDOWS_SETUP.md). See [port inventory and CI evidence](docs/WINDOWS_STATE.md), [progress](docs/WINDOWS_PROGRESS.md) and [future linking questions](docs/WINDOWS_SECURITY_AND_SYNC_PLAN.md). The source and default CI packages contain an offline placeholder. There is no phone pairing or automatic data sync.
