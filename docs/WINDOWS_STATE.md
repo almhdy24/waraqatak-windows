@@ -79,3 +79,5 @@ The lock was recovered from the successful build job. CI assigns entire test fil
 | Tests | Desktop navigation, scanner, search, licence identity and envelope cases. Removed push and update suites. Adapted platform endpoints, picker, offscreen form interactions and native paths. Original guards, database snapshots and accounting checks remain. |
 
 Window dimensions persist in HKCU under Software/Elmahdi Dev/Waraqatak after a manual resize. Launch uses the current work area. CI smoke checks startup and window responsiveness only. The real-printer, multi-screen navigation, installer and live-console checklist is in WINDOWS_SETUP.md.
+
+Run 50760815337 isolated a pending test timer. Run 50762672725 passed analysis, 2,281 tests, release compilation, packaging and startup. Review of 31 skipped cases identified a registration-time SQLite check in access_policy_test.dart. Windows now requires the FFI setup to succeed.

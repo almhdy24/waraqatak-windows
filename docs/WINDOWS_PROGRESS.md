@@ -15,3 +15,5 @@
 Round 2, 50758334257. Release and startup passed. Downloaded and checked both package names, portable contents and CI lock. Addressed path handling, LF, shared fixtures, camera test, viewport and focus failures.
 
 Round 3, 50760815337. Analyzer, startup, release and three partitions passed. The remaining picker test left a warning timer pending. Added a dismissal assertion and advanced the test clock. Extended Ctrl+F to all searchable tabs, counted keyboard activity and removed temporary PDF copies on cancellation. Rechecked SDK tag and Android database parity.
+
+Round 4, 50762672725. All six jobs passed on b048327. Verified the downloaded packages. Of 31 skips, ten access tests evaluated availability before setup. Require SQLite in those groups and rerun. The remaining skips are opt-in showcase captures.

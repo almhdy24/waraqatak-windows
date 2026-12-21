@@ -16,20 +16,12 @@ import 'package:warqatek/services/access/session_manager.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   Directory? tempDir;
-  var sqliteAvailable = false;
 
   setUpAll(() async {
-    try {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-      tempDir = Directory.systemTemp.createTempSync('access_policy_test');
-      await databaseFactory.setDatabasesPath(tempDir!.path);
-      final testDb = await databaseFactory.openDatabase(inMemoryDatabasePath);
-      await testDb.close();
-      sqliteAvailable = true;
-    } catch (_) {
-      sqliteAvailable = false;
-    }
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    tempDir = Directory.systemTemp.createTempSync('access_policy_test');
+    await databaseFactory.setDatabasesPath(tempDir!.path);
     AuditService.instance.setTestingDeviceId('test-device-001');
   });
 
@@ -470,7 +462,7 @@ void main() {
       expect(perms.contains(PermissionRegistry.productsView), isTrue);
       expect(perms.contains(PermissionRegistry.salesView), isFalse);
     });
-  }, skip: !sqliteAvailable);
+  });
 
   group('Database Security Triggers (Schema v30 Invariants)', () {
     late Database db;
@@ -626,7 +618,7 @@ void main() {
         throwsA(predicate((e) => e.toString().contains('Permissions cannot be deleted from the Owner role'))),
       );
     });
-  }, skip: !sqliteAvailable);
+  });
 
   group('AuthService Privilege Escalation Checks & Audit Logging', () {
     late Database db;
@@ -685,5 +677,5 @@ void main() {
       expect(logs.isNotEmpty, isTrue);
       expect(logs.first['details'], contains('user-owner'));
     });
-  }, skip: !sqliteAvailable);
+  });
 }
