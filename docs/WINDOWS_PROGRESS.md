@@ -7,3 +7,5 @@
 3. Reused the Windows runner, HID and FFI changes. Added desktop exports, PDF preview, shortcuts, bounded overlays, PC licence text and inbox refresh. Baseline run 50756585185 built but failed the missing SQLite DLL check. Removed the system-only hook. Feature CI started in parallel with the remaining checks.
 
 4. Recorded design questions only in WINDOWS_SECURITY_AND_SYNC_PLAN.md.
+
+5. Added desktop navigation, MachineGuid, scanner and encrypted envelope tests plus Android cloud config, consent, whitelist, messages, guard and SQLite suites.
