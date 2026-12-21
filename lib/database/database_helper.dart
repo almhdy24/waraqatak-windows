@@ -10943,8 +10943,6 @@ class DatabaseHelper {
     String? status,
     DateTime? from,
     DateTime? to,
-    int sortColumn = 1,
-    bool ascending = false,
     int limit = 50,
     int offset = 0,
   }) async {
@@ -10994,14 +10992,11 @@ class DatabaseHelper {
       where.add('substr(date, 1, 10) <= ?');
       args.add(day(to));
     }
-    const columns = ['document_number', 'date', 'recipient_name', 'total', 'status'];
-    final column = columns[sortColumn];
-    final direction = ascending ? 'ASC' : 'DESC';
     final maps = await db.query(
       'documents',
       where: where.isEmpty ? null : where.join(' AND '),
       whereArgs: args,
-      orderBy: '$column $direction, id DESC',
+      orderBy: 'date DESC, id DESC',
       limit: limit,
       offset: offset,
     );

@@ -43,6 +43,7 @@ void main() {
     await DatabaseHelper.instance.closeDatabase();
     final db = DatabaseHelper.instance;
     await db.database;
+    await db.setSetting('journal_switch_prompt_done', 'true');
     await db.insertBusiness(
       const Business(
         name: 'متجر',

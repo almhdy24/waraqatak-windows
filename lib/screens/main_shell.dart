@@ -4,6 +4,7 @@ import 'invoice_screen.dart';
 import 'package:flutter/material.dart';
 import '../localization/app_localizations.dart';
 import '../widgets/journal_switch_prompt.dart';
+import '../database/database_helper.dart';
 import '../services/access/access_guard.dart';
 import '../services/access/permission_registry.dart';
 import '../services/access/session_manager.dart';
@@ -67,14 +68,20 @@ class _MainShellState extends State<MainShell> {
 
   void _triggerNoticeCheck() {
     if (_noticeChecked) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       if (SessionManager.instance.isLocked) return;
       _noticeChecked = true;
-      AnalyticsNoticeDialog.checkAndShow(
+      await AnalyticsNoticeDialog.checkAndShow(
         context,
         onOpenSettings: () => _select(4),
       );
+      if (!mounted || _index != 0 || SessionManager.instance.isLocked) return;
+      if (await DatabaseHelper.instance.getFirstBusiness() != null &&
+          mounted &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        await JournalSwitchPrompt.maybeShow(context);
+      }
     });
   }
 
@@ -96,7 +103,6 @@ class _MainShellState extends State<MainShell> {
     _homeKey = GlobalKey<HomeScreenState>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        JournalSwitchPrompt.maybeShow(context);
         try {
           final lang = Localizations.localeOf(context).languageCode == 'ar'
               ? 'ar'
@@ -252,7 +258,9 @@ class _MainShellState extends State<MainShell> {
                 refreshToken: _productsRefreshToken,
               )
             : const SizedBox.shrink(),
-        _built.contains(4) ? const SettingsScreen() : const SizedBox.shrink(),
+        _built.contains(4)
+            ? SettingsScreen(active: _index == 4)
+            : const SizedBox.shrink(),
       ],
     );
 
@@ -318,20 +326,26 @@ class DesktopNavigation extends StatelessWidget {
         VoidCallback run, {
         bool primary = false,
       }) {
-        final text = '$title   $hint';
+        final text = '$title   $hint'.trim();
         if (compact)
           return IconButton(tooltip: text, onPressed: run, icon: Icon(icon));
-        return primary
-            ? FilledButton.icon(
-                onPressed: run,
-                icon: Icon(icon),
-                label: Text(text),
-              )
-            : TextButton.icon(
-                onPressed: run,
-                icon: Icon(icon),
-                label: Text(text),
-              );
+        return Flexible(
+          flex: primary ? 4 : 3,
+          child: Tooltip(
+            message: text,
+            child: primary
+                ? FilledButton.icon(
+                    onPressed: run,
+                    icon: Icon(icon),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(text)),
+                  )
+                : TextButton.icon(
+                    onPressed: run,
+                    icon: Icon(icon),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(text)),
+                  ),
+          ),
+        );
       }
 
       return Scaffold(
@@ -487,7 +501,7 @@ Future<void> showShortcutHelp(BuildContext context) {
               ('Tab', l.desktopNext),
               ('Enter', l.desktopActivate),
               ('Esc', l.close),
-              ('F1 / Ctrl+/', l.desktopKeys),
+              ('F1 / Ctrl+/', l.helpCenter),
             ])
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),

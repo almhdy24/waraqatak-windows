@@ -143,6 +143,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   int _sortColumn = 1;
   bool _ascending = false;
 
+  bool get _defaultOrder => _sortColumn == 1 && !_ascending;
+
   Future<List<Document>> _page(int offset) =>
       DatabaseHelper.instance.getDocumentsPage(
         type: _filterType == 'all' ? null : _filterType,
@@ -151,9 +153,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         status: _status,
         from: _dateRange?.start,
         to: _dateRange?.end,
-        sortColumn: _sortColumn,
-        ascending: _ascending,
-        limit: pageSize,
+        limit: _defaultOrder ? pageSize : -1,
         offset: offset,
       );
 
@@ -168,8 +168,24 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       final docs = await _page(0);
       if (!mounted || currentVersion != _searchVersion) return;
       setState(() {
-        _documents = docs;
-        _hasMore = docs.length == pageSize;
+        if (!_defaultOrder) {
+          final ordered = docs.toList();
+          ordered.sort((a, b) {
+            final diff = switch (_sortColumn) {
+              0 => a.documentNumber.compareTo(b.documentNumber),
+              1 => a.date.compareTo(b.date),
+              2 => (a.recipientName ?? '').compareTo(b.recipientName ?? ''),
+              3 => a.total.compareTo(b.total),
+              _ => a.status.compareTo(b.status),
+            };
+            if (diff == 0) return (b.id ?? 0).compareTo(a.id ?? 0);
+            return _ascending ? diff : -diff;
+          });
+          _documents = ordered;
+        } else {
+          _documents = docs;
+        }
+        _hasMore = _defaultOrder && docs.length == pageSize;
         _isLoading = false;
       });
     } catch (e) {
