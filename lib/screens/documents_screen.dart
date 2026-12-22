@@ -1,6 +1,7 @@
 import '../widgets/desktop_table.dart';
 import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
+import '../desktop/sync_marks.dart';
 import 'package:intl/intl.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
@@ -462,8 +463,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       );
     }
 
+    SyncConflictMarks.ensure();
     return DesktopTable<Document>(
       rows: docs,
+      storageKey: 'documents',
+      numeric: const {3},
+      rowBadge: (ctx, d) => SyncConflictMarks.badge(ctx, d.id),
       labels: [
         l10n.documentNumber,
         l10n.date,

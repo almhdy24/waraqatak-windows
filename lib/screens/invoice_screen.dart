@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../desktop/editor/document_editor_layout.dart';
 import '../database/database_helper.dart';
 import '../features/wholesale/wholesale_feature.dart';
 import '../localization/app_localizations.dart';
@@ -29,7 +30,6 @@ import '../widgets/contact_autocomplete_field.dart';
 import '../widgets/discount_input_field.dart';
 import '../widgets/document_item_form.dart';
 import 'document_detail_screen.dart';
-import '../widgets/responsive.dart';
 
 class InvoiceScreen extends StatefulWidget {
   final Contact? preselectedContact;
@@ -444,381 +444,389 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       },
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.invoice), centerTitle: true),
-        bottomNavigationBar: SafeArea(
-          child: Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              border: Border(
-                top: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-              boxShadow: AppDesignTokens.softShadow(context),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.total,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      AppAmountText(
-                        amount: total,
-                        currencySymbol: _business?.currencySymbol ?? '',
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
-                    ],
+        body: DocumentEditorLayout(
+          formKey: _formKey,
+          documentType: 'invoice',
+          onSave: () {
+            if (!_saving) _save();
+          },
+          onAddLine: _addItem,
+          bar: SafeArea(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                border: Border(
+                  top: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
                   ),
                 ),
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: _saving ? null : () => _save(isDraft: true),
-                  child: Text(l10n.saveDraft),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _saving ? null : () => _save(),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(
-                      110,
-                      AppDesignTokens.minTouchTarget,
+                boxShadow: AppDesignTokens.softShadow(context),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.total,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        AppAmountText(
+                          amount: total,
+                          currencySymbol: _business?.currencySymbol ?? '',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ],
                     ),
                   ),
-                  child: _saving
-                      ? SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Theme.of(context).colorScheme.onPrimary,
-                          ),
-                        )
-                      : Text(l10n.saveInvoice),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: _saving ? null : () => _save(isDraft: true),
+                    child: Text(l10n.saveDraft),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: _saving ? null : () => _save(),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(
+                        110,
+                        AppDesignTokens.minTouchTarget,
+                      ),
+                    ),
+                    child: _saving
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Theme.of(context).colorScheme.onPrimary,
+                            ),
+                          )
+                        : Text(l10n.saveInvoice),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        body: ResponsiveCenter(
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsetsDirectional.all(16),
-              children: [
-                DocumentDateField(
-                  date: _docDay,
-                  onChanged: (d) => setState(() => _docDay = d),
-                ),
-                const SizedBox(height: 12),
-                ContactAutocompleteField(
-                  key: _customerFieldKey,
-                  label: l10n.customer,
-                  type: 'customer',
-                  initialContact: _selectedContact,
-                  controller: _customerController,
-                  errorText: _customerError,
-                  onContactChanged: (contact) async {
-                    setState(() {
-                      _selectedContact = contact;
-                      if (contact != null) _customerError = null;
-                    });
-                    if (WholesaleFeature.isEnabledForBusiness(_business)) {
-                      final newCat =
-                          contact?.pricingCategory ?? Contact.categoryRetail;
-                      for (int i = 0; i < _descriptionControllers.length; i++) {
-                        final p = _cachedProducts[i];
-                        if (!_isManualPriceList[i] && p != null) {
-                          _pricingCategories[i] = newCat;
-                          final q =
-                              NumberInput.parse(_quantityControllers[i].text) ??
-                              1.0;
-                          final currentP = NumberInput.parse(
-                            _priceControllers[i].text,
+          actions: [
+            OutlinedButton(
+              onPressed: _saving ? null : () => _save(isDraft: true),
+              child: Text(l10n.saveDraft),
+            ),
+            FilledButton(
+              key: const ValueKey('editor_save'),
+              onPressed: _saving ? null : () => _save(),
+              child: Text(l10n.saveInvoice),
+            ),
+          ],
+          main: [
+            DocumentDateField(
+              date: _docDay,
+              onChanged: (d) => setState(() => _docDay = d),
+            ),
+            const SizedBox(height: 12),
+            ContactAutocompleteField(
+              key: _customerFieldKey,
+              label: l10n.customer,
+              type: 'customer',
+              initialContact: _selectedContact,
+              controller: _customerController,
+              errorText: _customerError,
+              onContactChanged: (contact) async {
+                setState(() {
+                  _selectedContact = contact;
+                  if (contact != null) _customerError = null;
+                });
+                if (WholesaleFeature.isEnabledForBusiness(_business)) {
+                  final newCat =
+                      contact?.pricingCategory ?? Contact.categoryRetail;
+                  for (int i = 0; i < _descriptionControllers.length; i++) {
+                    final p = _cachedProducts[i];
+                    if (!_isManualPriceList[i] && p != null) {
+                      _pricingCategories[i] = newCat;
+                      final q =
+                          NumberInput.parse(_quantityControllers[i].text) ??
+                          1.0;
+                      final currentP = NumberInput.parse(
+                        _priceControllers[i].text,
+                      );
+                      List<ProductUnit> units = _unitsCache[p.id] ?? const [];
+                      if (units.isEmpty && p.id != null) {
+                        try {
+                          units = await DatabaseHelper.instance.getProductUnits(
+                            p.id!,
                           );
-                          List<ProductUnit> units =
-                              _unitsCache[p.id] ?? const [];
-                          if (units.isEmpty && p.id != null) {
-                            try {
-                              units = await DatabaseHelper.instance
-                                  .getProductUnits(p.id!);
-                              _unitsCache[p.id!] = units;
-                            } catch (_) {}
-                          }
-                          final resolved = DocumentService.resolveLinePrice(
-                            product: p,
-                            availableUnits: units,
-                            quantity: q,
-                            currentPrice: currentP,
-                            saleUnit: _saleUnits[i],
-                            unitConversionFactor: _conversionFactors[i],
-                            pricingCategory: _pricingCategories[i],
-                            targetCategory: newCat,
-                            isManualPrice: _isManualPriceList[i],
-                            wholesalePricingEnabled: true,
-                          );
-                          _priceControllers[i].text =
-                              NumberInput.formatForInput(
-                                resolved,
-                                maxDecimals: 4,
-                              );
-                        }
+                          _unitsCache[p.id!] = units;
+                        } catch (_) {}
                       }
-                      if (mounted) setState(() {});
+                      final resolved = DocumentService.resolveLinePrice(
+                        product: p,
+                        availableUnits: units,
+                        quantity: q,
+                        currentPrice: currentP,
+                        saleUnit: _saleUnits[i],
+                        unitConversionFactor: _conversionFactors[i],
+                        pricingCategory: _pricingCategories[i],
+                        targetCategory: newCat,
+                        isManualPrice: _isManualPriceList[i],
+                        wholesalePricingEnabled: true,
+                      );
+                      _priceControllers[i].text = NumberInput.formatForInput(
+                        resolved,
+                        maxDecimals: 4,
+                      );
+                    }
+                  }
+                  if (mounted) setState(() {});
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+            AppSectionHeader(
+              title: l10n.items,
+              count: _descriptionControllers.length,
+            ),
+            const EditorLinesHeader(),
+            const SizedBox(height: 8),
+            ...List.generate(
+              _descriptionControllers.length,
+              (index) => EditorLine(
+                key: ObjectKey(_descriptionControllers[index]),
+                onRemove: () => _removeItem(index),
+                child: DocumentItemForm(
+                  key: ObjectKey(_descriptionControllers[index]),
+                  productNameController: index < _productNameControllers.length
+                      ? _productNameControllers[index]
+                      : null,
+                  descriptionController: _descriptionControllers[index],
+                  quantityController: _quantityControllers[index],
+                  priceController: _priceControllers[index],
+                  taxable: _taxableList[index],
+                  taxRate: _taxRates[index],
+                  productId: _productIds[index],
+                  wholesalePricingEnabled:
+                      WholesaleFeature.isEnabledForBusiness(_business),
+                  pricingCategory: _pricingCategories[index],
+                  onPricingCategoryChanged: (cat) {
+                    setState(() => _pricingCategories[index] = cat);
+                  },
+                  customerPricingCategory:
+                      _selectedContact?.pricingCategory ??
+                      Contact.categoryRetail,
+                  isManualPrice: _isManualPriceList[index],
+                  onManualPriceChanged: (manual) {
+                    setState(() => _isManualPriceList[index] = manual);
+                  },
+                  saleUnit: _saleUnits[index],
+                  onSaleUnitChanged: (unit) {
+                    setState(() => _saleUnits[index] = unit);
+                  },
+                  unitConversionFactor: _conversionFactors[index],
+                  onConversionFactorChanged: (factor) {
+                    setState(() => _conversionFactors[index] = factor);
+                  },
+                  onProductChanged: (productId) {
+                    setState(() => _productIds[index] = productId);
+                  },
+                  onProductSelected: (product) {
+                    setState(() {
+                      _cachedProducts[index] = product;
+                      if (product == null) {
+                        _taxRates[index] = null;
+                      } else if (!product.isTaxable) {
+                        _taxableList[index] = false;
+                        _taxRates[index] = 0.0;
+                      } else if (product.taxProfileId != null) {
+                        _taxRates[index] = _profileRates[product.taxProfileId];
+                      } else {
+                        _taxRates[index] = null;
+                      }
+                    });
+                    if (product?.id != null) {
+                      DatabaseHelper.instance
+                          .getProductUnits(product!.id!)
+                          .then((u) {
+                            _unitsCache[product.id!] = u;
+                          });
                     }
                   },
-                ),
-                const SizedBox(height: 16),
-                AppSectionHeader(
-                  title: l10n.items,
-                  count: _descriptionControllers.length,
-                ),
-                const SizedBox(height: 8),
-                ...List.generate(
-                  _descriptionControllers.length,
-                  (index) => DocumentItemForm(
-                    key: ObjectKey(_descriptionControllers[index]),
-                    productNameController:
-                        index < _productNameControllers.length
-                        ? _productNameControllers[index]
-                        : null,
-                    descriptionController: _descriptionControllers[index],
-                    quantityController: _quantityControllers[index],
-                    priceController: _priceControllers[index],
-                    taxable: _taxableList[index],
-                    taxRate: _taxRates[index],
-                    productId: _productIds[index],
-                    wholesalePricingEnabled:
-                        WholesaleFeature.isEnabledForBusiness(_business),
-                    pricingCategory: _pricingCategories[index],
-                    onPricingCategoryChanged: (cat) {
-                      setState(() => _pricingCategories[index] = cat);
-                    },
-                    customerPricingCategory:
-                        _selectedContact?.pricingCategory ??
-                        Contact.categoryRetail,
-                    isManualPrice: _isManualPriceList[index],
-                    onManualPriceChanged: (manual) {
-                      setState(() => _isManualPriceList[index] = manual);
-                    },
-                    saleUnit: _saleUnits[index],
-                    onSaleUnitChanged: (unit) {
-                      setState(() => _saleUnits[index] = unit);
-                    },
-                    unitConversionFactor: _conversionFactors[index],
-                    onConversionFactorChanged: (factor) {
-                      setState(() => _conversionFactors[index] = factor);
-                    },
-                    onProductChanged: (productId) {
-                      setState(() => _productIds[index] = productId);
-                    },
-                    onProductSelected: (product) {
-                      setState(() {
-                        _cachedProducts[index] = product;
-                        if (product == null) {
-                          _taxRates[index] = null;
-                        } else if (!product.isTaxable) {
-                          _taxableList[index] = false;
-                          _taxRates[index] = 0.0;
-                        } else if (product.taxProfileId != null) {
-                          _taxRates[index] =
-                              _profileRates[product.taxProfileId];
-                        } else {
-                          _taxRates[index] = null;
-                        }
-                      });
-                      if (product?.id != null) {
-                        DatabaseHelper.instance
-                            .getProductUnits(product!.id!)
-                            .then((u) {
-                              _unitsCache[product.id!] = u;
-                            });
-                      }
-                    },
-                    onTaxableChanged: (value) {
-                      setState(() => _taxableList[index] = value ?? true);
-                    },
-                    onDelete: () => _removeItem(index),
-                    onChanged: () => setState(() {}),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _addItem,
-                  icon: const Icon(Icons.add_circle_outline_rounded),
-                  label: Text(l10n.addItem),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        AppDesignTokens.buttonRadius,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  l10n.paymentDetails,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SegmentedButton<InvoicePaymentOption>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: InvoicePaymentOption.fullyPaid,
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          l10n.paidStatus,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.check_circle_outline, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: InvoicePaymentOption.partial,
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          l10n.statusPartiallyPaid,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.pie_chart_outline, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: InvoicePaymentOption.credit,
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          l10n.unpaidStatus,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.hourglass_empty_rounded, size: 16),
-                    ),
-                  ],
-                  selected: {_paymentOption},
-                  onSelectionChanged: (set) {
-                    final opt = set.first;
-                    setState(() {
-                      _paymentOption = opt;
-                      _customerError = null;
-                      if (opt == InvoicePaymentOption.fullyPaid) {
-                        _paidController.text = NumberInput.formatForInput(
-                          _totals.total,
-                          maxDecimals: 4,
-                        );
-                      } else if (opt == InvoicePaymentOption.credit) {
-                        _paidController.text = '0';
-                      } else if (opt == InvoicePaymentOption.partial) {
-                        if (_paidController.text == '0' ||
-                            _paidController.text.isEmpty) {
-                          _paidController.text = NumberInput.formatForInput(
-                            _totals.total,
-                            maxDecimals: 4,
-                          );
-                        }
-                      }
-                    });
+                  onTaxableChanged: (value) {
+                    setState(() => _taxableList[index] = value ?? true);
                   },
+                  onDelete: () => _removeItem(index),
+                  onChanged: () => setState(() {}),
                 ),
-                const SizedBox(height: 12),
-                DiscountInputField(
-                  subtotal: subtotal,
-                  currencySymbol: _business?.currencySymbol ?? '',
-                  decimalDigits: Currency.decimalDigitsForCode(
-                    _business?.currencyCode,
-                  ),
-                  initialDiscount: _discount,
-                  onDiscountChanged: (d) => setState(() => _discount = d),
-                ),
-                if (_paymentOption == InvoicePaymentOption.partial) ...[
-                  const SizedBox(height: 12),
-                  AmountField(
-                    controller: _paidController,
-                    decoration: InputDecoration(
-                      labelText: l10n.paid,
-                      prefixIcon: const Icon(Icons.payments_outlined, size: 20),
-                      helperText: l10n.remainingBalanceHelper,
-                    ),
-                    textInputAction: TextInputAction.next,
-                    maxDecimals: 4,
-                    showMultipliers: true,
-                    onTap: () {
-                      if (_paidController.text.isNotEmpty) {
-                        _paidController.selection = TextSelection(
-                          baseOffset: 0,
-                          extentOffset: _paidController.text.length,
-                        );
-                      }
-                    },
-                  ),
-                ],
-                if (_paymentOption != InvoicePaymentOption.credit &&
-                    _enabledMethods.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.paymentMethod,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _enabledMethods.map((m) {
-                      return ChoiceChip(
-                        label: Text(m.label(l10n.langCode)),
-                        selected: _paymentMethod == m.key,
-                        onSelected: (_) =>
-                            setState(() => _paymentMethod = m.key),
-                      );
-                    }).toList(),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _notesController,
-                  decoration: InputDecoration(
-                    labelText: l10n.notes,
-                    prefixIcon: const Icon(Icons.notes_rounded, size: 20),
-                  ),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 16),
-                AppTotalsCard(
-                  subtotal: subtotal,
-                  discount: discount,
-                  taxAmount: totals.taxAmount,
-                  taxRate: _business?.taxRate ?? 0,
-                  total: total,
-                  paid: paid,
-                  remaining: remaining,
-                  currencySymbol: _business?.currencySymbol ?? '',
-                  isTaxInclusive: _business?.pricesIncludeTax ?? false,
-                  netTaxableBase: (_business?.pricesIncludeTax ?? false)
-                      ? (total - totals.taxAmount)
-                      : null,
-                ),
-                const SizedBox(height: 24),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _addItem,
+              icon: const Icon(Icons.add_circle_outline_rounded),
+              label: Text(l10n.addItem),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    AppDesignTokens.buttonRadius,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          summary: [
+            Text(
+              l10n.paymentDetails,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<InvoicePaymentOption>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: InvoicePaymentOption.fullyPaid,
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.paidStatus,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.check_circle_outline, size: 16),
+                ),
+                ButtonSegment(
+                  value: InvoicePaymentOption.partial,
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.statusPartiallyPaid,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.pie_chart_outline, size: 16),
+                ),
+                ButtonSegment(
+                  value: InvoicePaymentOption.credit,
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.unpaidStatus,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.hourglass_empty_rounded, size: 16),
+                ),
+              ],
+              selected: {_paymentOption},
+              onSelectionChanged: (set) {
+                final opt = set.first;
+                setState(() {
+                  _paymentOption = opt;
+                  _customerError = null;
+                  if (opt == InvoicePaymentOption.fullyPaid) {
+                    _paidController.text = NumberInput.formatForInput(
+                      _totals.total,
+                      maxDecimals: 4,
+                    );
+                  } else if (opt == InvoicePaymentOption.credit) {
+                    _paidController.text = '0';
+                  } else if (opt == InvoicePaymentOption.partial) {
+                    if (_paidController.text == '0' ||
+                        _paidController.text.isEmpty) {
+                      _paidController.text = NumberInput.formatForInput(
+                        _totals.total,
+                        maxDecimals: 4,
+                      );
+                    }
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+            DiscountInputField(
+              subtotal: subtotal,
+              currencySymbol: _business?.currencySymbol ?? '',
+              decimalDigits: Currency.decimalDigitsForCode(
+                _business?.currencyCode,
+              ),
+              initialDiscount: _discount,
+              onDiscountChanged: (d) => setState(() => _discount = d),
+            ),
+            if (_paymentOption == InvoicePaymentOption.partial) ...[
+              const SizedBox(height: 12),
+              AmountField(
+                controller: _paidController,
+                decoration: InputDecoration(
+                  labelText: l10n.paid,
+                  prefixIcon: const Icon(Icons.payments_outlined, size: 20),
+                  helperText: l10n.remainingBalanceHelper,
+                ),
+                textInputAction: TextInputAction.next,
+                maxDecimals: 4,
+                showMultipliers: true,
+                onTap: () {
+                  if (_paidController.text.isNotEmpty) {
+                    _paidController.selection = TextSelection(
+                      baseOffset: 0,
+                      extentOffset: _paidController.text.length,
+                    );
+                  }
+                },
+              ),
+            ],
+            if (_paymentOption != InvoicePaymentOption.credit &&
+                _enabledMethods.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                l10n.paymentMethod,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _enabledMethods.map((m) {
+                  return ChoiceChip(
+                    label: Text(m.label(l10n.langCode)),
+                    selected: _paymentMethod == m.key,
+                    onSelected: (_) => setState(() => _paymentMethod = m.key),
+                  );
+                }).toList(),
+              ),
+            ],
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _notesController,
+              decoration: InputDecoration(
+                labelText: l10n.notes,
+                prefixIcon: const Icon(Icons.notes_rounded, size: 20),
+              ),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 16),
+            AppTotalsCard(
+              subtotal: subtotal,
+              discount: discount,
+              taxAmount: totals.taxAmount,
+              taxRate: _business?.taxRate ?? 0,
+              total: total,
+              paid: paid,
+              remaining: remaining,
+              currencySymbol: _business?.currencySymbol ?? '',
+              isTaxInclusive: _business?.pricesIncludeTax ?? false,
+              netTaxableBase: (_business?.pricesIncludeTax ?? false)
+                  ? (total - totals.taxAmount)
+                  : null,
+            ),
+          ],
         ),
       ),
     );

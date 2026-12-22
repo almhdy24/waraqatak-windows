@@ -21,7 +21,8 @@ void main() {
       if (!src.contains('Scaffold(')) continue;
       if (src.contains('ResponsiveCenter') ||
           src.contains('MasterDetailLayout') ||
-          src.contains('LayoutBuilder')) {
+          src.contains('LayoutBuilder') ||
+          src.contains('DocumentEditorLayout')) {
         continue;
       }
       offenders.add(path);

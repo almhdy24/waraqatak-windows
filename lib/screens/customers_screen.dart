@@ -375,6 +375,7 @@ class _CustomersScreenState extends State<CustomersScreen>
     }
 
     return DesktopTable<Contact>(
+      storageKey: 'customers',
       rows: contacts,
       labels: [l10n.displayName, l10n.phone, l10n.status],
       values: (c) => [

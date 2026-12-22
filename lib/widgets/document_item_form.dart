@@ -12,6 +12,7 @@ import '../services/access/permission_registry.dart';
 import '../services/document_service.dart';
 import '../utils/format_utils.dart';
 import '../utils/number_input.dart';
+import '../desktop/editor/document_editor_layout.dart';
 import 'amount_field.dart';
 import 'app_design_tokens.dart';
 import 'product_autocomplete_field.dart';
@@ -375,6 +376,11 @@ class _DocumentItemFormState extends State<DocumentItemForm>
           '${l10n.itemTaxable} (${FormatUtils.formatTaxRate(widget.taxRate!)})';
     } else {
       taxBadgeLabel = l10n.itemTaxable;
+    }
+
+    // UX-2: one table row per line in the wide desktop editor.
+    if (EditorLineLayout.rowsOf(context)) {
+      return _buildRow(context, l10n, cs, lineTotal, taxBadgeLabel);
     }
 
     return Card(
@@ -747,6 +753,254 @@ class _DocumentItemFormState extends State<DocumentItemForm>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Desktop row layout: product, description, quantity, price, total, tax
+  /// and remove in one line; pricing tier and unit choices below it when
+  /// they apply. Same controllers and callbacks as the card layout.
+  Widget _buildRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme cs,
+    double lineTotal,
+    String taxBadgeLabel,
+  ) {
+    InputDecoration deco(String hint) => InputDecoration(
+      hintText: hint,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      border: const OutlineInputBorder(),
+    );
+    void selectAll(TextEditingController c) {
+      if (c.text.isNotEmpty) {
+        c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
+      }
+    }
+
+    final tiers =
+        WholesaleFeature.isWholesaleActive(widget.wholesalePricingEnabled) &&
+        !widget.usePurchasePrice;
+    final units =
+        _selectedProduct != null &&
+        _availableUnits.isNotEmpty &&
+        !widget.usePurchasePrice;
+    Widget chip(String label, bool selected, VoidCallback onSelected) =>
+        ChoiceChip(
+          label: Text(label, style: const TextStyle(fontSize: 11)),
+          selected: selected,
+          onSelected: (on) {
+            if (on) onSelected();
+          },
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        );
+
+    return Container(
+      key: const ValueKey('document_line_row'),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: cs.outlineVariant)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 5,
+                child: _selectedProductId == null
+                    ? ProductAutocompleteField(
+                        label: l10n.productName,
+                        controller: _effectiveProductNameController,
+                        onProductSelected: _onProductSelected,
+                        onTextChanged: (_) => widget.onChanged?.call(),
+                        onCreateNamed:
+                            AccessGuard.can(PermissionRegistry.productsManage)
+                            ? _createNamedProduct
+                            : null,
+                      )
+                    : InputDecorator(
+                        decoration: deco(l10n.productName).copyWith(
+                          suffixIcon: IconButton(
+                            tooltip: l10n.delete,
+                            icon: const Icon(Icons.close, size: 16),
+                            onPressed: _clearProduct,
+                          ),
+                        ),
+                        child: Text(
+                          _effectiveProductNameController.text.isNotEmpty
+                              ? _effectiveProductNameController.text
+                              : l10n.item,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 4,
+                child: TextFormField(
+                  controller: widget.descriptionController,
+                  decoration: deco(l10n.itemDescription),
+                  textInputAction: TextInputAction.next,
+                  validator: (v) {
+                    final hasName = _effectiveProductNameController.text
+                        .trim()
+                        .isNotEmpty;
+                    final hasDesc = v != null && v.trim().isNotEmpty;
+                    if (!hasName && !hasDesc) return l10n.required;
+                    return null;
+                  },
+                  onChanged: (_) => widget.onChanged?.call(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: EditorLinesHeader.quantityWidth,
+                child: AmountField(
+                  controller: widget.quantityController,
+                  focusNode: _quantityFocusNode,
+                  decoration: deco(l10n.itemQuantity),
+                  textInputAction: TextInputAction.next,
+                  maxDecimals: 4,
+                  showMultipliers: false,
+                  onTap: () => selectAll(widget.quantityController),
+                  validator: (v) {
+                    final q = NumberInput.parse(v ?? '');
+                    if (q == null || q <= 0) return l10n.invalidQuantity;
+                    return null;
+                  },
+                  onChanged: _onQuantityChanged,
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: EditorLinesHeader.priceWidth,
+                child: AmountField(
+                  controller: widget.priceController,
+                  decoration: deco(l10n.itemPrice),
+                  textInputAction: TextInputAction.next,
+                  maxDecimals: 4,
+                  showMultipliers: true,
+                  onTap: () => selectAll(widget.priceController),
+                  validator: (v) {
+                    final p = NumberInput.parse(v ?? '');
+                    if (p == null || p < 0) return l10n.invalidAmount;
+                    return null;
+                  },
+                  onChanged: (val) {
+                    widget.onManualPriceChanged?.call(true);
+                    widget.onChanged?.call();
+                  },
+                ),
+              ),
+              SizedBox(
+                width: EditorLinesHeader.totalWidth,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 10, end: 4),
+                  child: Text(
+                    FormatUtils.formatMoney(lineTotal),
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: cs.primary,
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: taxBadgeLabel,
+                onPressed: () {
+                  widget.onTaxableChanged(!widget.taxable);
+                  widget.onChanged?.call();
+                },
+                icon: Icon(
+                  widget.taxable
+                      ? Icons.check_box
+                      : Icons.check_box_outline_blank,
+                  size: 20,
+                  color: widget.taxable ? cs.primary : cs.onSurfaceVariant,
+                ),
+              ),
+              IconButton(
+                tooltip: '${l10n.delete} (Ctrl+Delete)',
+                onPressed: widget.onDelete,
+                icon: Icon(Icons.delete_outline, color: cs.error, size: 20),
+              ),
+            ],
+          ),
+          if (tiers || units)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (tiers) ...[
+                    Text(
+                      '${l10n.pricingTier}:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    chip(
+                      l10n.linePriceRetail,
+                      widget.pricingCategory == Contact.categoryRetail &&
+                          !widget.isManualPrice,
+                      () => _applyTier(Contact.categoryRetail),
+                    ),
+                    chip(
+                      l10n.linePriceWholesale,
+                      widget.pricingCategory == Contact.categoryWholesale &&
+                          !widget.isManualPrice,
+                      () => _applyTier(Contact.categoryWholesale),
+                    ),
+                    if (widget.isManualPrice || widget.pricingCategory == null)
+                      Text(
+                        l10n.linePriceManual,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                  if (units) ...[
+                    if (tiers) const SizedBox(width: 12),
+                    Text(
+                      '${l10n.salesUnit}:',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    chip(
+                      _selectedProduct!.unit?.isNotEmpty == true
+                          ? _selectedProduct!.unit!
+                          : l10n.baseUnit,
+                      _selectedUnit == null,
+                      () => _onUnitSelected(null),
+                    ),
+                    for (final u in _availableUnits)
+                      chip(
+                        u.unitName,
+                        _selectedUnit?.id == u.id ||
+                            (_selectedUnit != null &&
+                                _selectedUnit!.unitName == u.unitName),
+                        () => _onUnitSelected(u),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

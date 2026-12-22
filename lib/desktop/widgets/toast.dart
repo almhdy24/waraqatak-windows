@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../localization/app_localizations.dart';
-import '../../localization/desktop_strings.dart';
 import '../desktop_tokens.dart';
 
 /// Small desktop notification at the bottom start corner (bottom right in

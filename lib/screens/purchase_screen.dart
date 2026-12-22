@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../desktop/editor/document_editor_layout.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
@@ -22,7 +23,6 @@ import '../widgets/contact_autocomplete_field.dart';
 import '../widgets/discount_input_field.dart';
 import '../widgets/document_item_form.dart';
 import 'document_detail_screen.dart';
-import '../widgets/responsive.dart';
 
 class PurchaseScreen extends StatefulWidget {
   final Contact? preselectedContact;
@@ -189,7 +189,8 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   double _paidFor(double total) => switch (_paymentOption) {
     PurchasePaymentOption.fullyPaid => total,
     PurchasePaymentOption.credit => 0.0,
-    PurchasePaymentOption.partial => NumberInput.parse(_paidController.text) ?? 0,
+    PurchasePaymentOption.partial =>
+      NumberInput.parse(_paidController.text) ?? 0,
   };
 
   ({double subtotal, double taxAmount, double total}) get _totals {
@@ -218,10 +219,9 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
           ? _productNameControllers[i].text.trim()
           : '';
       final desc = _descriptionControllers[i].text.trim();
-      final effectiveDesc =
-          (name.isNotEmpty && desc.isNotEmpty && name != desc)
-              ? '$name\n$desc'
-              : (name.isNotEmpty ? name : desc);
+      final effectiveDesc = (name.isNotEmpty && desc.isNotEmpty && name != desc)
+          ? '$name\n$desc'
+          : (name.isNotEmpty ? name : desc);
       return DocumentItemInput(
         description: effectiveDesc,
         quantity: NumberInput.parse(_quantityControllers[i].text) ?? 0,
@@ -275,7 +275,8 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
         type: 'purchase',
         business: _business!,
         contact: _selectedContact,
-        recipientName: _selectedContact?.name ??
+        recipientName:
+            _selectedContact?.name ??
             (_supplierController.text.trim().isNotEmpty
                 ? _supplierController.text.trim()
                 : null),
@@ -344,301 +345,313 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       },
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.purchase), centerTitle: true),
-        bottomNavigationBar: SafeArea(
-          child: Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              border: Border(
-                top: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-              boxShadow: AppDesignTokens.softShadow(context),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.total,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      AppAmountText(
-                        amount: total,
-                        currencySymbol: _business?.currencySymbol ?? '',
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
-                    ],
+        body: DocumentEditorLayout(
+          formKey: _formKey,
+          documentType: 'purchase',
+          onSave: () {
+            if (!_saving) _save();
+          },
+          onAddLine: _addItem,
+          bar: SafeArea(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                border: Border(
+                  top: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
                   ),
                 ),
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: _saving ? null : () => _save(isDraft: true),
-                  child: Text(l10n.saveDraft),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _saving ? null : () => _save(),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(
-                      110,
-                      AppDesignTokens.minTouchTarget,
+                boxShadow: AppDesignTokens.softShadow(context),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.total,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                        AppAmountText(
+                          amount: total,
+                          currencySymbol: _business?.currencySymbol ?? '',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ],
                     ),
                   ),
-                  child: _saving
-                      ? SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Theme.of(context).colorScheme.onPrimary,
-                          ),
-                        )
-                      : Text(l10n.savePurchase),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: _saving ? null : () => _save(isDraft: true),
+                    child: Text(l10n.saveDraft),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: _saving ? null : () => _save(),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(
+                        110,
+                        AppDesignTokens.minTouchTarget,
+                      ),
+                    ),
+                    child: _saving
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Theme.of(context).colorScheme.onPrimary,
+                            ),
+                          )
+                        : Text(l10n.savePurchase),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        body: ResponsiveCenter(
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsetsDirectional.all(16),
-              children: [
-                DocumentDateField(
-                  date: _docDay,
-                  onChanged: (d) => setState(() => _docDay = d),
-                ),
-                const SizedBox(height: 12),
-                ContactAutocompleteField(
-                  label: l10n.supplier,
-                  type: 'supplier',
-                  initialContact: _selectedContact,
-                  controller: _supplierController,
-                  onContactChanged: (contact) => setState(() => _selectedContact = contact),
-                ),
-                const SizedBox(height: 16),
-                AppSectionHeader(
-                  title: l10n.items,
-                  count: _descriptionControllers.length,
-                ),
-                const SizedBox(height: 8),
-                ...List.generate(
-                  _descriptionControllers.length,
-                  (index) => DocumentItemForm(
-                    key: ObjectKey(_descriptionControllers[index]),
-                    productNameController:
-                        index < _productNameControllers.length
-                            ? _productNameControllers[index]
-                            : null,
-                    descriptionController: _descriptionControllers[index],
-                    quantityController: _quantityControllers[index],
-                    priceController: _priceControllers[index],
-                    taxable: _taxableList[index],
-                    taxRate: _taxRates[index],
-                    productId: _productIds[index],
-                    usePurchasePrice: true,
-                    onProductChanged: (productId) =>
-                        setState(() => _productIds[index] = productId),
-                    onProductSelected: (product) {
-                      setState(() {
-                        if (product == null) {
-                          _taxRates[index] = null;
-                        } else if (!product.isTaxable) {
-                          _taxableList[index] = false;
-                          _taxRates[index] = 0.0;
-                        } else if (product.taxProfileId != null) {
-                          _taxRates[index] =
-                              _profileRates[product.taxProfileId];
-                        } else {
-                          _taxRates[index] = null;
-                        }
-                      });
-                    },
-                    onTaxableChanged: (value) =>
-                        setState(() => _taxableList[index] = value ?? true),
-                    onDelete: () => _removeItem(index),
-                    onChanged: () => setState(() {}),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _addItem,
-                  icon: const Icon(Icons.add_circle_outline_rounded),
-                  label: Text(l10n.addItem),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        AppDesignTokens.buttonRadius,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  l10n.paymentDetails,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SegmentedButton<PurchasePaymentOption>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: PurchasePaymentOption.fullyPaid,
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          l10n.paidStatus,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.check_circle_outline, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: PurchasePaymentOption.partial,
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          l10n.statusPartiallyPaid,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.pie_chart_outline, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: PurchasePaymentOption.credit,
-                      label: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          l10n.unpaidStatus,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.hourglass_empty_rounded, size: 16),
-                    ),
-                  ],
-                  selected: {_paymentOption},
-                  onSelectionChanged: (set) {
-                    final opt = set.first;
+          actions: [
+            OutlinedButton(
+              onPressed: _saving ? null : () => _save(isDraft: true),
+              child: Text(l10n.saveDraft),
+            ),
+            FilledButton(
+              key: const ValueKey('editor_save'),
+              onPressed: _saving ? null : () => _save(),
+              child: Text(l10n.savePurchase),
+            ),
+          ],
+          main: [
+            DocumentDateField(
+              date: _docDay,
+              onChanged: (d) => setState(() => _docDay = d),
+            ),
+            const SizedBox(height: 12),
+            ContactAutocompleteField(
+              label: l10n.supplier,
+              type: 'supplier',
+              initialContact: _selectedContact,
+              controller: _supplierController,
+              onContactChanged: (contact) =>
+                  setState(() => _selectedContact = contact),
+            ),
+            const SizedBox(height: 16),
+            AppSectionHeader(
+              title: l10n.items,
+              count: _descriptionControllers.length,
+            ),
+            const EditorLinesHeader(),
+            const SizedBox(height: 8),
+            ...List.generate(
+              _descriptionControllers.length,
+              (index) => EditorLine(
+                key: ObjectKey(_descriptionControllers[index]),
+                onRemove: () => _removeItem(index),
+                child: DocumentItemForm(
+                  key: ObjectKey(_descriptionControllers[index]),
+                  productNameController: index < _productNameControllers.length
+                      ? _productNameControllers[index]
+                      : null,
+                  descriptionController: _descriptionControllers[index],
+                  quantityController: _quantityControllers[index],
+                  priceController: _priceControllers[index],
+                  taxable: _taxableList[index],
+                  taxRate: _taxRates[index],
+                  productId: _productIds[index],
+                  usePurchasePrice: true,
+                  onProductChanged: (productId) =>
+                      setState(() => _productIds[index] = productId),
+                  onProductSelected: (product) {
                     setState(() {
-                      _paymentOption = opt;
-                      if (opt == PurchasePaymentOption.fullyPaid) {
-                        _paidController.text = NumberInput.formatForInput(
-                          _totals.total,
-                          maxDecimals: 4,
-                        );
-                      } else if (opt == PurchasePaymentOption.credit) {
-                        _paidController.text = '0';
-                      } else if (opt == PurchasePaymentOption.partial) {
-                        if (_paidController.text == '0' ||
-                            _paidController.text.isEmpty) {
-                          _paidController.text = NumberInput.formatForInput(
-                            _totals.total,
-                            maxDecimals: 4,
-                          );
-                        }
+                      if (product == null) {
+                        _taxRates[index] = null;
+                      } else if (!product.isTaxable) {
+                        _taxableList[index] = false;
+                        _taxRates[index] = 0.0;
+                      } else if (product.taxProfileId != null) {
+                        _taxRates[index] = _profileRates[product.taxProfileId];
+                      } else {
+                        _taxRates[index] = null;
                       }
                     });
                   },
+                  onTaxableChanged: (value) =>
+                      setState(() => _taxableList[index] = value ?? true),
+                  onDelete: () => _removeItem(index),
+                  onChanged: () => setState(() {}),
                 ),
-                const SizedBox(height: 12),
-                DiscountInputField(
-                  subtotal: subtotal,
-                  currencySymbol: _business?.currencySymbol ?? '',
-                  decimalDigits: Currency.decimalDigitsForCode(
-                    _business?.currencyCode,
-                  ),
-                  initialDiscount: _discount,
-                  onDiscountChanged: (d) => setState(() => _discount = d),
-                ),
-                if (_paymentOption == PurchasePaymentOption.partial) ...[
-                  const SizedBox(height: 12),
-                  AmountField(
-                    controller: _paidController,
-                    decoration: InputDecoration(
-                      labelText: l10n.paid,
-                      prefixIcon: const Icon(Icons.payments_outlined, size: 20),
-                      helperText: l10n.remainingBalanceHelper,
-                    ),
-                    textInputAction: TextInputAction.next,
-                    maxDecimals: 4,
-                    showMultipliers: true,
-                    onTap: () {
-                      if (_paidController.text.isNotEmpty) {
-                        _paidController.selection = TextSelection(
-                          baseOffset: 0,
-                          extentOffset: _paidController.text.length,
-                        );
-                      }
-                    },
-                  ),
-                ],
-                if (_paymentOption != PurchasePaymentOption.credit &&
-                    _enabledMethods.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    l10n.paymentMethod,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _enabledMethods.map((m) {
-                      return ChoiceChip(
-                        label: Text(m.label(l10n.langCode)),
-                        selected: _paymentMethod == m.key,
-                        onSelected: (_) =>
-                            setState(() => _paymentMethod = m.key),
-                      );
-                    }).toList(),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _notesController,
-                  decoration: InputDecoration(
-                    labelText: l10n.notes,
-                    prefixIcon: const Icon(Icons.notes_rounded, size: 20),
-                  ),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 16),
-                AppTotalsCard(
-                  subtotal: subtotal,
-                  discount: discount,
-                  taxAmount: totals.taxAmount,
-                  taxRate: _business?.taxRate ?? 0,
-                  total: total,
-                  paid: paid,
-                  remaining: remaining,
-                  currencySymbol: _business?.currencySymbol ?? '',
-                  isTaxInclusive: _business?.pricesIncludeTax ?? false,
-                  netTaxableBase: (_business?.pricesIncludeTax ?? false)
-                      ? (total - totals.taxAmount)
-                      : null,
-                ),
-                const SizedBox(height: 24),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _addItem,
+              icon: const Icon(Icons.add_circle_outline_rounded),
+              label: Text(l10n.addItem),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    AppDesignTokens.buttonRadius,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          summary: [
+            Text(
+              l10n.paymentDetails,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<PurchasePaymentOption>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: PurchasePaymentOption.fullyPaid,
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.paidStatus,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.check_circle_outline, size: 16),
+                ),
+                ButtonSegment(
+                  value: PurchasePaymentOption.partial,
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.statusPartiallyPaid,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.pie_chart_outline, size: 16),
+                ),
+                ButtonSegment(
+                  value: PurchasePaymentOption.credit,
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.unpaidStatus,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.hourglass_empty_rounded, size: 16),
+                ),
+              ],
+              selected: {_paymentOption},
+              onSelectionChanged: (set) {
+                final opt = set.first;
+                setState(() {
+                  _paymentOption = opt;
+                  if (opt == PurchasePaymentOption.fullyPaid) {
+                    _paidController.text = NumberInput.formatForInput(
+                      _totals.total,
+                      maxDecimals: 4,
+                    );
+                  } else if (opt == PurchasePaymentOption.credit) {
+                    _paidController.text = '0';
+                  } else if (opt == PurchasePaymentOption.partial) {
+                    if (_paidController.text == '0' ||
+                        _paidController.text.isEmpty) {
+                      _paidController.text = NumberInput.formatForInput(
+                        _totals.total,
+                        maxDecimals: 4,
+                      );
+                    }
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+            DiscountInputField(
+              subtotal: subtotal,
+              currencySymbol: _business?.currencySymbol ?? '',
+              decimalDigits: Currency.decimalDigitsForCode(
+                _business?.currencyCode,
+              ),
+              initialDiscount: _discount,
+              onDiscountChanged: (d) => setState(() => _discount = d),
+            ),
+            if (_paymentOption == PurchasePaymentOption.partial) ...[
+              const SizedBox(height: 12),
+              AmountField(
+                controller: _paidController,
+                decoration: InputDecoration(
+                  labelText: l10n.paid,
+                  prefixIcon: const Icon(Icons.payments_outlined, size: 20),
+                  helperText: l10n.remainingBalanceHelper,
+                ),
+                textInputAction: TextInputAction.next,
+                maxDecimals: 4,
+                showMultipliers: true,
+                onTap: () {
+                  if (_paidController.text.isNotEmpty) {
+                    _paidController.selection = TextSelection(
+                      baseOffset: 0,
+                      extentOffset: _paidController.text.length,
+                    );
+                  }
+                },
+              ),
+            ],
+            if (_paymentOption != PurchasePaymentOption.credit &&
+                _enabledMethods.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                l10n.paymentMethod,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _enabledMethods.map((m) {
+                  return ChoiceChip(
+                    label: Text(m.label(l10n.langCode)),
+                    selected: _paymentMethod == m.key,
+                    onSelected: (_) => setState(() => _paymentMethod = m.key),
+                  );
+                }).toList(),
+              ),
+            ],
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _notesController,
+              decoration: InputDecoration(
+                labelText: l10n.notes,
+                prefixIcon: const Icon(Icons.notes_rounded, size: 20),
+              ),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 16),
+            AppTotalsCard(
+              subtotal: subtotal,
+              discount: discount,
+              taxAmount: totals.taxAmount,
+              taxRate: _business?.taxRate ?? 0,
+              total: total,
+              paid: paid,
+              remaining: remaining,
+              currencySymbol: _business?.currencySymbol ?? '',
+              isTaxInclusive: _business?.pricesIncludeTax ?? false,
+              netTaxableBase: (_business?.pricesIncludeTax ?? false)
+                  ? (total - totals.taxAmount)
+                  : null,
+            ),
+          ],
         ),
       ),
     );

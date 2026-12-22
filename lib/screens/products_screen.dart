@@ -544,6 +544,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
 
     return DesktopTable<Product>(
+      storageKey: 'products',
+      numeric: const {2, 3},
       rows: products,
       labels: [
         l10n.productName,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../localization/app_localizations.dart';
-import '../../localization/desktop_strings.dart';
 import '../desktop_tokens.dart';
 
 /// Lays form fields out in two or three columns on regular and wide windows,
