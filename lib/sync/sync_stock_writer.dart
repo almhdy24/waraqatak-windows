@@ -92,21 +92,37 @@ abstract final class SyncStockWriter {
     return m;
   }
 
+  /// One movement as compared: product, quantity, unit cost and date
+  /// (rounded), so a revision's movements are the same rows everywhere.
+  static String _sig(Map<String, Object?> m) {
+    String r(Object? v) => v == null ? '-' : ((v as num) * 1e6).round().toString();
+    return '${m['product_id']}|${r(m['quantity'])}|${r(m['unit_cost'])}|${m['date']}';
+  }
+
   /// Brings the movements of document [docId] to what its current revision
-  /// implies. Movements already equal in quantity per product are kept as
-  /// the app wrote them. Returns the products whose stock may change.
+  /// implies. The app's own rows are kept when they are exactly those rows
+  /// (the usual case); an edit history (sale plus reversal) or a clamped
+  /// oversell is replaced, because average cost replays every costed
+  /// incoming row. Returns the products whose stock or cost may change.
   static Future<Set<int>> syncDocument(DatabaseExecutor txn, int docId) async {
     final want = await _canonical(txn, docId);
     final have = await txn.rawQuery(
-      'SELECT product_id, quantity FROM stock_movements '
-      'WHERE reference_document_id = ?',
+      'SELECT product_id, quantity, unit_cost, date FROM stock_movements '
+      'WHERE reference_document_id = ? AND quantity != 0',
       [docId],
     );
     final a = _byProduct(want);
     final b = _byProduct(have);
     final keys = {...a.keys, ...b.keys};
-    final same = keys.every((k) => ((a[k] ?? 0) - (b[k] ?? 0)).abs() < _eps);
-    if (same) return const {};
+    final wantSig = [for (final m in want) _sig(m)]..sort();
+    final haveSig = [for (final m in have) _sig(m)]..sort();
+    final zeroMarkers = await txn.rawQuery(
+      'SELECT 1 FROM stock_movements WHERE reference_document_id = ? AND quantity = 0 LIMIT 1',
+      [docId],
+    );
+    if (zeroMarkers.isEmpty && wantSig.join(',') == haveSig.join(',')) {
+      return const {};
+    }
     await txn.delete(
       'stock_movements',
       where: 'reference_document_id = ?',

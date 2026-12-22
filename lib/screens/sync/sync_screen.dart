@@ -17,11 +17,8 @@ import '../../widgets/sync_widgets.dart';
 import 'join_group_screen.dart';
 import 'link_device_screen.dart';
 
-String platformLabel(AppLocalizations l, String p) => switch (p) {
-  'android' => l.platformAndroid,
-  'windows' => l.platformWindows,
-  _ => p,
-};
+String platformLabel(AppLocalizations l, String p) =>
+    p == SyncService.platform ? l.platformWindows : l.platformPhone;
 
 /// Sync home (contract 12): status, last sync, "Sync now", pause, linked
 /// devices, conflicts, log, firewall help, privacy and rollback.
@@ -298,7 +295,7 @@ class _SyncScreenState extends State<SyncScreen> {
       for (final d in _devices)
         ListTile(
           key: ValueKey('sync_device_${d.id}'),
-          leading: Icon(d.platform == 'android' ? Icons.phone_android : Icons.computer),
+          leading: Icon(d.platform == SyncService.platform ? Icons.computer : Icons.phone_android),
           title: Text(d.name),
           subtitle: Text(
             [

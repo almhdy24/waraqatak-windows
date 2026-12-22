@@ -28,6 +28,8 @@ void main() {
     databaseFactory = databaseFactoryFfi;
     dir = Directory.systemTemp.createTempSync('sync-migration-');
     db = await buildV66Fixture(p.join(dir.path, 'fixture.db'));
+    // An existing install has already run the v66 post-open steps.
+    await DatabaseHelper.runPostOpenMigrations(db);
     before = await contentFingerprint(db);
     final sw = Stopwatch()..start();
     await db.transaction((t) => DatabaseHelper.instance.upgradeTablesForTest(t, 66, 67));

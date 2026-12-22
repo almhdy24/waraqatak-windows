@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -23,7 +24,10 @@ class SqliteSyncStore implements SyncStore {
   final Database db;
   final SchemaSpec schema;
   final SyncCodec codec;
-  bool _busy = false;
+
+  /// Store transactions run one after another (the engine serializes its
+  /// writes; reads such as `vector()` may overlap with them).
+  Future<void> _tail = Future.value();
 
   /// Runs [body] in a store transaction and returns the app-side context,
   /// for the sealer (which records local ops and canonicalizes derived
@@ -32,10 +36,15 @@ class SqliteSyncStore implements SyncStore {
       transaction((t) => body(t as SqliteSyncTxn));
 
   @override
-  Future<T> transaction<T>(Future<T> Function(SyncTxn txn) body) async {
-    if (_busy) throw StateError('nested sync transaction');
-    _busy = true;
-    try {
+  Future<T> transaction<T>(Future<T> Function(SyncTxn txn) body) {
+    final previous = _tail;
+    final done = Completer<void>();
+    _tail = done.future;
+    return previous.then((_) => _run(body)).whenComplete(done.complete);
+  }
+
+  Future<T> _run<T>(Future<T> Function(SyncTxn txn) body) async {
+    {
       return await db.transaction((t) async {
         await t.rawUpdate('UPDATE sync_context SET applying = 1 WHERE id = 1');
         await t.rawInsert(
@@ -49,8 +58,6 @@ class SqliteSyncStore implements SyncStore {
         await t.rawUpdate('UPDATE sync_context SET applying = 0 WHERE id = 1');
         return result;
       });
-    } finally {
-      _busy = false;
     }
   }
 }
@@ -576,7 +583,9 @@ class SqliteSyncTxn implements SyncTxn {
     if (existing != null) {
       // Already here (re-link of a fact written with a missing reference).
       id = existing as int;
-      await t.update(table, vals, where: 'id = ?', whereArgs: [id]);
+      if (table != 'price_history') {
+        await t.update(table, vals, where: 'id = ?', whereArgs: [id]);
+      }
     } else if (table == 'stock_movements') {
       id = await SyncStockWriter.insertFact(t, {...vals, 'sync_id': row});
     } else {

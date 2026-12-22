@@ -29,6 +29,27 @@ abstract final class SyncSchema {
     'PRAGMA table_info($table)',
   )).any((c) => c['name'] == column);
 
+  /// `price_history` refuses every UPDATE (append-only trigger, S2-13).
+  /// Giving a row its `sync_id` is not a change of history, so the trigger
+  /// is lifted for exactly that statement and recreated with its original
+  /// text in the same transaction.
+  static Future<T> withHistoryIdsWritable<T>(
+    DatabaseExecutor db,
+    Future<T> Function() f,
+  ) async {
+    final rows = await db.rawQuery(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' "
+      "AND name='trg_price_history_no_update'",
+    );
+    final sql = rows.isEmpty ? null : rows.first['sql'] as String?;
+    if (sql != null) await db.execute('DROP TRIGGER trg_price_history_no_update');
+    try {
+      return await f();
+    } finally {
+      if (sql != null) await db.execute(sql);
+    }
+  }
+
   /// Whether the migration already ran on [db].
   static Future<bool> isInstalled(DatabaseExecutor db) =>
       _hasTable(db, 'sync_context');
@@ -147,7 +168,15 @@ abstract final class SyncSchema {
     for (final s in migration.randomBackfill) {
       final table = s.split(' ')[1];
       if (!await _hasTable(db, table)) continue;
-      await db.execute(s);
+      if (table == 'price_history') {
+        final missing = await db.rawQuery(
+          'SELECT 1 FROM price_history WHERE sync_id IS NULL LIMIT 1',
+        );
+        if (missing.isEmpty) continue;
+        await withHistoryIdsWritable(db, () => db.execute(s));
+      } else {
+        await db.execute(s);
+      }
     }
     await natural(
       'product_bundle_items',

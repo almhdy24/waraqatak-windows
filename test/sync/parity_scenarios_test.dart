@@ -154,8 +154,8 @@ void main() {
     // A change made after the backup and never sent before the restore.
     final r = Random(7);
     final unsent = await phone.act(() => sell(r));
-    final unsentSync = await phone.act(() async =>
-        (await (await h.database).rawQuery('SELECT sync_id FROM documents WHERE id = ?', [unsent])).first['sync_id']);
+    final unsentNumber = await phone.act(() async =>
+        (await (await h.database).rawQuery('SELECT document_number FROM documents WHERE id = ?', [unsent])).first['document_number']);
     await phone.act(() => BackupService.restoreFromJsonMap(
           jsonDecode(backup) as Map<String, dynamic>,
           createSafetyBackup: false,
@@ -166,7 +166,7 @@ void main() {
     expect(await phone.engine.needsSnapshot(), isFalse);
     await expectParity([pc, phone], reason: 'restore');
     // The change typed before the restore reached the group (2.6).
-    final docs = await pc.db.rawQuery('SELECT 1 FROM documents WHERE sync_id = ?', [unsentSync]);
+    final docs = await pc.db.rawQuery("SELECT 1 FROM documents WHERE type = 'invoice' AND document_number = ?", [unsentNumber]);
     expect(docs, hasLength(1));
     // The new replica numbers with its own series.
     expect(await phone.engine.series(), isNotNull);

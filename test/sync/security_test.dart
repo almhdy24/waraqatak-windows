@@ -176,6 +176,7 @@ void main() {
     await pc.engine.seal();
     await pc.act(() async => sell(Random(1)));
     await pc.sealer.sealDirty();
+    await pc.engine.seal();
     final own = await pc.store.transaction((t) => t.batchesByStatus({BatchStatus.own}));
     own.sort((a, b) => b.seq.compareTo(a.seq));
     final latest = SealedEnvelope.decode(own.first.envelope);

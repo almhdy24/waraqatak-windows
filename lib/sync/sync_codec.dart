@@ -137,7 +137,16 @@ class SyncCodec {
       [id],
     );
     if (taken.isNotEmpty) id = SyncIds.random();
-    await db.rawUpdate('UPDATE $table SET sync_id = ? WHERE id = ?', [id, key]);
+    final value = id;
+    Future<void> write() => db.rawUpdate(
+      'UPDATE $table SET sync_id = ? WHERE id = ?',
+      [value, key],
+    );
+    if (table == 'price_history') {
+      await SyncSchema.withHistoryIdsWritable(db, write);
+    } else {
+      await write();
+    }
     return id;
   }
 

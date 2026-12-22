@@ -20,8 +20,8 @@ extension SyncStrings on AppLocalizations {
 
   // -------------------------------------------------------------- intro
   String get syncIntro => _p(
-    'اربط هاتفك بهذا الكمبيوتر لتظهر نفس الفواتير والأصناف والعملاء على الجهازين. تعمل المزامنة عبر شبكة الواي فاي في المحل، وعبر الإنترنت عندما تكون بعيداً.',
-    'Link your phone to this PC to see the same invoices, items and customers on both. Sync works over the shop Wi-Fi, and over the internet when you are away.',
+    'اربط الهاتف بهذا الكمبيوتر لتظهر نفس الفواتير والأصناف والعملاء على الجهازين. تعمل المزامنة عبر شبكة الواي فاي في المحل، وعبر الإنترنت عندما تكون بعيداً.',
+    'Link the phone to this PC to see the same invoices, items and customers on both. Sync works over the shop Wi-Fi, and over the internet when you are away.',
   );
   String get syncStart => _p('تشغيل المزامنة وربط هاتف', 'Turn on sync and link a phone');
   String get syncStartNote => _p(
@@ -71,10 +71,10 @@ extension SyncStrings on AppLocalizations {
       'Sync needs an active licence or trial.',
     ),
     SyncBlock.licenceNeedsInternet => _p(
-      'نحتاج الاتصال بالإنترنت مرة واحدة للتحقق من الترخيص قبل المزامنة. اتصل بالإنترنت ثم اضغط «مزامنة الآن».',
+      'نحتاج الاتصال بالإنترنت مرة واحدة للتحقق من الترخيص قبل المزامنة. اتصل بالإنترنت ثم انقر «مزامنة الآن».',
       'Connect to the internet once to confirm your licence, then press "Sync now".',
     ),
-    SyncBlock.paused => _p('أوقفت المزامنة مؤقتاً. اضغط «استئناف المزامنة» متى شئت.', 'You paused sync. Press "Resume sync" any time.'),
+    SyncBlock.paused => _p('أوقفت المزامنة مؤقتاً. انقر «استئناف المزامنة» متى شئت.', 'You paused sync. Press "Resume sync" any time.'),
   };
 
   /// Plain words for an error code (contract 8.6 and section 12).
@@ -85,9 +85,9 @@ extension SyncStrings on AppLocalizations {
     'licence_required' || 'hello_required' => _p('تعذّر التحقق من الترخيص. اتصل بالإنترنت وتأكد أن ترخيصك ساري ثم أعد المحاولة.', 'The licence could not be confirmed. Connect to the internet, check your licence, then retry.'),
     'device_revoked' => _p('أُلغي ربط هذا الجهاز. بياناتك باقية عليه، ويمكنك ربطه من جديد.', 'This device was unlinked. Its data stays here and you can link it again.'),
     'unknown_device' => _p('الخادم لا يعرف هذا الجهاز بعد. افتح ورقتك على الهاتف الذي ربطته ليكمل التسجيل.', 'The server does not know this device yet. Open Waraqatak on the linking phone to finish.'),
-    'device_cap' => _p('وصلت للحد الأقصى: كمبيوتر واحد وثلاثة هواتف. ألغِ ربط جهاز قديم أولاً.', 'Device limit reached: one PC and three phones. Unlink an old device first.'),
-    'qr_expired' => _p('انتهت صلاحية الرمز. اضغط «رمز جديد» وامسحه خلال دقيقتين.', 'The code expired. Press "New code" and scan within two minutes.'),
-    'qr_used' => _p('هذا الرمز استُخدم من قبل. اضغط «رمز جديد».', 'This code was already used. Press "New code".'),
+    'device_cap' => _p('وصلت للحد الأقصى: كمبيوتر واحد وثلاثة هواتف. ألغِ ربط جهاز قديم أولاً.', 'Device limit reached: one PC and three mobile devices. Unlink an old device first.'),
+    'qr_expired' => _p('انتهت صلاحية الرمز. انقر «رمز جديد» وامسحه خلال دقيقتين.', 'The code expired. Press "New code" and scan within two minutes.'),
+    'qr_used' => _p('هذا الرمز استُخدم من قبل. انقر «رمز جديد».', 'This code was already used. Press "New code".'),
     'qr_invalid' => _p('نص الربط غير صحيح. انسخه من الهاتف كاملاً كما هو.', 'The link text is not valid. Copy it completely from the phone.'),
     'pairing_rejected' => _p('لم يتم الربط. أعد المحاولة برمز جديد.', 'Linking did not complete. Try again with a new code.'),
     'transport' || 'rate_limited' || 'busy' => _p('لا يوجد اتصال الآن. سنعيد المحاولة تلقائياً ولن تفقد شيئاً.', 'No connection right now. We retry automatically and nothing is lost.'),
@@ -103,8 +103,8 @@ extension SyncStrings on AppLocalizations {
 
   // ------------------------------------------------------------- linking
   String get linkStep1 => _p('١. على الهاتف افتح ورقتك ← الإعدادات ← ربط جهاز.', '1. On the phone open Waraqatak, Settings, Link a device.');
-  String get linkStep2 => _p('٢. امسح هذا الرمز بكاميرا الهاتف.', '2. Scan this code with the phone.');
-  String get linkStep3 => _p('٣. تأكد أن الرقم المكوّن من ٦ خانات هو نفسه على الجهازين ثم اضغط «موافقة».', '3. Check both screens show the same 6 digits, then press Approve.');
+  String get linkStep2 => _p('٢. امسح هذا الرمز بالهاتف.', '2. Scan this code with the phone.');
+  String get linkStep3 => _p('٣. تأكد أن الرقم المكوّن من ٦ خانات هو نفسه على الجهازين ثم انقر «موافقة».', '3. Check both screens show the same 6 digits, then press Approve.');
   String linkExpiresIn(int seconds) => _p('ينتهي الرمز خلال $seconds ثانية', 'Code expires in $seconds s');
   String get linkNewCode => _p('رمز جديد', 'New code');
   String get linkCodeExpired => _p('انتهت صلاحية الرمز.', 'The code expired.');
@@ -121,14 +121,14 @@ extension SyncStrings on AppLocalizations {
   String get linkUnlinkNow => _p('إلغاء ربط هذا الجهاز الآن', 'Unlink this device now');
   String get linkRejected => _p('رُفض الطلب. لم يُربط أي جهاز.', 'Request rejected. Nothing was linked.');
   String get linkCopyText => _p('نسخ نص الربط', 'Copy link text');
-  String get platformAndroid => _p('هاتف أندرويد', 'Android phone');
+  String get platformPhone => _p('هاتف', 'Phone');
   String get platformWindows => _p('كمبيوتر ويندوز', 'Windows PC');
 
   // ------------------------------------------------------------ joining
   String get importFromPhone => _p('استيراد بياناتي من الهاتف', 'Import my data from the phone');
-  String get joinTitle => _p('ربط هذا الكمبيوتر بهاتفك', 'Link this PC to your phone');
-  String get joinStep1 => _p('١. على الهاتف افتح ورقتك ← الإعدادات ← ربط جهاز، ثم اضغط «نسخ نص الربط» وأرسله لهذا الكمبيوتر.', '1. On the phone open Settings, Link a device, press "Copy link text" and send it to this PC.');
-  String get joinStep2 => _p('٢. الصق النص هنا واضغط «متابعة».', '2. Paste the text here and press Continue.');
+  String get joinTitle => _p('ربط هذا الكمبيوتر بالهاتف', 'Link this PC to the phone');
+  String get joinStep1 => _p('١. على الهاتف افتح ورقتك ← الإعدادات ← ربط جهاز، ثم انقر «نسخ نص الربط» وأرسله لهذا الكمبيوتر.', '1. On the phone open Settings, Link a device, press "Copy link text" and send it to this PC.');
+  String get joinStep2 => _p('٢. الصق النص هنا وانقر «متابعة».', '2. Paste the text here and press Continue.');
   String get joinStep3 => _p('٣. وافق على الهاتف، ثم تأكد أن الرقم نفسه على الجهازين.', '3. Approve on the phone, then check both show the same number.');
   String get joinField => _p('نص الربط من الهاتف', 'Link text from the phone');
   String get joinContinue => _p('متابعة', 'Continue');
@@ -189,7 +189,7 @@ extension SyncStrings on AppLocalizations {
   );
   String get firewallTitle => _p('إذا لم يجد الهاتف الكمبيوتر', 'If the phone cannot find the PC');
   String get firewallSteps => _p(
-    'عند أول تشغيل للمزامنة يسأل ويندوز: «هل تسمح لـ ورقتك بالوصول إلى الشبكة؟». اختر «شبكات خاصة» واضغط «السماح بالوصول». '
+    'عند أول تشغيل للمزامنة يسأل ويندوز: «هل تسمح لـ ورقتك بالوصول إلى الشبكة؟». اختر «شبكات خاصة» وانقر «السماح بالوصول». '
         'إذا ضغطت «إلغاء» بالخطأ: افتح «جدار حماية Windows Defender» ← «السماح لتطبيق عبر جدار الحماية» ← فعّل «ورقتك» في عمود «خاص». '
         'تأكد أن الهاتف والكمبيوتر على نفس شبكة الواي فاي، وأن شبكة الكمبيوتر مضبوطة كـ«خاصة». إن لم ينجح ذلك ستعمل المزامنة عبر الإنترنت.',
     'The first time, Windows asks whether Waraqatak may access the network. Choose "Private networks" and press "Allow access". '
@@ -208,7 +208,7 @@ extension SyncStrings on AppLocalizations {
   );
   String get syncPausedBanner => _p('المزامنة متوقفة مؤقتاً على هذا الكمبيوتر.', 'Sync is paused on this PC.');
   String get syncRestoreBanner => _p(
-    'بعد الاستعادة ننتظر بيانات المحل من جهازك الآخر. اضغط «مزامنة الآن» قبل إضافة فواتير جديدة.',
+    'بعد الاستعادة ننتظر بيانات المحل من جهازك الآخر. انقر «مزامنة الآن» قبل إضافة فواتير جديدة.',
     'After the restore we wait for the shop data from your other device. Press "Sync now" before adding new invoices.',
   );
 }

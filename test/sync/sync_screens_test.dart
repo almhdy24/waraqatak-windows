@@ -42,6 +42,14 @@ Widget app(Widget home) => LanguageProvider(
   ),
 );
 
+/// Lets real database I/O finish and the UI catch up (several round trips).
+Future<void> io(WidgetTester tester, [int rounds = 12]) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await tester.pump();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final s = SyncService.instance;
@@ -153,7 +161,7 @@ void main() {
       if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
       return null;
     });
-    await tester.pumpWidget(app(Builder(builder: (c) => TextButton(onPressed: () => showFirewallHelp(c), child: const Text('x')))));
+    await tester.pumpWidget(app(Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => showFirewallHelp(c), child: const Text('x'))))));
     await tester.tap(find.text('x'));
     await tester.pumpAndSettle();
     expect(find.text(l.firewallSteps), findsOneWidget);
@@ -188,8 +196,7 @@ void main() {
     final code = await tester.runAsync(() => pairingCode(qr, phone!.signPublic, s.engine!.identity.signPublic));
     expect(find.text('${code!.substring(0, 3)} ${code.substring(3)}'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('link_approve')));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
-    await tester.pump();
+    await io(tester, 25);
     expect(find.byKey(const ValueKey('link_approved')), findsOneWidget);
     expect(find.text(l.linkApprovedCheck), findsOneWidget);
     final devices = await tester.runAsync(s.devices);
@@ -229,14 +236,12 @@ void main() {
       });
     });
     await tester.pumpWidget(app(const SyncConflictsScreen()));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
-    await tester.pump();
+    await io(tester);
     expect(find.text(l.conflictDocument('INV-KM-00042')), findsOneWidget);
     expect(find.text(l.conflictKindEdit), findsOneWidget);
     expect(find.text(l.conflictReapply), findsOneWidget);
     await tester.tap(find.text(l.conflictKeep));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
-    await tester.pump();
+    await io(tester, 20);
     expect(find.byKey(const ValueKey('conflicts_empty')), findsOneWidget);
   });
 
