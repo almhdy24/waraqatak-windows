@@ -432,3 +432,18 @@ New desktop shell, component, report and settings strings (`lib/localization/des
 | `rptUncategorized` | بدون فئة | No category |
 
 Changed: the shortcut sheet line for F1 reads «مركز المساعدة» (`helpCenter`) instead of repeating the sheet title. The desktop-copy guard also bans «اسحب» (drag/swipe instruction).
+
+## Sync diagnostics
+
+`lib/localization/sync_strings.dart`. The report itself is English plain text for support; only the window is translated.
+
+| Key | Arabic | English |
+|---|---|---|
+| `diagTitle` | تشخيص المزامنة | Sync diagnostics |
+| `diagEntry` | تقرير تشخيص المزامنة | Sync diagnostics report |
+| `diagIntro` | تقرير نصي يساعد الدعم الفني على فهم مشكلة المزامنة. لا يحتوي على مفاتيح أو كلمات مرور أو مفتاح الترخيص أو أسماء العملاء أو المبالغ أو محتوى المستندات. | A plain-text report that helps support understand a sync problem. It contains no keys, passwords, licence key, customer names, amounts or document contents. |
+| `diagCopy` | نسخ التقرير | Copy report |
+| `diagSave` | حفظ التقرير | Save report |
+| `diagCopied` | تم نسخ التقرير. | Report copied. |
+| `diagSaved` | تم حفظ التقرير. | Report saved. |
+| `diagFailed` | تعذّر إعداد التقرير. أعد المحاولة. | The report could not be prepared. Try again. |

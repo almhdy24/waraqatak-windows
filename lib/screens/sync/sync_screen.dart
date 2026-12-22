@@ -17,6 +17,7 @@ import '../../widgets/responsive.dart';
 import '../../widgets/sync_widgets.dart';
 import 'join_group_screen.dart';
 import 'link_device_screen.dart';
+import 'sync_diagnostics_screen.dart';
 
 String platformLabel(AppLocalizations l, String p) =>
     p == SyncService.platform ? l.platformWindows : l.platformPhone;
@@ -435,6 +436,15 @@ class _SyncScreenState extends State<SyncScreen> {
         subtitle: Text(l.leaveExplain),
         onTap: _busy ? null : _leave,
       ),
+      ListTile(
+        key: const ValueKey('sync_diagnostics_tile'),
+        leading: const Icon(Icons.bug_report_outlined),
+        title: Text(l.diagEntry),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => SyncDiagnosticsScreen(service: _s)),
+        ),
+      ),
     ];
     // UX-2: status, actions and devices on the start side; conflicts, log,
     // firewall help and leave on the end side when the window is wide.
@@ -496,9 +506,18 @@ class _SyncScreenState extends State<SyncScreen> {
                 ...(s.linked ? _linked(l, s) : _notLinked(l, s)),
                 if (!s.linked) ...[
                   const SizedBox(height: 12),
-                  Text(
-                    l.syncPrivacy,
-                    style: Theme.of(context).textTheme.bodySmall,
+                  Text(l.syncPrivacy, style: Theme.of(context).textTheme.bodySmall),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      key: const ValueKey('sync_diagnostics_button'),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => SyncDiagnosticsScreen(service: _s)),
+                      ),
+                      icon: const Icon(Icons.bug_report_outlined),
+                      label: Text(l.diagEntry),
+                    ),
                   ),
                 ],
               ],
