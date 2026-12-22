@@ -191,7 +191,7 @@ String buildSyncDiagnostics(SyncDiagnosticsInput i) {
 Future<SyncDiagnosticsInput> collectSyncDiagnostics(SyncService s) async {
   String version = '-';
   try {
-    final p = await PackageInfo.fromPlatform();
+    final p = await PackageInfo.fromPlatform().timeout(const Duration(seconds: 2));
     version = '${p.version}+${p.buildNumber}';
   } catch (_) {
     // Unknown version.

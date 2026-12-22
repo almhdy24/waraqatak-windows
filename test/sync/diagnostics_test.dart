@@ -227,11 +227,11 @@ void main() {
           ),
         ),
       );
-      for (var i = 0; i < 12; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 40)),
-        );
-        await tester.pump();
+      // Real I/O (database, roster) and the 2 s version lookup: wait for the
+      // report instead of a fixed number of rounds (slower ARM64 runners).
+      for (var i = 0; i < 80 && find.byKey(const ValueKey('diag_report')).evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.byKey(const ValueKey('diag_report')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('diag_copy')));
