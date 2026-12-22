@@ -20,7 +20,7 @@ void main() {
 
   test('desktop copy avoids touch, phone and app store instructions', () {
     final banned = RegExp(
-      r'\b(tap|swipe|android|long[ -]press|camera|phones|google play|app store|share sheet|your phone|pull to refresh|shake your|mobile data)\b|هاتفك|الهواتف|كاميرا|اضغط|مطوّ?لا|اللمس|أندرويد|اندرويد|اشترك الآن',
+      r'\b(tap|swipe|android|long[ -]press|camera|phones|google play|app store|share sheet|your phone|pull to refresh|shake your|mobile data)\b|هاتفك|الهواتف|كاميرا|اضغط|اسحب|مطوّ?لا|اللمس|أندرويد|اندرويد|اشترك الآن',
       caseSensitive: false,
     );
     final hits = <String>[];

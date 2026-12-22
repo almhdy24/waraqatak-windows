@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import '../services/desktop_backup.dart';
 import 'package:flutter/material.dart';
+import '../desktop/settings/settings_two_pane.dart';
 
 import '../core/constants/app_constants.dart';
 import '../core/feature_gate.dart';
@@ -39,7 +40,6 @@ import '../widgets/app_design_tokens.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/backup_password_dialog.dart';
-import '../widgets/responsive.dart';
 import '../services/access/access_guard.dart';
 import '../services/access/permission_registry.dart';
 import '../services/access/session_manager.dart';
@@ -726,91 +726,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
     ];
 
-    Widget section(String title) => Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 20, 6),
-      child: Text(
-        title,
-        style: TextStyle(
-          color: cs.primary,
-          fontWeight: FontWeight.bold,
-          fontSize: 13,
-        ),
-      ),
-    );
+    Widget section(String title) => SettingsSectionTitle(title);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settings), centerTitle: true),
-      body: ResponsiveCenter(
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            if (_isRestoring) const LinearProgressIndicator(),
-            // ── Current User Profile (Multi-User Only) ──────────────────────
-            const CurrentUserProfileCard(),
+      // UX-2: two panes (searchable categories + section) on wide windows.
+      body: SettingsTwoPane(
+        children: [
+          if (_isRestoring) const LinearProgressIndicator(),
+          // ── Current User Profile (Multi-User Only) ──────────────────────
+          const CurrentUserProfileCard(),
 
-            // ── Activation ──────────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
-              child: Card(
-                elevation: 0,
-                color: cs.primaryContainer.withValues(alpha: 0.35),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    AppDesignTokens.cardRadius,
-                  ),
-                  side: BorderSide(color: cs.primary.withValues(alpha: 0.2)),
+          // ── Activation ──────────────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
+            child: Card(
+              elevation: 0,
+              color: cs.primaryContainer.withValues(alpha: 0.35),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
+                side: BorderSide(color: cs.primary.withValues(alpha: 0.2)),
+              ),
+              child: ListTile(
+                leading: Icon(
+                  Icons.workspace_premium_rounded,
+                  color: cs.primary,
+                  size: 28,
                 ),
-                child: ListTile(
-                  leading: Icon(
-                    Icons.workspace_premium_rounded,
-                    color: cs.primary,
-                    size: 28,
-                  ),
-                  title: Text(
-                    l10n.licenseScreenTitle,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: Text(_entitlementLabel(l10n)),
-                  trailing: Icon(chevronIcon, color: cs.primary),
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const LicenseScreen()),
-                    );
-                    if (mounted) _loadEntitlement();
-                  },
+                title: Text(
+                  l10n.licenseScreenTitle,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
+                subtitle: Text(_entitlementLabel(l10n)),
+                trailing: Icon(chevronIcon, color: cs.primary),
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LicenseScreen()),
+                  );
+                  if (mounted) _loadEntitlement();
+                },
               ),
             ),
+          ),
 
-            if (businessTiles.isNotEmpty) ...[
-              section(l10n.settingsSectionBusiness),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      AppDesignTokens.cardRadius,
-                    ),
-                    side: BorderSide(
-                      color: cs.outlineVariant.withValues(alpha: 0.7),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      for (int i = 0; i < businessTiles.length; i++) ...[
-                        businessTiles[i],
-                        if (i < businessTiles.length - 1)
-                          const Divider(height: 1, indent: 16, endIndent: 16),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ],
-
-            section(l10n.settingsSectionAppearance),
+          if (businessTiles.isNotEmpty) ...[
+            section(l10n.settingsSectionBusiness),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Card(
@@ -825,287 +786,306 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 child: Column(
                   children: [
-                    ListTile(
-                      leading: const Icon(Icons.language_rounded),
-                      title: Text(l10n.languageLabel),
-                      trailing: DropdownButton<String>(
-                        value: provider?.langCode ?? 'ar',
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          DropdownMenuItem(
-                            value: 'ar',
-                            child: Text(AppLocalizations('ar').arabic),
-                          ),
-                          DropdownMenuItem(
-                            value: 'en',
-                            child: Text(AppLocalizations('en').english),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) provider?.onChangeLanguage(v);
-                        },
-                      ),
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      leading: const Icon(Icons.dark_mode_outlined),
-                      title: Text(l10n.themeModeLabel),
-                    ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        16,
-                        0,
-                        16,
-                        16,
-                      ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<ThemeMode>(
-                          showSelectedIcon: false,
-                          segments: [
-                            ButtonSegment(
-                              value: ThemeMode.light,
-                              icon: const Icon(Icons.light_mode_outlined),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(l10n.themeLight),
-                              ),
-                            ),
-                            ButtonSegment(
-                              value: ThemeMode.dark,
-                              icon: const Icon(Icons.dark_mode_outlined),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(l10n.themeDark),
-                              ),
-                            ),
-                            ButtonSegment(
-                              value: ThemeMode.system,
-                              icon: const Icon(Icons.brightness_auto_outlined),
-                              label: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(l10n.themeSystem),
-                              ),
-                            ),
-                          ],
-                          selected: {themeScope?.themeMode ?? ThemeMode.light},
-                          onSelectionChanged: (s) =>
-                              themeScope?.onChangeThemeMode(s.first),
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    // Per-device display preference, not an organization-wide setting,
-                    // so it intentionally does NOT require an admin permission.
-                    ListenableBuilder(
-                      listenable: QuickSaleSettings.instance,
-                      builder: (context, _) => Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SwitchListTile(
-                            secondary: const Icon(Icons.photo_library_outlined),
-                            title: Text(l10n.quickSaleImagesSettingTitle),
-                            subtitle: Text(l10n.quickSaleImagesSettingDesc),
-                            value: QuickSaleSettings.instance.showProductImages,
-                            onChanged: (val) {
-                              QuickSaleSettings.instance.setShowProductImages(
-                                val,
-                              );
-                            },
-                          ),
-                          Padding(
-                            padding: const EdgeInsetsDirectional.fromSTEB(
-                              16,
-                              12,
-                              16,
-                              16,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.dashboard_customize_outlined,
-                                      color: cs.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.posLayoutSettingTitle,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodyLarge,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: SegmentedButton<bool>(
-                                    segments: [
-                                      ButtonSegment<bool>(
-                                        value: true,
-                                        icon: const Icon(
-                                          Icons.grid_view_outlined,
-                                        ),
-                                        label: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text(l10n.posGridView),
-                                        ),
-                                      ),
-                                      ButtonSegment<bool>(
-                                        value: false,
-                                        icon: const Icon(
-                                          Icons.view_list_outlined,
-                                        ),
-                                        label: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text(l10n.posListView),
-                                        ),
-                                      ),
-                                    ],
-                                    selected: {
-                                      QuickSaleSettings.instance.isGridLayout,
-                                    },
-                                    onSelectionChanged: (s) => QuickSaleSettings
-                                        .instance
-                                        .setIsGridLayout(s.first),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            if (dataTiles.isNotEmpty) ...[
-              section(l10n.settingsSectionData),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      AppDesignTokens.cardRadius,
-                    ),
-                    side: BorderSide(
-                      color: cs.outlineVariant.withValues(alpha: 0.7),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      for (int i = 0; i < dataTiles.length; i++) ...[
-                        dataTiles[i],
-                        if (i < dataTiles.length - 1)
-                          const Divider(height: 1, indent: 16, endIndent: 16),
-                      ],
+                    for (int i = 0; i < businessTiles.length; i++) ...[
+                      businessTiles[i],
+                      if (i < businessTiles.length - 1)
+                        const Divider(height: 1, indent: 16, endIndent: 16),
                     ],
-                  ),
-                ),
-              ),
-            ],
-
-            section(l10n.settingsSectionSupport),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    AppDesignTokens.cardRadius,
-                  ),
-                  side: BorderSide(
-                    color: cs.outlineVariant.withValues(alpha: 0.7),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    PermissionGate(
-                      permission: PermissionRegistry.settingsManage,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SwitchListTile(
-                            secondary: const Icon(
-                              Icons.volunteer_activism_outlined,
-                            ),
-                            title: Text(l10n.diagnosticsConsentTitle),
-                            subtitle: Text(l10n.diagnosticsConsentDesc),
-                            value: _diagnosticsConsent,
-                            onChanged: (val) async {
-                              await AnalyticsService.instance.setConsent(val);
-                              if (mounted) {
-                                setState(() => _diagnosticsConsent = val);
-                              }
-                            },
-                          ),
-                          const Divider(height: 1, indent: 16, endIndent: 16),
-                        ],
-                      ),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.help_outline),
-                      title: Text(l10n.helpCenter),
-                      subtitle: Text(l10n.helpCenterSubtitle),
-                      trailing: const Icon(Icons.open_in_new, size: 18),
-                      onTap: () => UrlLauncherUtils.launch(
-                        context,
-                        AppConstants.helpCenterUrl,
-                      ),
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      leading: const Icon(Icons.privacy_tip_outlined),
-                      title: Text(l10n.privacyPolicy),
-                      subtitle: Text(l10n.privacySettingsDescription),
-                      trailing: const Icon(Icons.open_in_new),
-                      onTap: () => UrlLauncherUtils.launch(
-                        context,
-                        AppConstants.privacyPolicyUrl,
-                      ),
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      leading: const Icon(Icons.network_check),
-                      title: Text(l10n.connectionCheck),
-                      onTap: () => ConnectionCheckPage.open(context),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.feedback_outlined),
-                      title: Text(l10n.feedbackTitle),
-                      subtitle: Text(l10n.feedbackSubtitle),
-                      trailing: Icon(chevronIcon),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const FeedbackScreen(),
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      leading: const Icon(Icons.info_outline),
-                      title: Text(l10n.about),
-                      subtitle: Text(l10n.aboutSubtitle),
-                      trailing: Icon(chevronIcon),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const AboutScreen()),
-                      ),
-                    ),
                   ],
                 ),
               ),
             ),
           ],
-        ),
+
+          section(l10n.settingsSectionAppearance),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
+                side: BorderSide(
+                  color: cs.outlineVariant.withValues(alpha: 0.7),
+                ),
+              ),
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.language_rounded),
+                    title: Text(l10n.languageLabel),
+                    trailing: DropdownButton<String>(
+                      value: provider?.langCode ?? 'ar',
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        DropdownMenuItem(
+                          value: 'ar',
+                          child: Text(AppLocalizations('ar').arabic),
+                        ),
+                        DropdownMenuItem(
+                          value: 'en',
+                          child: Text(AppLocalizations('en').english),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) provider?.onChangeLanguage(v);
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.dark_mode_outlined),
+                    title: Text(l10n.themeModeLabel),
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      16,
+                      0,
+                      16,
+                      16,
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<ThemeMode>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(
+                            value: ThemeMode.light,
+                            icon: const Icon(Icons.light_mode_outlined),
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(l10n.themeLight),
+                            ),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.dark,
+                            icon: const Icon(Icons.dark_mode_outlined),
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(l10n.themeDark),
+                            ),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.system,
+                            icon: const Icon(Icons.brightness_auto_outlined),
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(l10n.themeSystem),
+                            ),
+                          ),
+                        ],
+                        selected: {themeScope?.themeMode ?? ThemeMode.light},
+                        onSelectionChanged: (s) =>
+                            themeScope?.onChangeThemeMode(s.first),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  // Per-device display preference, not an organization-wide setting,
+                  // so it intentionally does NOT require an admin permission.
+                  ListenableBuilder(
+                    listenable: QuickSaleSettings.instance,
+                    builder: (context, _) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SwitchListTile(
+                          secondary: const Icon(Icons.photo_library_outlined),
+                          title: Text(l10n.quickSaleImagesSettingTitle),
+                          subtitle: Text(l10n.quickSaleImagesSettingDesc),
+                          value: QuickSaleSettings.instance.showProductImages,
+                          onChanged: (val) {
+                            QuickSaleSettings.instance.setShowProductImages(
+                              val,
+                            );
+                          },
+                        ),
+                        Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            16,
+                            12,
+                            16,
+                            16,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.dashboard_customize_outlined,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.posLayoutSettingTitle,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyLarge,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                width: double.infinity,
+                                child: SegmentedButton<bool>(
+                                  segments: [
+                                    ButtonSegment<bool>(
+                                      value: true,
+                                      icon: const Icon(
+                                        Icons.grid_view_outlined,
+                                      ),
+                                      label: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(l10n.posGridView),
+                                      ),
+                                    ),
+                                    ButtonSegment<bool>(
+                                      value: false,
+                                      icon: const Icon(
+                                        Icons.view_list_outlined,
+                                      ),
+                                      label: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(l10n.posListView),
+                                      ),
+                                    ),
+                                  ],
+                                  selected: {
+                                    QuickSaleSettings.instance.isGridLayout,
+                                  },
+                                  onSelectionChanged: (s) => QuickSaleSettings
+                                      .instance
+                                      .setIsGridLayout(s.first),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          if (dataTiles.isNotEmpty) ...[
+            section(l10n.settingsSectionData),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Card(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    AppDesignTokens.cardRadius,
+                  ),
+                  side: BorderSide(
+                    color: cs.outlineVariant.withValues(alpha: 0.7),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    for (int i = 0; i < dataTiles.length; i++) ...[
+                      dataTiles[i],
+                      if (i < dataTiles.length - 1)
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+
+          section(l10n.settingsSectionSupport),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDesignTokens.cardRadius),
+                side: BorderSide(
+                  color: cs.outlineVariant.withValues(alpha: 0.7),
+                ),
+              ),
+              child: Column(
+                children: [
+                  PermissionGate(
+                    permission: PermissionRegistry.settingsManage,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SwitchListTile(
+                          secondary: const Icon(
+                            Icons.volunteer_activism_outlined,
+                          ),
+                          title: Text(l10n.diagnosticsConsentTitle),
+                          subtitle: Text(l10n.diagnosticsConsentDesc),
+                          value: _diagnosticsConsent,
+                          onChanged: (val) async {
+                            await AnalyticsService.instance.setConsent(val);
+                            if (mounted) {
+                              setState(() => _diagnosticsConsent = val);
+                            }
+                          },
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                      ],
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.help_outline),
+                    title: Text(l10n.helpCenter),
+                    subtitle: Text(l10n.helpCenterSubtitle),
+                    trailing: const Icon(Icons.open_in_new, size: 18),
+                    onTap: () => UrlLauncherUtils.launch(
+                      context,
+                      AppConstants.helpCenterUrl,
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.privacy_tip_outlined),
+                    title: Text(l10n.privacyPolicy),
+                    subtitle: Text(l10n.privacySettingsDescription),
+                    trailing: const Icon(Icons.open_in_new),
+                    onTap: () => UrlLauncherUtils.launch(
+                      context,
+                      AppConstants.privacyPolicyUrl,
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.network_check),
+                    title: Text(l10n.connectionCheck),
+                    onTap: () => ConnectionCheckPage.open(context),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.feedback_outlined),
+                    title: Text(l10n.feedbackTitle),
+                    subtitle: Text(l10n.feedbackSubtitle),
+                    trailing: Icon(chevronIcon),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const FeedbackScreen()),
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(l10n.about),
+                    subtitle: Text(l10n.aboutSubtitle),
+                    trailing: Icon(chevronIcon),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const AboutScreen()),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

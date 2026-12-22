@@ -204,3 +204,193 @@ Strings of `lib/localization/sync_strings.dart` (contract section 12). Plain wor
 | `adminOnlyReadOnly` | هذه الصفحة للعرض فقط على هذا الجهاز. تُعدّل من الجهاز الرئيسي المرتبط حتى لا تتكرر القيود. | This page is read-only on this device. Edit it on the main linked device so entries are not posted twice. | `lib/localization/sync_strings.dart:205` |
 | `syncPausedBanner` | المزامنة متوقفة مؤقتاً على هذا الكمبيوتر. | Sync is paused on this PC. | `lib/localization/sync_strings.dart:209` |
 | `syncRestoreBanner` | بعد الاستعادة ننتظر بيانات المحل من جهازك الآخر. انقر «مزامنة الآن» قبل إضافة فواتير جديدة. | After the restore we wait for the shop data from your other device. Press "Sync now" before adding new invoices. | `lib/localization/sync_strings.dart:210` |
+
+## Desktop UX-2 strings
+
+New desktop shell, component, report and settings strings (`lib/localization/desktop_strings.dart`, `lib/localization/report_strings.dart`). Desktop wording only: «انقر» rather than «اضغط», no touch gestures, «نافذة» where it fits.
+
+| Key | Arabic | English |
+|---|---|---|
+| `navSales` | المبيعات | Sales |
+| `navPurchases` | المشتريات | Purchases |
+| `navStock` | المخزون | Stock |
+| `navParties` | العملاء والموردون | Customers and suppliers |
+| `navAccounting` | المحاسبة | Accounting |
+| `navReports` | التقارير | Reports |
+| `navSystem` | الإعدادات والنظام | Settings and system |
+| `navCollapse` | تصغير القائمة الجانبية | Collapse sidebar |
+| `navExpand` | توسيع القائمة الجانبية | Expand sidebar |
+| `navDocumentsAll` | كل المستندات | All documents |
+| `navSuppliers` | الموردون | Suppliers |
+| `searchOrJump` | ابحث أو انتقل إلى نافذة… | Search or jump to a window… |
+| `newMenu` | جديد | New |
+| `newMenuTooltip` | إنشاء مستند جديد (Ctrl+N) | Create a new document (Ctrl+N) |
+| `shiftOpen` | الوردية مفتوحة | Shift open |
+| `shiftClosed` | لا توجد وردية مفتوحة | No open shift |
+| `singleUser` | المالك | Owner |
+| `paletteHint` | اكتب اسم نافذة أو مستند أو إجراء | Type a window, document or action |
+| `paletteGroupGo` | انتقال | Go to |
+| `paletteGroupCreate` | إنشاء | Create |
+| `paletteGroupSearch` | بحث | Search |
+| `paletteNoResults` | لا توجد نتائج مطابقة | No matching results |
+| `paletteSearchIn` | ابحث في $where | Search in $where |
+| `paletteFooter` | الأسهم للتنقل · Enter للفتح · Esc للإغلاق | Arrows to move · Enter to open · Esc to close |
+| `keysTitle` | اختصارات لوحة المفاتيح | Keyboard shortcuts |
+| `keysGeneral` | عام | General |
+| `keysEditor` | نافذة المستند | Document window |
+| `keysLists` | القوائم والجداول | Lists and tables |
+| `keyPalette` | البحث والانتقال السريع | Search and jump |
+| `keyNewMenu` | قائمة مستند جديد | New document menu |
+| `keySections` | الانتقال بين الأقسام الرئيسية | Switch main sections |
+| `keyBack` | إغلاق النافذة الحالية أو الرجوع | Close the current window or go back |
+| `keyAddLine` | إضافة سطر | Add a line |
+| `keyRemoveLine` | حذف السطر الحالي | Remove the current line |
+| `keyNextCell` | الخانة التالية | Next cell |
+| `keySaveDoc` | حفظ المستند | Save the document |
+| `keyOpenRow` | فتح الصف المحدد | Open the selected row |
+| `keyRowMenu` | قائمة الصف (زر الفأرة الأيمن) | Row menu (right mouse button) |
+| `keySelectRow` | تحديد الصف أو إلغاء تحديده | Select or unselect the row |
+| `keySelectAll` | تحديد كل الصفوف | Select all rows |
+| `keyCopyRows` | نسخ الصفوف المحددة | Copy the selected rows |
+| `keyToggleSidebar` | إظهار أو تصغير القائمة الجانبية | Show or collapse the sidebar |
+| `selectedRows` | تم تحديد $n | $n selected |
+| `rowsTotal` | $n صف | $n rows |
+| `copyRows` | نسخ الصفوف | Copy rows |
+| `rowsCopied` | تم نسخ الصفوف. يمكنك لصقها في Excel. | Rows copied. You can paste them into Excel. |
+| `clearSelection` | إلغاء التحديد | Clear selection |
+| `selectAllRows` | تحديد الكل | Select all |
+| `densityLabel` | كثافة الصفوف | Row density |
+| `densityComfortable` | مريحة | Comfortable |
+| `densityCompact` | مضغوطة | Compact |
+| `rowMenu` | خيارات الصف | Row options |
+| `syncConflictMark` | عُدّل على جهازين | Edited on two devices |
+| `syncConflictMarkHint` | عُدّل هذا المستند على جهازين في نفس الوقت. راجعه من نافذة ربط الأجهزة. | This document was edited on two devices at once. Review it in the device linking window. |
+| `resetColumns` | إعادة عرض الأعمدة | Reset column widths |
+| `quickActions` | إجراءات سريعة | Quick actions |
+| `syncCardTitle` | ربط الأجهزة | Linked devices |
+| `syncCardOff` | هذا الكمبيوتر غير مرتبط بأجهزة أخرى. | This PC is not linked to other devices. |
+| `syncCardOpen` | فتح ربط الأجهزة | Open device linking |
+| `stockCardTitle` | حالة المخزون | Stock status |
+| `dashboardPeriod` | الفترة | Period |
+| `expectedNumber` | الرقم المتوقع | Expected number |
+| `numberOnSave` | يُثبَّت الرقم عند الحفظ | The number is fixed when you save |
+| `editorLines` | الأسطر | Lines |
+| `editorSummary` | الإجمالي والدفع | Totals and payment |
+| `lineNo` | م | # |
+| `settingsSearch` | ابحث في الإعدادات | Search settings |
+| `settingsNoMatch` | لا يوجد إعداد بهذا الاسم | No setting with that name |
+| `settingsAll` | كل الإعدادات | All settings |
+| `undo` | تراجع | Undo |
+| `retry` | إعادة المحاولة | Retry |
+| `dropFileHere` | أفلت الملف هنا | Drop the file here |
+| `details` | التفاصيل | Details |
+| `closePanel` | إغلاق اللوحة | Close panel |
+| `todaySales` | مبيعات اليوم | Today's sales |
+| `rptCenter` | مركز التقارير | Report center |
+| `rptCenterHint` | ابحث عن تقرير بالاسم | Search reports by name |
+| `rptFavorites` | المفضلة | Favourites |
+| `rptRecent` | فُتحت مؤخراً | Recently opened |
+| `rptPin` | إضافة إلى المفضلة | Add to favourites |
+| `rptUnpin` | إزالة من المفضلة | Remove from favourites |
+| `rptNoMatch` | لا يوجد تقرير بهذا الاسم | No report with that name |
+| `rptDesktopLayout` | عرض مكتبي | Desktop view |
+| `catSales` | المبيعات | Sales |
+| `catPurchases` | المشتريات | Purchases |
+| `catParties` | العملاء والموردون | Customers and suppliers |
+| `catStock` | المخزون | Stock |
+| `catAccounting` | المحاسبة | Accounting |
+| `catCash` | النقدية والورديات | Cash and shifts |
+| `catTax` | الضرائب | Tax |
+| `rptThisQuarter` | هذا الربع | This quarter |
+| `rptFrom` | من | From |
+| `rptTo` | إلى | To |
+| `rptAsOf` | حتى تاريخ | As of |
+| `rptRun` | عرض | Run |
+| `rptRefresh` | تحديث | Refresh |
+| `rptReset` | إعادة ضبط | Reset |
+| `rptAutoRun` | عرض تلقائي عند التغيير | Run on change |
+| `rptAll` | الكل | All |
+| `rptChooseFirst` | اختر قيمة لهذا الحقل ثم انقر «عرض». | Choose a value, then click Run. |
+| `rptGroupBy` | تجميع حسب | Group by |
+| `rptNoGrouping` | بدون تجميع | No grouping |
+| `rptColumns` | الأعمدة | Columns |
+| `rptMoveStart` | نقل العمود للأمام | Move column earlier |
+| `rptMoveEnd` | نقل العمود للخلف | Move column later |
+| `rptHideColumn` | إخفاء العمود | Hide column |
+| `rptGrandTotal` | الإجمالي العام | Grand total |
+| `rptSubtotal` | إجمالي المجموعة | Group total |
+| `rptOpening` | الرصيد الافتتاحي | Opening balance |
+| `rptClosing` | الرصيد الختامي | Closing balance |
+| `rptChart` | رسم بياني | Chart |
+| `rptCompare` | مقارنة بالفترة السابقة | Compare with previous period |
+| `rptCopyCell` | نسخ الخلية | Copy cell |
+| `rptCopyRow` | نسخ الصف | Copy row |
+| `rptOpen` | فتح | Open |
+| `rptExportSelection` | تصدير المحدد | Export selection |
+| `rptExportCsv` | تصدير CSV (Excel) | Export CSV (Excel) |
+| `rptPrint` | معاينة وطباعة | Preview and print |
+| `rptExported` | تم حفظ الملف. | File saved. |
+| `rptEmpty` | لا توجد بيانات في هذه الفترة | No data in this period |
+| `rptEmptyHint` | جرّب فترة أطول أو غيّر عوامل التصفية. | Try a longer period or change the filters. |
+| `rptChangeDates` | تغيير التاريخ | Change dates |
+| `rptLoadFailed` | تعذّر تحميل التقرير. | The report could not be loaded. |
+| `rptTruncated` | النتيجة كبيرة جداً؛ يظهر جزء منها فقط. ضيّق الفترة أو التصفية. | The result is very large; only part of it is shown. Narrow the period or filters. |
+| `rptBalanced` | الميزان متوازن | Balanced |
+| `rptNotBalanced` | الميزان غير متوازن | Not balanced |
+| `rptRowsCount` | $n صف | $n rows |
+| `rptPresets` | الإعدادات المحفوظة | Saved settings |
+| `rptSavePreset` | حفظ الإعدادات الحالية باسم… | Save current settings as… |
+| `rptPresetName` | اسم الإعدادات | Settings name |
+| `rptDeletePreset` | حذف | Delete |
+| `rptNoPresets` | لا توجد إعدادات محفوظة | No saved settings |
+| `rptPrintedBy` | طُبع بواسطة | Printed by |
+| `rptFilters` | عوامل التصفية | Filters |
+| `rptSignPrepared` | أعدّه | Prepared by |
+| `rptSignReviewed` | راجعه | Reviewed by |
+| `rptSignApproved` | اعتمده | Approved by |
+| `rptLandscape` | أفقي | Landscape |
+| `rptPortrait` | عمودي | Portrait |
+| `rptAgingCustomers` | أعمار الديون - العملاء | Receivables aging |
+| `rptAgingCustomersDesc` | ما على كل عميل موزعاً حسب عمر الفاتورة | What each customer owes, by invoice age |
+| `rptAgingSuppliers` | أعمار الديون - الموردون | Payables aging |
+| `rptAgingSuppliersDesc` | ما عليك لكل مورد موزعاً حسب عمر الفاتورة | What you owe each supplier, by invoice age |
+| `rptTrialBalance` | ميزان المراجعة | Trial balance |
+| `rptTrialBalanceDesc` | مجاميع المدين والدائن لكل حساب مجمّعة حسب النوع | Debit and credit totals per account, grouped by type |
+| `rptLedger` | كشف حساب (دفتر الأستاذ) | Account statement (ledger) |
+| `rptLedgerDesc` | حركة حساب واحد مع الرصيد الافتتاحي والختامي | One account with opening and closing balances |
+| `rptSalesByProduct` | المبيعات حسب الصنف | Sales by item |
+| `rptSalesByProductDesc` | الكمية والإيراد والتكلفة والربح لكل صنف، مع التجميع حسب الفئة | Quantity, revenue, cost and profit per item, grouped by category |
+| `rptStockCard` | بطاقة صنف | Stock card |
+| `rptStockCardDesc` | الرصيد الافتتاحي والوارد والمنصرف والرصيد لصنف واحد | Opening, in, out and balance for one item |
+| `rptAccount` | الحساب | Account |
+| `rptContact` | العميل أو المورد | Customer or supplier |
+| `rptProduct` | الصنف | Item |
+| `rptCategory` | الفئة | Category |
+| `rptCode` | الرمز | Code |
+| `rptType` | النوع | Type |
+| `rptStatement` | البيان | Description |
+| `rptDebit` | مدين | Debit |
+| `rptCredit` | دائن | Credit |
+| `rptBalance` | الرصيد | Balance |
+| `rptIn` | وارد | In |
+| `rptOut` | منصرف | Out |
+| `rptDocs` | عدد المستندات | Documents |
+| `rptBucketCurrent` | 0 - 30 يوماً | 0-30 days |
+| `rptBucket31` | 31 - 60 يوماً | 31-60 days |
+| `rptBucket61` | 61 - 90 يوماً | 61-90 days |
+| `rptBucket90` | أكثر من 90 يوماً | Over 90 days |
+| `rptQty` | الكمية | Quantity |
+| `rptRevenue` | الإيراد | Revenue |
+| `rptCost` | التكلفة | Cost |
+| `rptProfit` | الربح | Profit |
+| `rptMargin` | هامش الربح % | Margin % |
+| `rptStockNow` | المخزون الحالي | Stock now |
+| `rptAssets` | الأصول | Assets |
+| `rptLiabilities` | الالتزامات | Liabilities |
+| `rptEquity` | حقوق الملكية | Equity |
+| `rptIncome` | الإيرادات | Income |
+| `rptExpenses` | المصروفات | Expenses |
+| `rptDifference` | الفرق | Difference |
+| `rptUncategorized` | بدون فئة | No category |
+
+Changed: the shortcut sheet line for F1 now reads «مركز المساعدة» (`helpCenter`) instead of repeating the sheet title. The desktop-copy guard also bans «اسحب» (drag/swipe instruction) from UX-2 on.

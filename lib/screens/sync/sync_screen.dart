@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../../desktop/widgets/blocks.dart';
 import 'package:waraqatak_sync/waraqatak_sync.dart' show SyncException;
 
 import '../../localization/app_localizations.dart';
@@ -248,7 +249,9 @@ class _SyncScreenState extends State<SyncScreen> {
                     ? null
                     : () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => JoinGroupScreen(service: _s)),
+                        MaterialPageRoute(
+                          builder: (_) => JoinGroupScreen(service: _s),
+                        ),
                       ),
                 icon: const Icon(Icons.install_mobile),
                 label: Text(l.importFromPhone),
@@ -262,7 +265,7 @@ class _SyncScreenState extends State<SyncScreen> {
 
   List<Widget> _linked(AppLocalizations l, SyncStatus s) {
     final paused = s.block == SyncBlock.paused;
-    return [
+    final all = <Widget>[
       _statusCard(l, s),
       const SizedBox(height: 8),
       Wrap(
@@ -271,7 +274,9 @@ class _SyncScreenState extends State<SyncScreen> {
         children: [
           FilledButton.icon(
             key: const ValueKey('sync_now'),
-            onPressed: _busy || s.block != SyncBlock.none ? null : () => _run(_s.syncNow),
+            onPressed: _busy || s.block != SyncBlock.none
+                ? null
+                : () => _run(_s.syncNow),
             icon: const Icon(Icons.sync),
             label: Text(l.syncNow),
           ),
@@ -291,28 +296,82 @@ class _SyncScreenState extends State<SyncScreen> {
         ],
       ),
       const SizedBox(height: 16),
-      Text(l.linkedDevices, style: Theme.of(context).textTheme.titleMedium),
-      for (final d in _devices)
-        ListTile(
-          key: ValueKey('sync_device_${d.id}'),
-          leading: Icon(d.platform == SyncService.platform ? Icons.computer : Icons.phone_android),
-          title: Text(d.name),
-          subtitle: Text(
-            [
-              platformLabel(l, d.platform),
-              if (d.me) l.thisDevice,
-              if (d.admin) l.adminBadge,
-              if (d.revoked) l.deviceRemoved,
-            ].join(' · '),
-          ),
-          trailing: s.admin && !d.me && !d.revoked
-              ? TextButton(
-                  onPressed: _busy ? null : () => _unlink(d),
-                  child: Text(l.unlinkDevice),
-                )
-              : null,
+      DesktopCard(
+        key: const ValueKey('sync_devices_table'),
+        title: l.linkedDevices,
+        child: Column(
+          children: [
+            for (final d in _devices)
+              Container(
+                key: ValueKey('sync_device_${d.id}'),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      d.platform == SyncService.platform
+                          ? Icons.computer
+                          : Icons.phone_android,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        d.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        platformLabel(l, d.platform),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          if (d.me)
+                            StatusChip(
+                              label: l.thisDevice,
+                              tone: ChipTone.info,
+                            ),
+                          if (d.admin)
+                            StatusChip(
+                              label: l.adminBadge,
+                              tone: ChipTone.success,
+                            ),
+                          if (d.revoked)
+                            StatusChip(
+                              label: l.deviceRemoved,
+                              tone: ChipTone.danger,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (s.admin && !d.me && !d.revoked)
+                      TextButton(
+                        onPressed: _busy ? null : () => _unlink(d),
+                        child: Text(l.unlinkDevice),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         ),
-      const Divider(),
+      ),
       ListTile(
         key: const ValueKey('sync_conflicts_tile'),
         leading: Badge(
@@ -327,14 +386,28 @@ class _SyncScreenState extends State<SyncScreen> {
         ),
       ),
       ExpansionTile(
+        key: const ValueKey('sync_log_table'),
         leading: const Icon(Icons.history),
         title: Text(l.syncLog),
         children: [
           for (final r in _log.take(30))
-            ListTile(
-              dense: true,
-              title: Text(l.syncErrorText('${r['code']}')),
-              subtitle: Text(FormatUtils.formatDateTime(DateTime.tryParse('${r['at']}')?.toLocal())),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 150,
+                    child: Text(
+                      FormatUtils.formatDateTime(
+                        DateTime.tryParse('${r['at']}')?.toLocal(),
+                      ),
+                      textDirection: TextDirection.ltr,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  Expanded(child: Text(l.syncErrorText('${r['code']}'))),
+                ],
+              ),
             ),
         ],
       ),
@@ -363,6 +436,46 @@ class _SyncScreenState extends State<SyncScreen> {
         onTap: _busy ? null : _leave,
       ),
     ];
+    // UX-2: status, actions and devices on the start side; conflicts, log,
+    // firewall help and leave on the end side when the window is wide.
+    final split = all.indexWhere(
+      (w) => w.key == const ValueKey('sync_conflicts_tile'),
+    );
+    return [
+      LayoutBuilder(
+        builder: (context, box) {
+          if (box.maxWidth < 900 || split < 0) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: all,
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: all.sublist(0, split),
+                ),
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                flex: 2,
+                child: DesktopCard(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: all.sublist(split),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ];
   }
 
   @override
@@ -373,6 +486,7 @@ class _SyncScreenState extends State<SyncScreen> {
       child: Scaffold(
         appBar: AppBar(title: Text(l.syncTitle)),
         body: ResponsiveCenter(
+          maxWidth: 1200,
           child: ValueListenableBuilder<SyncStatus>(
             valueListenable: _s.status,
             builder: (context, s, _) => ListView(
@@ -382,7 +496,10 @@ class _SyncScreenState extends State<SyncScreen> {
                 ...(s.linked ? _linked(l, s) : _notLinked(l, s)),
                 if (!s.linked) ...[
                   const SizedBox(height: 12),
-                  Text(l.syncPrivacy, style: Theme.of(context).textTheme.bodySmall),
+                  Text(
+                    l.syncPrivacy,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ],
               ],
             ),
@@ -473,6 +590,7 @@ class _SyncConflictsScreenState extends State<SyncConflictsScreen> {
       child: Scaffold(
         appBar: AppBar(title: Text(l.syncConflicts)),
         body: ResponsiveCenter(
+          maxWidth: 1000,
           child: items == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(
@@ -483,7 +601,10 @@ class _SyncConflictsScreenState extends State<SyncConflictsScreen> {
                     if (items.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text(l.conflictsEmpty, key: const ValueKey('conflicts_empty')),
+                        child: Text(
+                          l.conflictsEmpty,
+                          key: const ValueKey('conflicts_empty'),
+                        ),
                       ),
                     for (final c in items)
                       Card(
@@ -503,12 +624,25 @@ class _SyncConflictsScreenState extends State<SyncConflictsScreen> {
                                 spacing: 8,
                                 children: [
                                   OutlinedButton(
-                                    onPressed: _busy ? null : () => _act(() => _s.keepCurrent('${c['conflict_id']}')),
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _act(
+                                            () => _s.keepCurrent(
+                                              '${c['conflict_id']}',
+                                            ),
+                                          ),
                                     child: Text(l.conflictKeep),
                                   ),
-                                  if (c['kind'] == 'concurrent_edit' || c['kind'] == 'edit_after_delete')
+                                  if (c['kind'] == 'concurrent_edit' ||
+                                      c['kind'] == 'edit_after_delete')
                                     FilledButton(
-                                      onPressed: _busy ? null : () => _act(() => _s.reapplyCopy('${c['conflict_id']}')),
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _act(
+                                              () => _s.reapplyCopy(
+                                                '${c['conflict_id']}',
+                                              ),
+                                            ),
                                       child: Text(l.conflictReapply),
                                     ),
                                 ],

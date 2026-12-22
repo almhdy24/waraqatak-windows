@@ -12,6 +12,7 @@ import 'package:warqatek/desktop/reports/report_pdf.dart';
 import 'package:warqatek/desktop/reports/report_scaffold.dart';
 import 'package:warqatek/desktop/reports/report_specs.dart';
 import 'package:warqatek/database/database_helper.dart';
+import 'package:warqatek/localization/report_strings.dart';
 import 'package:warqatek/services/accounting/ledger.dart';
 import 'package:warqatek/services/accounting/ledger_service.dart';
 import 'package:warqatek/services/business_reporting_service.dart';

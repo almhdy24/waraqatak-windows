@@ -22,7 +22,8 @@ void main() {
       if (src.contains('ResponsiveCenter') ||
           src.contains('MasterDetailLayout') ||
           src.contains('LayoutBuilder') ||
-          src.contains('DocumentEditorLayout')) {
+          src.contains('DocumentEditorLayout') ||
+          src.contains('SettingsTwoPane')) {
         continue;
       }
       offenders.add(path);
