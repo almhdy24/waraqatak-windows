@@ -62,6 +62,12 @@ dependencies:
   elmahdi_cloud:
     path: packages/elmahdi_cloud
 
+  # Device sync (contract v1.0.0-rc.2), vendored by tools/sync-package.sh
+  waraqatak_sync:
+    path: packages/waraqatak_sync
+  # QR rendering for device linking (already locked through pdf/barcode)
+  qr: ^3.0.3
+
   google_sign_in: ^7.2.0
   googleapis: ^17.0.0
   http: ^1.2.0
