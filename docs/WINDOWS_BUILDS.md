@@ -62,3 +62,21 @@ machine remains a manual check.
 - Minimum window size is capped to the monitor work area.
 - No Windows 11-only API is called (no Mica, no rounded-corner attributes,
   no Windows 11 notifications).
+
+## Proven combinations (CI run 51144773956, commit 191f737)
+
+| Runner image | OS | Arch | analyze | unit/widget tests | sync (67) | build + installer install/upgrade/uninstall + launch |
+|---|---|---|---|---|---|---|
+| windows-latest | Windows Server 2025 | x64 | pass | pass (4 shards + UX matrix) | pass | pass |
+| windows-11-arm | Windows 11 Enterprise | ARM64 (native) | pass | pass (4 shards) | pass | pass |
+| windows-2022 | Windows Server 2022 (build 20348) | x64 | — | pass (4 shards) | pass | pass |
+
+Release sizes (version 1.6.2+38):
+
+| Arch | `app.so` | Release folder | Setup + portable zip + checksums (artifact) | Cold start |
+|---|---|---|---|---|
+| x64 | 15.7 MB | 44.1 MB | 35.6 MB | 2.31 s |
+| ARM64 | 15.1 MB | 41.4 MB | 34.3 MB | 2.14 s |
+
+All CI jobs run in the UTC time zone (`tzutil /s UTC`): the ARM64 image
+defaults to a US zone, where 1 November 2026 has 25 hours.
