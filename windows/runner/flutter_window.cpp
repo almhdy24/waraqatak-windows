@@ -1,5 +1,6 @@
 #include "flutter_window.h"
 
+#include <algorithm>
 #include <optional>
 #include <shellapi.h>
 #include <winhttp.h>
@@ -144,9 +145,34 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_GETMINMAXINFO: {
       auto info = reinterpret_cast<MINMAXINFO*>(lparam);
       const int dpi = static_cast<int>(GetDpiForWindow(hwnd));
-      info->ptMinTrackSize = {MulDiv(640, dpi, 96), MulDiv(360, dpi, 96)};
+      // UX-2: about 1000x640 logical, but never larger than the monitor's
+      // work area (1366x768 at 150% is only about 911x512 logical).
+      const int scale_dpi = dpi > 0 ? dpi : 96;
+      int min_w = MulDiv(1000, scale_dpi, 96);
+      int min_h = MulDiv(640, scale_dpi, 96);
+      MONITORINFO monitor{};
+      monitor.cbSize = sizeof(monitor);
+      if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                          &monitor)) {
+        min_w = (std::min)(min_w, static_cast<int>(monitor.rcWork.right -
+                                                   monitor.rcWork.left));
+        min_h = (std::min)(min_h, static_cast<int>(monitor.rcWork.bottom -
+                                                   monitor.rcWork.top));
+      }
+      info->ptMinTrackSize = {min_w, min_h};
       return 0;
     }
+    case WM_SIZE:
+      // Remember maximized/restored (not minimized) for the next start.
+      // Only once shown: creation sends SIZE_RESTORED for the hidden window.
+      if (IsWindowVisible(hwnd) &&
+          (wparam == SIZE_MAXIMIZED || wparam == SIZE_RESTORED)) {
+        const DWORD maximized = wparam == SIZE_MAXIMIZED ? 1 : 0;
+        RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
+                        L"WindowMaximized", REG_DWORD, &maximized,
+                        sizeof(maximized));
+      }
+      break;
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;

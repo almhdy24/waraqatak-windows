@@ -66,15 +66,15 @@ void main() {
     expect(queries, ['00125']);
   });
 
-  testWidgets('RTL navigation switches between bottom bar and rail', (
+  testWidgets('RTL sidebar replaces the bottom bar and rail at every width', (
     tester,
   ) async {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     tester.view.devicePixelRatio = 1;
     var selected = 0;
-    for (final width in [480.0, 960.0, 1280.0]) {
-      tester.view.physicalSize = Size(width, 800);
+    for (final width in [911.0, 1000.0, 1366.0, 1920.0]) {
+      tester.view.physicalSize = Size(width, 700);
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('ar'),
@@ -89,16 +89,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('side_nav')), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
+      // The sidebar sits on the start (right) edge in Arabic.
       expect(
-        find.byType(NavigationRail),
-        width >= 600 ? findsOneWidget : findsNothing,
-      );
-      expect(
-        find.byType(NavigationBar),
-        width < 600 ? findsOneWidget : findsNothing,
+        tester.getTopRight(find.byKey(const ValueKey('side_nav'))).dx,
+        width,
       );
       selected = 0;
-      await tester.tap(find.byIcon(Icons.inventory_2_outlined).first);
+      await tester.tap(find.byKey(const ValueKey('nav_products')));
       await tester.pumpAndSettle();
       expect(selected, 3);
       expect(tester.takeException(), isNull);

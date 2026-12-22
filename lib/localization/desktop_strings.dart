@@ -1,0 +1,129 @@
+import 'app_localizations.dart';
+
+/// Desktop shell and component strings (UX-2). Plain words for shop owners
+/// and accountants; desktop wording only ("انقر", never touch gestures).
+/// Every entry is listed in docs/WINDOWS_TERMINOLOGY.md.
+extension DesktopStrings on AppLocalizations {
+  String _p(String ar, String en) => isArabic ? ar : en;
+
+  // ------------------------------------------------------------ sidebar
+  String get navSales => _p('المبيعات', 'Sales');
+  String get navPurchases => _p('المشتريات', 'Purchases');
+  String get navStock => _p('المخزون', 'Stock');
+  String get navParties => _p('العملاء والموردون', 'Customers and suppliers');
+  String get navAccounting => _p('المحاسبة', 'Accounting');
+  String get navReports => _p('التقارير', 'Reports');
+  String get navSystem => _p('الإعدادات والنظام', 'Settings and system');
+  String get navCollapse => _p('تصغير القائمة الجانبية', 'Collapse sidebar');
+  String get navExpand => _p('توسيع القائمة الجانبية', 'Expand sidebar');
+  String get navDocumentsAll => _p('كل المستندات', 'All documents');
+  String get navSuppliers => _p('الموردون', 'Suppliers');
+
+  // ------------------------------------------------------------ top bar
+  String get searchOrJump =>
+      _p('ابحث أو انتقل إلى نافذة…', 'Search or jump to a window…');
+  String get newMenu => _p('جديد', 'New');
+  String get newMenuTooltip =>
+      _p('إنشاء مستند جديد (Ctrl+N)', 'Create a new document (Ctrl+N)');
+  String get shiftOpen => _p('الوردية مفتوحة', 'Shift open');
+  String get shiftClosed => _p('لا توجد وردية مفتوحة', 'No open shift');
+  String get singleUser => _p('المالك', 'Owner');
+
+  // ---------------------------------------------------- command palette
+  String get paletteHint => _p(
+    'اكتب اسم نافذة أو مستند أو إجراء',
+    'Type a window, document or action',
+  );
+  String get paletteGroupGo => _p('انتقال', 'Go to');
+  String get paletteGroupCreate => _p('إنشاء', 'Create');
+  String get paletteGroupSearch => _p('بحث', 'Search');
+  String get paletteNoResults =>
+      _p('لا توجد نتائج مطابقة', 'No matching results');
+  String paletteSearchIn(String where) =>
+      _p('ابحث في $where', 'Search in $where');
+  String get paletteFooter => _p(
+    'الأسهم للتنقل · Enter للفتح · Esc للإغلاق',
+    'Arrows to move · Enter to open · Esc to close',
+  );
+
+  // ------------------------------------------------------ shortcut sheet
+  String get keysTitle => _p('اختصارات لوحة المفاتيح', 'Keyboard shortcuts');
+  String get keysGeneral => _p('عام', 'General');
+  String get keysEditor => _p('نافذة المستند', 'Document window');
+  String get keysLists => _p('القوائم والجداول', 'Lists and tables');
+  String get keyPalette => _p('البحث والانتقال السريع', 'Search and jump');
+  String get keyNewMenu => _p('قائمة مستند جديد', 'New document menu');
+  String get keySections =>
+      _p('الانتقال بين الأقسام الرئيسية', 'Switch main sections');
+  String get keyBack => _p(
+    'إغلاق النافذة الحالية أو الرجوع',
+    'Close the current window or go back',
+  );
+  String get keyAddLine => _p('إضافة سطر', 'Add a line');
+  String get keyRemoveLine => _p('حذف السطر الحالي', 'Remove the current line');
+  String get keyNextCell => _p('الخانة التالية', 'Next cell');
+  String get keySaveDoc => _p('حفظ المستند', 'Save the document');
+  String get keyOpenRow => _p('فتح الصف المحدد', 'Open the selected row');
+  String get keyRowMenu =>
+      _p('قائمة الصف (زر الفأرة الأيمن)', 'Row menu (right mouse button)');
+  String get keySelectRow => _p('تحديد الصف أو إلغاء تحديده', 'Select or unselect the row');
+  String get keySelectAll => _p('تحديد كل الصفوف', 'Select all rows');
+  String get keyCopyRows => _p('نسخ الصفوف المحددة', 'Copy the selected rows');
+  String get keyToggleSidebar =>
+      _p('إظهار أو تصغير القائمة الجانبية', 'Show or collapse the sidebar');
+
+  // ---------------------------------------------------------- data table
+  String selectedRows(int n) => _p('تم تحديد $n', '$n selected');
+  String rowsTotal(int n) => _p('$n صف', '$n rows');
+  String get copyRows => _p('نسخ الصفوف', 'Copy rows');
+  String get rowsCopied => _p(
+    'تم نسخ الصفوف. يمكنك لصقها في Excel.',
+    'Rows copied. You can paste them into Excel.',
+  );
+  String get clearSelection => _p('إلغاء التحديد', 'Clear selection');
+  String get selectAllRows => _p('تحديد الكل', 'Select all');
+  String get densityLabel => _p('كثافة الصفوف', 'Row density');
+  String get densityComfortable => _p('مريحة', 'Comfortable');
+  String get densityCompact => _p('مضغوطة', 'Compact');
+  String get rowMenu => _p('خيارات الصف', 'Row options');
+  String get syncConflictMark =>
+      _p('عُدّل على جهازين', 'Edited on two devices');
+  String get syncConflictMarkHint => _p(
+    'عُدّل هذا المستند على جهازين في نفس الوقت. راجعه من نافذة ربط الأجهزة.',
+    'This document was edited on two devices at once. Review it in the device linking window.',
+  );
+  String get resetColumns => _p('إعادة عرض الأعمدة', 'Reset column widths');
+
+  // ----------------------------------------------------------- dashboard
+  String get todaySales => _p('مبيعات اليوم', "Today's sales");
+  String get quickActions => _p('إجراءات سريعة', 'Quick actions');
+  String get syncCardTitle => _p('ربط الأجهزة', 'Linked devices');
+  String get syncCardOff => _p(
+    'هذا الكمبيوتر غير مرتبط بأجهزة أخرى.',
+    'This PC is not linked to other devices.',
+  );
+  String get syncCardOpen => _p('فتح ربط الأجهزة', 'Open device linking');
+  String get stockCardTitle => _p('حالة المخزون', 'Stock status');
+  String get dashboardPeriod => _p('الفترة', 'Period');
+
+  // -------------------------------------------------------------- editor
+  String get expectedNumber => _p('الرقم المتوقع', 'Expected number');
+  String get numberOnSave =>
+      _p('يُثبَّت الرقم عند الحفظ', 'The number is fixed when you save');
+  String get editorLines => _p('الأسطر', 'Lines');
+  String get editorSummary => _p('الإجمالي والدفع', 'Totals and payment');
+  String get lineNo => _p('م', '#');
+
+  // ------------------------------------------------------------ settings
+  String get settingsSearch => _p('ابحث في الإعدادات', 'Search settings');
+  String get settingsNoMatch =>
+      _p('لا يوجد إعداد بهذا الاسم', 'No setting with that name');
+  String get settingsAll => _p('كل الإعدادات', 'All settings');
+
+  // ---------------------------------------------------------- components
+  String get undo => _p('تراجع', 'Undo');
+  String get retry => _p('إعادة المحاولة', 'Retry');
+  String get dropFileHere => _p('أفلت الملف هنا', 'Drop the file here');
+  String get details => _p('التفاصيل', 'Details');
+  String get closePanel => _p('إغلاق اللوحة', 'Close panel');
+}

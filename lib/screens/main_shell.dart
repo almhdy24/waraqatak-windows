@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter/services.dart';
-import 'invoice_screen.dart';
 import 'package:flutter/material.dart';
-import '../localization/app_localizations.dart';
+import '../desktop/shell/desktop_shell.dart';
+import '../desktop/shell/nav_model.dart';
 import '../widgets/journal_switch_prompt.dart';
 import '../database/database_helper.dart';
 import '../services/access/access_guard.dart';
@@ -11,25 +11,24 @@ import '../services/access/session_manager.dart';
 import '../services/access/user_session_scope.dart';
 import '../services/analytics/analytics_service.dart';
 import '../widgets/analytics_notice_dialog.dart';
-import '../widgets/responsive.dart';
 import 'access/pin_lock_screen.dart';
 import 'customers_screen.dart';
 import 'documents_screen.dart';
 import 'home_screen.dart';
+import 'invoice_screen.dart';
 import 'products_screen.dart';
 import 'quick_sale_screen.dart';
 import 'settings_screen.dart';
-import 'reports_screen.dart';
-import 'cheques_screen.dart';
-import 'cash_shift_screen.dart';
-import 'notifications_inbox_screen.dart';
-import '../services/app_ops_service.dart';
-import '../widgets/new_document_sheet.dart';
 import '../widgets/sync_widgets.dart';
 import '../sync/sync_service.dart';
 import 'sync/sync_screen.dart';
 import 'sync/join_group_screen.dart';
 
+export '../desktop/shell/desktop_shell.dart' show DesktopNavigation;
+
+/// The PC workspace: sidebar, top bar and a content area with its own
+/// navigator, so windows opened from the sidebar or a list stay beside the
+/// sidebar instead of covering the whole app (UX-2).
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -49,8 +48,24 @@ class _MainShellState extends State<MainShell> {
   int _index = 0;
   final _shellFocus = FocusNode();
   final _searchNodes = List.generate(3, (_) => FocusNode());
+  final _contentNav = GlobalKey<NavigatorState>();
+  final _navKey = GlobalKey<DesktopNavigationState>();
+  final _depth = ContentDepthObserver();
+  String? _screenId;
+  bool _shiftOpen = false;
 
-  void _find() {
+  static const _tabIds = [
+    'home',
+    'documents',
+    'customers',
+    'products',
+    'settings',
+  ];
+
+  bool get _atRoot => _depth.depth <= 1;
+
+  Future<void> _find() async {
+    if (!_atRoot) return;
     final destination = _index >= 1 && _index <= 3 ? _index : 1;
     if (_index != destination) _select(destination);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -103,6 +118,16 @@ class _MainShellState extends State<MainShell> {
       _productsRefreshToken++;
     });
     _homeKey.currentState?.reload();
+    _loadShift();
+  }
+
+  Future<void> _loadShift() async {
+    try {
+      final open = await DatabaseHelper.instance.getOpenCashShift() != null;
+      if (mounted && open != _shiftOpen) setState(() => _shiftOpen = open);
+    } catch (_) {
+      // No shift information (for example before the first business).
+    }
   }
 
   @override
@@ -113,6 +138,8 @@ class _MainShellState extends State<MainShell> {
     SyncService.instance.dataRevision.addListener(_handleGlobalRefresh);
     SyncHomeRoute.builder ??= () => const SyncScreen();
     _homeKey = GlobalKey<HomeScreenState>();
+    _depth.addListener(_onDepth);
+    _loadShift();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         try {
@@ -131,12 +158,19 @@ class _MainShellState extends State<MainShell> {
     });
   }
 
+  void _onDepth() {
+    if (!mounted) return;
+    if (_atRoot && _screenId != null) setState(() => _screenId = null);
+  }
+
   @override
   void dispose() {
     _shellFocus.dispose();
     for (final node in _searchNodes) {
       node.dispose();
     }
+    _depth.removeListener(_onDepth);
+    _depth.dispose();
     MainShell.globalRefreshNotifier.removeListener(_handleGlobalRefresh);
     SyncService.instance.dataRevision.removeListener(_handleGlobalRefresh);
     super.dispose();
@@ -169,30 +203,66 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
+  /// Closes the windows open in the content area, asking about unsaved
+  /// changes. False when a window stayed open.
+  Future<bool> _unwind() async {
+    final nav = _contentNav.currentState;
+    if (nav == null) return true;
+    while (nav.canPop()) {
+      final before = _depth.depth;
+      await nav.maybePop();
+      if (!mounted || _depth.depth >= before) return false;
+    }
+    return true;
+  }
+
+  Future<void> _goTab(int i) async {
+    if (!await _unwind()) return;
+    if (mounted) _select(i);
+  }
+
   bool get _canSell =>
       !SessionManager.instance.isMultiUserEnabled ||
       AccessGuard.can(PermissionRegistry.salesCreate);
 
-  Future<void> _open(Widget screen) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  /// Opens [screen] in the content area beside the sidebar.
+  Future<void> _open(Widget screen, {String? id}) async {
+    final nav = _contentNav.currentState;
+    if (nav == null) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    } else {
+      setState(() => _screenId = id);
+      await nav.push(MaterialPageRoute(builder: (_) => screen));
+    }
     if (mounted) _select(_index);
+  }
+
+  Future<void> _openEntry(NavEntry e) async {
+    if (e.tab != null) return _goTab(e.tab!);
+    if (!await _unwind() || !mounted) return;
+    await _open(e.screen!(), id: e.id);
   }
 
   Future<void> _invoice() async {
     if (!_canSell) return;
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const InvoiceScreen()),
-    );
-    if (mounted) _select(1);
+    await _open(const InvoiceScreen());
+    if (mounted && _atRoot) _select(1);
   }
 
   Future<void> _openQuickSale() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const QuickSaleScreen()),
-    );
+    if (!_canSell) return;
+    await _open(const QuickSaleScreen(), id: 'quick_sale');
     if (mounted && _index == 0) _homeKey.currentState?.reload();
+  }
+
+  void _back() {
+    if (_navKey.currentState?.closeMenus() == true) return;
+    final nav = _contentNav.currentState;
+    if (nav != null && nav.canPop()) nav.maybePop();
+  }
+
+  void _reload() {
+    if (_atRoot) _select(_index);
   }
 
   @override
@@ -212,6 +282,10 @@ class _MainShellState extends State<MainShell> {
       child: CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
+              _navKey.currentState?.openPalette(),
+          const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
+              DesktopNavigation.toggleCollapsed(),
           for (var i = 0; i < 5; i++)
             SingleActivator(
               [
@@ -223,17 +297,18 @@ class _MainShellState extends State<MainShell> {
               ][i],
               control: true,
             ): () =>
-                _select(i),
+                _goTab(i),
+          if (_canSell) const SingleActivator(LogicalKeyboardKey.f2): _invoice,
           if (_canSell)
-            const SingleActivator(LogicalKeyboardKey.f2): _openQuickSale,
-          if (_canSell)
-            const SingleActivator(LogicalKeyboardKey.keyN, control: true):
-                _invoice,
+            const SingleActivator(LogicalKeyboardKey.f4): _openQuickSale,
+          const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
+              _navKey.currentState?.openNewMenu(),
           const SingleActivator(LogicalKeyboardKey.f1): () =>
               showShortcutHelp(context),
           const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
               showShortcutHelp(context),
-          const SingleActivator(LogicalKeyboardKey.f5): () => _select(_index),
+          const SingleActivator(LogicalKeyboardKey.f5): _reload,
+          const SingleActivator(LogicalKeyboardKey.escape): _back,
         },
         child: Focus(
           focusNode: _shellFocus,
@@ -278,264 +353,24 @@ class _MainShellState extends State<MainShell> {
     );
 
     return DesktopNavigation(
+      key: _navKey,
       index: _index,
-      onSelect: _select,
+      currentId: _screenId ?? _tabIds[_index],
+      onSelect: (i) => _goTab(i),
+      onEntry: _openEntry,
       onSale: _canSell ? _openQuickSale : null,
       onInvoice: _canSell ? _invoice : null,
-      onOpen: _open,
-      pages: pages,
-    );
-  }
-}
-
-class DesktopNavigation extends StatelessWidget {
-  const DesktopNavigation({
-    super.key,
-    required this.index,
-    required this.onSelect,
-    required this.pages,
-    this.onSale,
-    this.onInvoice,
-    this.onOpen,
-  });
-
-  final int index;
-  final ValueChanged<int> onSelect;
-  final Widget pages;
-  final VoidCallback? onSale;
-  final VoidCallback? onInvoice;
-  final Future<void> Function(Widget)? onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final destinations = [
-      (Icons.home_outlined, Icons.home, l10n.home),
-      (Icons.description_outlined, Icons.description, l10n.documents),
-      (Icons.people_outline, Icons.people, l10n.customers),
-      (Icons.inventory_2_outlined, Icons.inventory_2, l10n.products),
-      (Icons.settings_outlined, Icons.settings, l10n.settings),
-    ];
-    if (Breakpoints.useRail(context)) {
-      bool can(String key) =>
-          !SessionManager.instance.isMultiUserEnabled || AccessGuard.can(key);
-      final extra = <(IconData, String, Widget)>[
-        (Icons.bar_chart_rounded, l10n.reports, const ReportsScreen()),
-        if (can(PermissionRegistry.shiftsOpen))
-          (
-            Icons.point_of_sale_outlined,
-            l10n.cashShifts,
-            const CashShiftScreen(),
-          ),
-        if (can(PermissionRegistry.chequesManage))
-          (Icons.money_outlined, l10n.cheques, const ChequesScreen()),
-      ];
-      final extended = MediaQuery.sizeOf(context).width >= 960;
-      final compact = MediaQuery.sizeOf(context).width < 810;
-      Widget action(
-        String title,
-        String hint,
-        IconData icon,
-        VoidCallback run, {
-        bool primary = false,
-      }) {
-        final text = '$title   $hint'.trim();
-        if (compact)
-          return IconButton(tooltip: text, onPressed: run, icon: Icon(icon));
-        return Flexible(
-          flex: primary ? 4 : 3,
-          child: Tooltip(
-            message: text,
-            child: primary
-                ? FilledButton.icon(
-                    onPressed: run,
-                    icon: Icon(icon),
-                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(text)),
-                  )
-                : TextButton.icon(
-                    onPressed: run,
-                    icon: Icon(icon),
-                    label: FittedBox(fit: BoxFit.scaleDown, child: Text(text)),
-                  ),
-          ),
-        );
-      }
-
-      return Scaffold(
-        body: Row(
-          children: [
-            NavigationRail(
-              scrollable: true,
-              selectedIndex: index,
-              extended: extended,
-              minExtendedWidth: 204,
-              minWidth: 68,
-              groupAlignment: -1,
-              onDestinationSelected: (i) {
-                if (i < destinations.length) {
-                  onSelect(i);
-                } else {
-                  onOpen?.call(extra[i - destinations.length].$3);
-                }
-              },
-              destinations: [
-                for (final d in destinations)
-                  NavigationRailDestination(
-                    icon: Icon(d.$1),
-                    selectedIcon: Icon(d.$2),
-                    label: Text(d.$3),
-                  ),
-                for (final d in extra)
-                  NavigationRailDestination(
-                    icon: Icon(d.$1),
-                    label: Text(d.$2),
-                  ),
-              ],
-            ),
-            const VerticalDivider(width: 1),
-            Expanded(
-              child: ResponsiveCenter(
-                maxWidth: 1160,
-                child: Column(
-                  children: [
-                    Material(
-                      color: Theme.of(context).colorScheme.surface,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
-                        ),
-                        child: Row(
-                          children: [
-                            if (onInvoice != null)
-                              action(
-                                l10n.createInvoice,
-                                'Ctrl+N',
-                                Icons.receipt_long,
-                                onInvoice!,
-                                primary: true,
-                              ),
-                            if (onSale != null)
-                              action(
-                                l10n.posQuickSale,
-                                'F2',
-                                Icons.point_of_sale,
-                                onSale!,
-                              ),
-                            if (NewDocumentSheet.canCreateAny && onOpen != null)
-                              action(
-                                l10n.createDocument,
-                                '',
-                                Icons.add,
-                                () => NewDocumentSheet.show(
-                                  context,
-                                  open: onOpen!,
-                                  includeInvoice: true,
-                                ),
-                              ),
-                            const Spacer(),
-                            if (onOpen != null) SyncStatusChip(onOpen: onOpen!),
-                            IconButton(
-                              tooltip: '${l10n.desktopKeys} (F1)',
-                              icon: const Icon(Icons.keyboard_outlined),
-                              onPressed: () => showShortcutHelp(context),
-                            ),
-                            ValueListenableBuilder<int>(
-                              valueListenable:
-                                  AppOpsService.instance.unreadCount,
-                              builder: (_, count, _) => IconButton(
-                                tooltip: l10n.inboxTitle,
-                                icon: Badge(
-                                  isLabelVisible: count > 0,
-                                  label: Text('$count'),
-                                  child: const Icon(
-                                    Icons.notifications_outlined,
-                                  ),
-                                ),
-                                onPressed: () async {
-                                  await onOpen?.call(
-                                    const NotificationsInboxScreen(),
-                                  );
-                                  AppOpsService.instance.refreshUnreadCount();
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    Expanded(child: pages),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Scaffold(
-      body: pages,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: onSelect,
-        destinations: [
-          for (final d in destinations)
-            NavigationDestination(
-              icon: Icon(d.$1),
-              selectedIcon: Icon(d.$2),
-              label: d.$3,
-            ),
-        ],
+      onOpen: (screen) => _open(screen),
+      onFind: _find,
+      shiftOpen: _shiftOpen,
+      pages: ContentNavigator(
+        navigatorKey: _contentNav,
+        observer: _depth,
+        child: pages,
       ),
     );
   }
 }
 
-Future<void> showShortcutHelp(BuildContext context) {
-  final l = AppLocalizations.of(context);
-  return showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(l.desktopKeys),
-      scrollable: true,
-      content: SizedBox(
-        width: 380,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final item in [
-              ('Ctrl+N', l.createInvoice),
-              ('F2', l.posQuickSale),
-              ('Ctrl+F', l.search),
-              ('Ctrl+P', l.print),
-              ('Ctrl+1–5', l.desktopTabs),
-              ('F5', l.desktopReload),
-              ('Tab', l.desktopNext),
-              ('Enter', l.desktopActivate),
-              ('Esc', l.close),
-              ('F1 / Ctrl+/', l.helpCenter),
-            ])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(item.$2)),
-                    Text(item.$1, textDirection: TextDirection.ltr),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          autofocus: true,
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(l.close),
-        ),
-      ],
-    ),
-  );
-}
+Future<void> showShortcutHelp(BuildContext context) =>
+    DesktopNavigation.showShortcuts(context);

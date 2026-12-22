@@ -92,6 +92,9 @@ class Win32Window {
 
   bool quit_on_close_ = false;
 
+  // Show maximized: remembered state, or a first run on a small screen.
+  bool start_maximized_ = false;
+
   // window handle for top level window.
   HWND window_handle_ = nullptr;
 

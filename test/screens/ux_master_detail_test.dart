@@ -212,7 +212,9 @@ void main() {
       (tester) async {
         await open(tester, size.width, const MainShell(), size.height);
         expect(tester.takeException(), isNull);
-        expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byKey(const ValueKey('side_nav')), findsOneWidget);
+        expect(find.byType(NavigationRail), findsNothing);
+        expect(find.byType(NavigationBar), findsNothing);
         expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
         expect(find.textContaining('Ctrl+N'), findsOneWidget);
         await capture(tester, 'home-${size.width.toInt()}');
@@ -222,23 +224,23 @@ void main() {
         expect(find.text(l.desktopKeys), findsOneWidget);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await settle(tester);
-        await tester.tap(find.textContaining(l.createDocument).first);
+        await tester.tap(find.byKey(const ValueKey('top_new_menu')));
         await settle(tester);
         expect(find.byKey(const ValueKey('new_doc_invoice')), findsOneWidget);
         expect(
-          tester.getSize(find.byType(Dialog).first).width,
+          tester.getRect(find.byKey(const ValueKey('new_doc_invoice'))).right,
           lessThanOrEqualTo(size.width),
         );
         await capture(tester, 'new-document-${size.width.toInt()}');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await settle(tester);
         expect(find.byKey(const ValueKey('new_doc_invoice')), findsNothing);
-        for (final (icon, type) in [
-          (Icons.description_outlined, DocumentsScreen),
-          (Icons.people_outline, CustomersScreen),
-          (Icons.inventory_2_outlined, ProductsScreen),
+        for (final (id, type) in [
+          ('documents', DocumentsScreen),
+          ('customers', CustomersScreen),
+          ('products', ProductsScreen),
         ]) {
-          await tester.tap(find.byIcon(icon).first);
+          await tester.tap(find.byKey(ValueKey('nav_$id')));
           await settle(tester);
           expect(find.byType(type), findsOneWidget);
           expect(tester.takeException(), isNull);

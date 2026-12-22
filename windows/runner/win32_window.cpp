@@ -147,9 +147,11 @@ bool Win32Window::Create(const std::wstring& title,
   // Restore logical dimensions on the selected monitor and clamp to its work area.
   Size restored = size;
   DWORD length = sizeof(restored);
-  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
+  const bool has_saved_size =
+      RegGetValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
                    L"WindowSize", RRF_RT_REG_BINARY, nullptr, &restored,
-                   &length) != ERROR_SUCCESS || length != sizeof(restored) ||
+                   &length) == ERROR_SUCCESS && length == sizeof(restored);
+  if (!has_saved_size ||
       restored.width < 640 || restored.height < 360 ||
       restored.width > 16384 || restored.height > 16384) {
     restored = size;
@@ -159,6 +161,14 @@ bool Win32Window::Create(const std::wstring& title,
   int width = Scale(restored.width, scale_factor);
   int height = Scale(restored.height, scale_factor);
   if (GetMonitorInfoW(monitor, &info)) {
+    // First run on a small screen (for example 1366x768 at 125% or 150%):
+    // start maximized instead of a window that does not fit.
+    const int work_w = info.rcWork.right - info.rcWork.left;
+    const int work_h = info.rcWork.bottom - info.rcWork.top;
+    if (!has_saved_size && (work_w < Scale(1280, scale_factor) ||
+                            work_h < Scale(760, scale_factor))) {
+      start_maximized_ = true;
+    }
     width = std::min(width, static_cast<int>(info.rcWork.right - info.rcWork.left));
     height = std::min(height, static_cast<int>(info.rcWork.bottom - info.rcWork.top));
     target_point.x = std::max(info.rcWork.left, std::min(target_point.x, info.rcWork.right - width));
@@ -181,7 +191,15 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  DWORD maximized = 0;
+  DWORD length = sizeof(maximized);
+  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
+                   L"WindowMaximized", RRF_RT_REG_DWORD, nullptr, &maximized,
+                   &length) == ERROR_SUCCESS) {
+    start_maximized_ = maximized == 1;
+  }
+  return ShowWindow(window_handle_,
+                    start_maximized_ ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
 }
 
 // static

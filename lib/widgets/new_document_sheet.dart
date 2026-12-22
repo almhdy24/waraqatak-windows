@@ -142,6 +142,79 @@ class NewDocumentSheet {
     );
   }
 
+  /// The document types this user may create, in menu order (UX-2: shared
+  /// by the toolbar New menu, the command palette and this dialog).
+  static List<NewDocChoice> choices(
+    BuildContext context, {
+    bool includeInvoice = true,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    return [
+      if (includeInvoice && _can(PermissionRegistry.salesCreate))
+        NewDocChoice(
+          'invoice',
+          Icons.receipt_long,
+          l10n.invoice,
+          () => const InvoiceScreen(),
+          keys: 'F2',
+        ),
+      if (_can(PermissionRegistry.purchasesCreate))
+        NewDocChoice(
+          'purchase',
+          Icons.shopping_cart_outlined,
+          l10n.purchase,
+          () => const PurchaseScreen(),
+          pro: Feature.purchases,
+        ),
+      if (_can(PermissionRegistry.salesCreate))
+        NewDocChoice(
+          'quotation',
+          Icons.request_quote_outlined,
+          l10n.quotation,
+          () => const QuotationScreen(),
+        ),
+      if (_can(PermissionRegistry.vouchersCreate)) ...[
+        NewDocChoice(
+          'receipt',
+          Icons.call_received,
+          l10n.paymentReceipt,
+          () => const VoucherScreen(type: VoucherType.paymentReceipt),
+        ),
+        NewDocChoice(
+          'expense',
+          Icons.money_off,
+          l10n.expenseVoucher,
+          () => const VoucherScreen(type: VoucherType.expenseVoucher),
+        ),
+      ],
+      if (_can(PermissionRegistry.salesCreate))
+        NewDocChoice(
+          'custom',
+          Icons.description_outlined,
+          l10n.customDocument,
+          () => const CustomDocumentScreen(),
+        ),
+    ];
+  }
+
+  /// Opens [choice], checking the Pro entitlement first when it needs one.
+  static Future<void> openChoice(
+    BuildContext context,
+    NewDocChoice choice,
+    Future<void> Function(Widget screen) open,
+  ) {
+    final pro = choice.pro;
+    if (pro == null) return open(choice.build());
+    return openGated(context, pro, () => open(choice.build()));
+  }
+
+  /// Entitlement check + upgrade sheet before opening a Pro screen.
+  static Future<void> openGated(
+    BuildContext context,
+    Feature feature,
+    Future<void> Function() open,
+  ) => _defaultGate(context, feature, open);
+
   static Future<void> _defaultGate(
     BuildContext context,
     Feature feature,
@@ -155,4 +228,22 @@ class NewDocumentSheet {
     final again = await LicenseService.instance.checkEntitlement(force: true);
     if (FeatureAccess.canAccess(feature, again)) await open();
   }
+}
+
+/// One "new document" entry.
+class NewDocChoice {
+  const NewDocChoice(
+    this.id,
+    this.icon,
+    this.title,
+    this.build, {
+    this.pro,
+    this.keys,
+  });
+  final String id;
+  final IconData icon;
+  final String title;
+  final Widget Function() build;
+  final Feature? pro;
+  final String? keys;
 }

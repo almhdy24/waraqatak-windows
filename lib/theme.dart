@@ -81,13 +81,16 @@ class AppTheme {
         labelMedium: TextStyle(fontFamily: 'Tajawal', height: 1.4, fontWeight: FontWeight.w600, fontSize: 12, color: textColor),
         labelSmall: TextStyle(fontFamily: 'Tajawal', height: 1.4, fontSize: 11, color: scheme.onSurfaceVariant),
       ),
+      // UX-2: the app bar reads as a desktop page header: surface colour,
+      // 1 px bottom border, no shadow when content scrolls under it.
       appBarTheme: AppBarTheme(
-        backgroundColor: background,
+        backgroundColor: scheme.surface,
         foregroundColor: textColor,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: 1,
-        centerTitle: true,
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+        centerTitle: false,
         titleTextStyle: TextStyle(
           fontFamily: 'Tajawal',
           fontWeight: FontWeight.bold,
@@ -255,8 +258,18 @@ class AppTheme {
           return scheme.outlineVariant;
         }),
       ),
+      // UX-2: visible scrollbars and prompt tooltips for mouse users.
+      scrollbarTheme: ScrollbarThemeData(
+        thumbVisibility: WidgetStateProperty.all(true),
+        thickness: WidgetStateProperty.all(8),
+        radius: const Radius.circular(8),
+      ),
+      tooltipTheme: const TooltipThemeData(
+        waitDuration: Duration(milliseconds: 500),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        width: 420,
         shape: RoundedRectangleBorder(borderRadius: radius12),
       ),
       dialogTheme: DialogThemeData(
