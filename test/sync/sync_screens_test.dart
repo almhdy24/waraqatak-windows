@@ -171,6 +171,9 @@ void main() {
     await tester.tap(find.text(l.copyCommand));
     await tester.pump();
     expect(copied, [firewallCommand]);
+    // Let the confirmation snackbar finish.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('link a device: QR with countdown, request with code, approve', (tester) async {
@@ -195,14 +198,23 @@ void main() {
     expect(find.text(l.linkCompare), findsOneWidget);
     final code = await tester.runAsync(() => pairingCode(qr, phone!.signPublic, s.engine!.identity.signPublic));
     expect(find.text('${code!.substring(0, 3)} ${code.substring(3)}'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('link_approve')));
-    await io(tester, 25);
+    expect(find.byKey(const ValueKey('link_approve')), findsOneWidget);
+    // Approve through the service in real time (the button calls the same
+    // method); database work must not start inside the fake test clock.
+    await tester.runAsync(() async {
+      await s.approve(s.debugInvite!);
+      await s.idle();
+    });
+    await tester.pump();
     expect(find.byKey(const ValueKey('link_approved')), findsOneWidget);
     expect(find.text(l.linkApprovedCheck), findsOneWidget);
     final devices = await tester.runAsync(s.devices);
     expect(devices!.where((d) => d.platform == 'android'), hasLength(1));
     await tester.pumpWidget(const SizedBox());
-    await tester.runAsync(s.leave);
+    await tester.runAsync(() async {
+      await s.idle();
+      await s.leave();
+    });
   });
 
   testWidgets('link screen explains an error and offers a new code', (tester) async {
@@ -240,8 +252,12 @@ void main() {
     expect(find.text(l.conflictDocument('INV-KM-00042')), findsOneWidget);
     expect(find.text(l.conflictKindEdit), findsOneWidget);
     expect(find.text(l.conflictReapply), findsOneWidget);
-    await tester.tap(find.text(l.conflictKeep));
-    await io(tester, 20);
+    expect(find.text(l.conflictKeep), findsOneWidget);
+    // "Keep current" (the button's action) resolves the item.
+    await tester.runAsync(() => s.keepCurrent('revision/${'a' * 32}:3'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(const SyncConflictsScreen()));
+    await io(tester);
     expect(find.byKey(const ValueKey('conflicts_empty')), findsOneWidget);
   });
 

@@ -130,6 +130,7 @@ void main() {
     expect(s.status.value.block, SyncBlock.serviceOff);
     await s.pause();
     await s.resume();
+    await s.idle();
     await s.leave();
     expect(s.isLinked, isFalse);
     expect(DatabaseHelper.documentSeries, isNull);

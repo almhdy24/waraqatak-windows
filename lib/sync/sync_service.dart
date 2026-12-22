@@ -216,6 +216,7 @@ class SyncService {
 
   @visibleForTesting
   Future<void> debugReset() async {
+    await idle();
     await _stopRunning();
     _engine = null;
     _store = null;
@@ -229,6 +230,21 @@ class SyncService {
   @visibleForTesting
   Future<void> debugPairRequest(String rendezvous, Uint8List request) =>
       _onPairRequest(rendezvous, request);
+
+  /// Tests only: the QR currently shown.
+  @visibleForTesting
+  LinkInvite? get debugInvite => _invite;
+
+  Future<void> _bg = Future.value();
+
+  /// Sessions started in the background are remembered so leaving or a
+  /// reset waits for them instead of pulling the database away.
+  void _background(Future<void> f) {
+    _bg = Future.wait([_bg, f.catchError((Object _) {})]);
+  }
+
+  /// Completes when background sessions have finished.
+  Future<void> idle() => _bg;
 
   SyncEngine? get engine => _engine;
   bool get isLinked => _engine?.isMember ?? false;
@@ -402,7 +418,7 @@ class SyncService {
       ticks++;
       final db = await _db();
       final dirty = ((await db.rawQuery('SELECT COUNT(*) AS n FROM sync_dirty')).first['n'] as num?)?.toInt() ?? 0;
-      if (dirty > 0 || ticks % 8 == 0) unawaited(syncNow(quiet: true));
+      if (dirty > 0 || ticks % 8 == 0) _background(syncNow(quiet: true));
     });
   }
 
@@ -446,14 +462,14 @@ class SyncService {
   Future<void> resume() async {
     await _put(_kPaused, null);
     await refresh();
-    unawaited(syncNow());
+    _background(syncNow());
   }
 
   /// A few seconds after local writes (contract 2.2).
   void localChange() {
     if (!isLinked) return;
     _sealDebounce?.cancel();
-    _sealDebounce = Timer(const Duration(seconds: 5), () => unawaited(syncNow(quiet: true)));
+    _sealDebounce = Timer(const Duration(seconds: 5), () => _background(syncNow(quiet: true)));
   }
 
   // ============================================================ founding
@@ -492,7 +508,7 @@ class SyncService {
       status.value = status.value.copyWith(firstSync: false, clearProgress: true);
     }
     await refresh();
-    unawaited(syncNow());
+    _background(syncNow());
   }
 
   static String _deviceName() {
@@ -712,7 +728,7 @@ class SyncService {
       }
       inv._close();
       inv._set(InviteState.approved);
-      unawaited(syncNow(quiet: true));
+      _background(syncNow(quiet: true));
     } on SyncException catch (err) {
       inv._close();
       inv._set(InviteState.failed, err.code);
@@ -862,6 +878,7 @@ class SyncService {
     final e = _engine;
     if (e == null) return;
     await _stopRunning();
+    await idle();
     if (e.isMember) {
       try {
         await e.revokeDevice(e.deviceId);
@@ -982,7 +999,7 @@ class SyncService {
     // The restore rewrote every row: those marks are not changes.
     await db.delete('sync_dirty');
     await refresh();
-    unawaited(syncNow(quiet: true));
+    _background(syncNow(quiet: true));
   }
 
   /// Rolls back to the safety backup made before sync applied anything.
