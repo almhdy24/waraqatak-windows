@@ -211,4 +211,17 @@ extension SyncStrings on AppLocalizations {
     'بعد الاستعادة ننتظر بيانات المحل من جهازك الآخر. انقر «مزامنة الآن» قبل إضافة فواتير جديدة.',
     'After the restore we wait for the shop data from your other device. Press "Sync now" before adding new invoices.',
   );
+
+  // ------------------------------------------------------- diagnostics
+  String get diagTitle => _p('تشخيص المزامنة', 'Sync diagnostics');
+  String get diagEntry => _p('تقرير تشخيص المزامنة', 'Sync diagnostics report');
+  String get diagIntro => _p(
+    'تقرير نصي يساعد الدعم الفني على فهم مشكلة المزامنة. لا يحتوي على مفاتيح أو كلمات مرور أو مفتاح الترخيص أو أسماء العملاء أو المبالغ أو محتوى المستندات.',
+    'A plain-text report that helps support understand a sync problem. It contains no keys, passwords, licence key, customer names, amounts or document contents.',
+  );
+  String get diagCopy => _p('نسخ التقرير', 'Copy report');
+  String get diagSave => _p('حفظ التقرير', 'Save report');
+  String get diagCopied => _p('تم نسخ التقرير.', 'Report copied.');
+  String get diagSaved => _p('تم حفظ التقرير.', 'Report saved.');
+  String get diagFailed => _p('تعذّر إعداد التقرير. أعد المحاولة.', 'The report could not be prepared. Try again.');
 }

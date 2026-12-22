@@ -14,6 +14,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' show Database;
 import 'package:waraqatak_sync/waraqatak_sync.dart';
 import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/services/accounting/bank_reconciliation_service.dart';
