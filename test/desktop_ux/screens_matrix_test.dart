@@ -1,0 +1,114 @@
+// UX-2: every main screen at 1000x640, 1366x768 and 1920x1080 and text
+// scale 1.0 / 1.25 / 1.5 lays out without overflow or exceptions. With
+// DESKTOP_CAPTURE set, PNGs land in build/ux for the CI artifact.
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:waraqatak_sync/waraqatak_sync.dart' show MemorySecrets;
+import 'package:warqatek/database/database_helper.dart';
+import 'package:warqatek/sync/sync_service.dart';
+import 'package:warqatek/desktop/reports/report_center.dart';
+import 'package:warqatek/localization/desktop_strings.dart';
+import 'package:warqatek/screens/invoice_screen.dart';
+import 'package:warqatek/screens/main_shell.dart';
+import 'package:warqatek/screens/settings_screen.dart';
+import 'package:warqatek/screens/sync/sync_screen.dart';
+
+import 'support.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final fx = UxFixture();
+  setUpAll(() async {
+    await fx.open();
+    SyncService.instance.debugConfigure(
+      db: await DatabaseHelper.instance.database,
+      secrets: MemorySecrets(),
+    );
+  });
+  tearDownAll(() async {
+    await SyncService.instance.debugReset();
+    await fx.close();
+  });
+
+  for (final size in uxSizes) {
+    for (final scale in uxScales) {
+      final tag = '${sizeTag(size)}@$scale';
+      testWidgets('shell and main sections $tag', (tester) async {
+        await pumpUx(tester, const MainShell(), size: size, scale: scale);
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('side_nav')), findsOneWidget);
+        expect(find.byKey(const ValueKey('desktop_dashboard')), findsOneWidget);
+        if (scale == 1.0) await capture(tester, 'dashboard-${sizeTag(size)}');
+        for (final id in ['documents', 'customers', 'products', 'settings']) {
+          await tester.tap(find.byKey(ValueKey('nav_$id')));
+          await settle(tester, 4);
+          expect(tester.takeException(), isNull, reason: '$id $tag');
+          if (scale == 1.0) await capture(tester, '$id-${sizeTag(size)}');
+        }
+        // Command palette.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await settle(tester, 3);
+        expect(find.byKey(const ValueKey('command_palette')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        if (scale == 1.0) await capture(tester, 'palette-${sizeTag(size)}');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester, 2);
+        // Shortcut sheet.
+        await tester.sendKeyEvent(LogicalKeyboardKey.f1);
+        await settle(tester, 3);
+        expect(find.byKey(const ValueKey('shortcut_sheet')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        if (scale == 1.0) await capture(tester, 'shortcuts-${sizeTag(size)}');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester, 2);
+        // New menu.
+        await tester.tap(find.byKey(const ValueKey('top_new_menu')));
+        await settle(tester, 3);
+        expect(find.byKey(const ValueKey('new_doc_invoice')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester, 2);
+        // F2: the invoice editor opens beside the sidebar.
+        await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+        await settle(tester, 5);
+        expect(find.byType(InvoiceScreen), findsOneWidget);
+        expect(find.byKey(const ValueKey('side_nav')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        if (scale == 1.0) await capture(tester, 'invoice-${sizeTag(size)}');
+        await tester.pumpWidget(const SizedBox());
+        await settle(tester, 2);
+      });
+
+      testWidgets('report center, settings and sync screens $tag', (
+        tester,
+      ) async {
+        for (final (name, screen) in [
+          ('report-center', const ReportCenter() as Widget),
+          ('settings-page', const SettingsScreen()),
+          ('sync-home', const SyncScreen()),
+        ]) {
+          await pumpUx(tester, screen, size: size, scale: scale);
+          expect(tester.takeException(), isNull, reason: '$name $tag');
+          if (scale == 1.0) await capture(tester, '$name-${sizeTag(size)}');
+        }
+        await tester.pumpWidget(const SizedBox());
+        await settle(tester, 2);
+      });
+    }
+  }
+
+  testWidgets('desktop wording: no touch words in new strings', (tester) async {
+    final l = ar;
+    for (final s in [
+      l.searchOrJump,
+      l.paletteHint,
+      l.paletteFooter,
+      l.rowsCopied,
+    ]) {
+      expect(RegExp('اضغط|اسحب|المس|هاتفك').hasMatch(s), isFalse, reason: s);
+    }
+  });
+}

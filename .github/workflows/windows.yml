@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [analyze, build, sync, 0, 1, 2, 3]
+        task: [analyze, build, sync, ux, 0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v6
       - name: Reject tracked credentials
@@ -65,13 +65,20 @@ jobs:
         # Never reaches a production endpoint: relay tests use the vendored
         # reference mailbox in-process and the LAN test binds loopback only.
         run: flutter test --no-pub --reporter expanded --concurrency=2 --timeout 10m test/sync
-      - if: matrix.task != 'analyze' && matrix.task != 'build' && matrix.task != 'sync'
+      - name: Desktop UX matrix, reports parity and screenshots
+        if: matrix.task == 'ux'
+        env:
+          DESKTOP_CAPTURE: 1
+        # Every main screen at 1000x640, 1366x768, 1920x1080 and text scale
+        # 1.0/1.25/1.5; PNGs go to the desktop-captures-ux artifact.
+        run: flutter test --no-pub --reporter expanded --concurrency=1 --timeout 15m test/desktop_ux
+      - if: matrix.task != 'analyze' && matrix.task != 'build' && matrix.task != 'sync' && matrix.task != 'ux'
         env:
           DESKTOP_CAPTURE: 1
         # Keep shared fixtures and tearDownAll checks in the same process.
         # test/sync runs in its own job above.
         run: |
-          $files = @(Get-ChildItem test -Recurse -File -Filter '*_test.dart' | Where-Object { $_.FullName -notmatch '[\\/]test[\\/]sync[\\/]' } | Sort-Object FullName)
+          $files = @(Get-ChildItem test -Recurse -File -Filter '*_test.dart' | Where-Object { $_.FullName -notmatch '[\\/]test[\\/](sync|desktop_ux)[\\/]' } | Sort-Object FullName)
           $batch = for ($i = ${{ matrix.task }}; $i -lt $files.Count; $i += 4) {
             [IO.Path]::GetRelativePath($pwd.Path, $files[$i].FullName)
           }

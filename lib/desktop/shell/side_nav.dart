@@ -35,9 +35,8 @@ class SideNav extends StatelessWidget {
     final width = collapsed
         ? DesktopTokens.sideNavCollapsed
         : DesktopTokens.sideNavWide;
-    return AnimatedContainer(
+    return Container(
       key: const ValueKey('side_nav'),
-      duration: const Duration(milliseconds: 160),
       width: width,
       decoration: BoxDecoration(
         color: cs.surface,

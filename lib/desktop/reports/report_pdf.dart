@@ -62,6 +62,7 @@ Future<Uint8List> buildReportPdf({
   PdfPageFormat format = PdfPageFormat.a4,
   bool landscape = false,
   double margin = 28,
+  bool compress = true,
 }) async {
   AccessGuard.require(PermissionRegistry.reportsExportPdf);
   final (regularData, boldData) = await PdfFontData.load();
@@ -135,7 +136,7 @@ Future<Uint8List> buildReportPdf({
     fallbackDirection: pw.TextDirection.ltr,
   );
 
-  final doc = pw.Document();
+  final doc = pw.Document(compress: compress);
   doc.addPage(
     pw.MultiPage(
       pageFormat: landscape ? format.landscape : format.portrait,
