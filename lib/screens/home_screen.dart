@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
+import '../desktop/dashboard/desktop_dashboard.dart';
 import 'package:intl/intl.dart';
 
 import '../database/database_helper.dart';
@@ -76,11 +77,14 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _expiryTimer = Timer.periodic(const Duration(minutes:1), (_) {
-      if (mounted && _entitlement?.isSubscriptionActive == true) _refreshEntitlement();
+    _expiryTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted && _entitlement?.isSubscriptionActive == true)
+        _refreshEntitlement();
     });
     _load();
-    AppOpsService.instance.init().then((_) { if (mounted) _refreshEntitlement(); });
+    AppOpsService.instance.init().then((_) {
+      if (mounted) _refreshEntitlement();
+    });
   }
 
   @override
@@ -357,6 +361,116 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final embedded = widget.inShell && Breakpoints.useRail(context);
     final canCreateInvoice = _can(PermissionRegistry.salesCreate);
     final alertCount = _alerts.fold<int>(0, (s, a) => s + a.count);
+    final metricCards = <Widget>[
+      _statCard(
+        l10n.salesPeriod,
+        '${_numFmt.format(sales)} $currencySymbol',
+        icon: Icons.trending_up_rounded,
+        color: AppStatusColors.fg(context, AppStatus.success),
+      ),
+      _statCard(
+        l10n.purchasesPeriod,
+        '${_numFmt.format(purchases)} $currencySymbol',
+        icon: Icons.shopping_cart_outlined,
+        color: AppStatusColors.fg(context, AppStatus.warning),
+      ),
+      _statCard(
+        l10n.paymentsIn,
+        '${_numFmt.format(paymentsIn)} $currencySymbol',
+        icon: Icons.call_received_rounded,
+        color: cs.tertiary,
+      ),
+      _statCard(
+        l10n.paymentsOut,
+        '${_numFmt.format(paymentsOut)} $currencySymbol',
+        icon: Icons.call_made_rounded,
+        color: cs.error,
+      ),
+      _statCard(
+        key: const ValueKey('home_receivable_card'),
+        l10n.receivable,
+        '${_numFmt.format(customerOutstanding)} $currencySymbol',
+        icon: Icons.person_outlined,
+        // UX-1: money owed to you is good news (never
+        // red); zero is neutral.
+        color: customerOutstanding > 0
+            ? AppStatusColors.fg(context, AppStatus.success)
+            : AppStatusColors.fg(context, AppStatus.neutral),
+        subtitle: l10n.allTimeBalance,
+      ),
+      _statCard(
+        key: const ValueKey('home_payable_card'),
+        l10n.payable,
+        '${_numFmt.format(supplierPayable)} $currencySymbol',
+        icon: Icons.store_outlined,
+        color: supplierPayable > 0
+            ? AppStatusColors.fg(context, AppStatus.warning)
+            : AppStatusColors.fg(context, AppStatus.neutral),
+        subtitle: l10n.allTimeBalance,
+      ),
+    ];
+
+    // UX-2: inside the PC shell the home is a desktop dashboard grid.
+    if (embedded) {
+      return Scaffold(
+        body: DesktopDashboard(
+          title: _business!.name,
+          banners: [
+            if (_buildSubscriptionBanner(l10n) case final banner?) banner,
+            if (_entitlement != null &&
+                (LicenseService.instance.lastCheck != null ||
+                    LicenseService.instance.connectionFailure != null))
+              VerificationActions(
+                reload: () async {
+                  await _refreshEntitlement();
+                },
+              ),
+          ],
+          periodBar: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _dateChip(l10n.today, DateRangePreset.today, l10n),
+              _dateChip(l10n.last7Days, DateRangePreset.last7Days, l10n),
+              _dateChip(l10n.thisMonth, DateRangePreset.thisMonth, l10n),
+              FilterChip(
+                label: Text(
+                  _dateRange.preset == DateRangePreset.custom
+                      ? _dateRange.label(l10n)
+                      : l10n.customRange,
+                ),
+                selected: _dateRange.preset == DateRangePreset.custom,
+                onSelected: (_) => _pickCustomRange(),
+              ),
+            ],
+          ),
+          metrics: _can(PermissionRegistry.dashboardViewTotals)
+              ? metricCards
+              : const [],
+          recent: _recentDocuments,
+          currencyCode: _business!.currencyCode,
+          currencySymbol: currencySymbol,
+          stock: DashboardStock(
+            total: totalProducts,
+            low: lowStock,
+            out: outOfStock,
+          ),
+          alertCount: alertCount,
+          alertText: _alerts
+              .map((a) => l10n.alertTypeLabel(a.type.name))
+              .join(' · '),
+          openScreen: _openScreen,
+          onOpenDocument: (doc) =>
+              _openScreen(DocumentDetailScreen(documentId: doc.id!)),
+          onViewAll: _viewAllDocuments,
+          onOpenInventory: () => _openProGated(
+            Feature.inventory,
+            () => _openScreen(const InventoryScreen()),
+          ),
+          onOpenAlerts: () => _openScreen(const BusinessAlertsScreen()),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -405,8 +519,14 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 children: [
                   // Subscription status banner (trial countdown / renewal warning)
                   if (_buildSubscriptionBanner(l10n) case final banner?) banner,
-                  if (_entitlement != null && (LicenseService.instance.lastCheck != null || LicenseService.instance.connectionFailure != null))
-                    VerificationActions(reload:() async {await _refreshEntitlement();}),
+                  if (_entitlement != null &&
+                      (LicenseService.instance.lastCheck != null ||
+                          LicenseService.instance.connectionFailure != null))
+                    VerificationActions(
+                      reload: () async {
+                        await _refreshEntitlement();
+                      },
+                    ),
 
                   // Quick actions
                   // UX-1 X-03: only actions this user may complete.
@@ -508,54 +628,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
                   PermissionGate(
                     permission: PermissionRegistry.dashboardViewTotals,
-                    child: _metrics([
-                      _statCard(
-                        l10n.salesPeriod,
-                        '${_numFmt.format(sales)} $currencySymbol',
-                        icon: Icons.trending_up_rounded,
-                        color: AppStatusColors.fg(context, AppStatus.success),
-                      ),
-                      _statCard(
-                        l10n.purchasesPeriod,
-                        '${_numFmt.format(purchases)} $currencySymbol',
-                        icon: Icons.shopping_cart_outlined,
-                        color: AppStatusColors.fg(context, AppStatus.warning),
-                      ),
-                      _statCard(
-                        l10n.paymentsIn,
-                        '${_numFmt.format(paymentsIn)} $currencySymbol',
-                        icon: Icons.call_received_rounded,
-                        color: cs.tertiary,
-                      ),
-                      _statCard(
-                        l10n.paymentsOut,
-                        '${_numFmt.format(paymentsOut)} $currencySymbol',
-                        icon: Icons.call_made_rounded,
-                        color: cs.error,
-                      ),
-                      _statCard(
-                        key: const ValueKey('home_receivable_card'),
-                        l10n.receivable,
-                        '${_numFmt.format(customerOutstanding)} $currencySymbol',
-                        icon: Icons.person_outlined,
-                        // UX-1: money owed to you is good news (never
-                        // red); zero is neutral.
-                        color: customerOutstanding > 0
-                            ? AppStatusColors.fg(context, AppStatus.success)
-                            : AppStatusColors.fg(context, AppStatus.neutral),
-                        subtitle: l10n.allTimeBalance,
-                      ),
-                      _statCard(
-                        key: const ValueKey('home_payable_card'),
-                        l10n.payable,
-                        '${_numFmt.format(supplierPayable)} $currencySymbol',
-                        icon: Icons.store_outlined,
-                        color: supplierPayable > 0
-                            ? AppStatusColors.fg(context, AppStatus.warning)
-                            : AppStatusColors.fg(context, AppStatus.neutral),
-                        subtitle: l10n.allTimeBalance,
-                      ),
-                    ]),
+                    child: _metrics(metricCards),
                   ),
 
                   // Inventory status (only when there are tracked products).
@@ -887,7 +960,6 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         actionLabel = l10n.enterActivationKeyAction;
         onAction = _openActivationScreen;
     }
-
 
     final bgColor = AppStatusColors.bg(context, status);
     final textColor = AppStatusColors.fg(context, status);

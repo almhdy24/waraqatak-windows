@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import '../desktop/shell/desktop_shell.dart';
 import '../desktop/shell/nav_model.dart';
+import '../localization/app_localizations.dart';
 import '../widgets/journal_switch_prompt.dart';
 import '../database/database_helper.dart';
 import '../services/access/access_guard.dart';
@@ -255,6 +256,18 @@ class _MainShellState extends State<MainShell> {
     if (mounted && _index == 0) _homeKey.currentState?.reload();
   }
 
+  void _openReports() {
+    final l = AppLocalizations.of(context);
+    for (final s in buildNavSections(l)) {
+      for (final e in s.entries) {
+        if (e.id == 'reports') {
+          _openEntry(e);
+          return;
+        }
+      }
+    }
+  }
+
   void _back() {
     if (_navKey.currentState?.closeMenus() == true) return;
     final nav = _contentNav.currentState;
@@ -284,6 +297,8 @@ class _MainShellState extends State<MainShell> {
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
           const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
               _navKey.currentState?.openPalette(),
+          const SingleActivator(LogicalKeyboardKey.keyR, control: true):
+              _openReports,
           const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
               DesktopNavigation.toggleCollapsed(),
           for (var i = 0; i < 5; i++)

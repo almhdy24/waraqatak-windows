@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../localization/app_localizations.dart';
 import '../../localization/desktop_strings.dart';
+import '../../localization/report_strings.dart';
 import '../widgets/page_header.dart';
 import '../widgets/panels.dart';
 
@@ -15,11 +16,12 @@ List<(String, List<(String, String)>)> shortcutGroups(AppLocalizations l) => [
       ('F2', l.createInvoice),
       ('F4', l.posQuickSale),
       ('Ctrl+F', l.search),
+      ('Ctrl+R', l.rptCenter),
       ('Ctrl+1 … Ctrl+5', l.keySections),
       ('Ctrl+B', l.keyToggleSidebar),
       ('F5', l.desktopReload),
       ('Esc', l.keyBack),
-      ('F1 / Ctrl+/', l.desktopKeys),
+      ('F1 / Ctrl+/', l.helpCenter),
     ],
   ),
   (

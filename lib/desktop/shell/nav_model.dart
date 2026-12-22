@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../localization/app_localizations.dart';
 import '../../localization/desktop_strings.dart';
+import '../../localization/report_strings.dart';
 import '../../localization/sync_strings.dart';
 import '../../screens/accounting_tools_screen.dart';
 import '../../screens/access/users_list_screen.dart';
@@ -32,6 +33,7 @@ import '../../services/access/permission_registry.dart';
 import '../../services/access/screen_access_policy.dart';
 import '../../services/access/session_manager.dart';
 import '../../services/feature_access.dart';
+import '../reports/report_center.dart';
 
 /// Main tabs kept alive in the shell (index into its page stack).
 abstract final class ShellTab {
@@ -312,9 +314,10 @@ List<NavSection> buildNavSections(AppLocalizations l) {
         screen(
           'reports',
           Icons.bar_chart_rounded,
-          l.reports,
+          l.rptCenter,
           ReportsScreen,
-          () => const ReportsScreen(),
+          () => const ReportCenter(),
+          keys: 'Ctrl+R',
         ),
         screen(
           'sales_report',

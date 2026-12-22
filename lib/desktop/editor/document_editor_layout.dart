@@ -54,12 +54,12 @@ class DocumentNumberPreview {
     String? number;
     try {
       final db = await DatabaseHelper.instance.database;
-      await db.transaction((txn) async {
+      await db.transaction<void>((txn) async {
         number = await DatabaseHelper.instance.getNextDocumentNumber(txn, type);
         throw const _Rollback();
       });
     } on _Rollback {
-      return number;
+      // Expected: the transaction is always rolled back.
     } catch (_) {
       return null;
     }
