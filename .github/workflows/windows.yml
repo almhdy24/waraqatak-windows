@@ -6,17 +6,47 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # 3.44+ ships native Windows ARM64 engine and Dart artifacts (3.41.9 does
+  # not); docs/WINDOWS_BUILDS.md has the evidence.
+  FLUTTER_VERSION: '3.47.9'
 concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: windows-latest
+    name: verify (${{ matrix.task }}, ${{ matrix.arch }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
-        task: [analyze, build, sync, ux, bench, 0, 1, 2, 3]
+        include:
+          # Windows (current image), x64: everything.
+          - { os: windows-latest, arch: x64, task: analyze }
+          - { os: windows-latest, arch: x64, task: build }
+          - { os: windows-latest, arch: x64, task: sync }
+          - { os: windows-latest, arch: x64, task: ux }
+          - { os: windows-latest, arch: x64, task: bench }
+          - { os: windows-latest, arch: x64, task: '0' }
+          - { os: windows-latest, arch: x64, task: '1' }
+          - { os: windows-latest, arch: x64, task: '2' }
+          - { os: windows-latest, arch: x64, task: '3' }
+          # Windows 11 on ARM64, native ARM64 build and tests.
+          - { os: windows-11-arm, arch: arm64, task: analyze }
+          - { os: windows-11-arm, arch: arm64, task: build }
+          - { os: windows-11-arm, arch: arm64, task: sync }
+          - { os: windows-11-arm, arch: arm64, task: '0' }
+          - { os: windows-11-arm, arch: arm64, task: '1' }
+          - { os: windows-11-arm, arch: arm64, task: '2' }
+          - { os: windows-11-arm, arch: arm64, task: '3' }
+          # Windows Server 2022 image (Windows 10 era, build 20348), x64.
+          - { os: windows-2022, arch: x64, task: build }
+          - { os: windows-2022, arch: x64, task: sync }
+          - { os: windows-2022, arch: x64, task: '0' }
+          - { os: windows-2022, arch: x64, task: '1' }
+          - { os: windows-2022, arch: x64, task: '2' }
+          - { os: windows-2022, arch: x64, task: '3' }
     steps:
       - uses: actions/checkout@v6
       - name: Reject tracked credentials
@@ -37,7 +67,7 @@ jobs:
           ./installer/compiler.ps1
           ./installer/artwork.ps1
       - uses: actions/upload-artifact@v4
-        if: matrix.task == 'build'
+        if: matrix.task == 'build' && matrix.os == 'windows-latest'
         with:
           name: installer-artwork
           path: build/installer-art/
@@ -45,18 +75,32 @@ jobs:
       - name: Check wizard script without generating a package
         if: matrix.task == 'build'
         run: |
-          $dir = New-Item -ItemType Directory -Path 'build/windows/x64/runner/Release' -Force
+          $dir = New-Item -ItemType Directory -Path 'build/windows/${{ matrix.arch }}/runner/Release' -Force
           $probe = New-Item -ItemType File -Path "$dir/inno-compile-only"
           try {
-            & $env:ISCC_PATH /O- /DVersion=0.0.0+0 /DMarketing=0.0.0 /DResourceVersion=0.0.0.0 windows/installer.iss
+            & $env:ISCC_PATH /O- /DVersion=0.0.0+0 /DMarketing=0.0.0 /DResourceVersion=0.0.0.0 /DArch=${{ matrix.arch }} windows/installer.iss
             if ($LASTEXITCODE) { throw 'Wizard script check failed' }
           } finally { Remove-Item $probe.FullName }
       - uses: subosito/flutter-action@v2
+        if: matrix.arch == 'x64'
         with:
-          flutter-version: '3.41.9'
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
           pub-cache: true
+      - name: Flutter with native ARM64 artifacts
+        if: matrix.arch == 'arm64'
+        # The SDK zip bundles the x64 Dart SDK; removing the stamp makes the
+        # tool fetch the host-native ARM64 one (flutter/flutter#62597).
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'flutter.zip'
+          Invoke-WebRequest "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$env:FLUTTER_VERSION-stable.zip" -OutFile $zip
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          Remove-Item "$env:RUNNER_TEMP\flutter\bin\cache\engine-dart-sdk.stamp" -ErrorAction SilentlyContinue
+          "$env:RUNNER_TEMP\flutter\bin" >> $env:GITHUB_PATH
+          & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" config --no-analytics
+          & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
+          & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" precache --windows
       - run: flutter pub get --enforce-lockfile
       - if: matrix.task == 'analyze'
         run: flutter analyze --no-pub --no-fatal-infos
@@ -81,7 +125,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && (matrix.task == 'bench' || matrix.task == 'build')
         with:
-          name: benchmark-${{ matrix.task }}
+          name: benchmark-${{ matrix.task }}-${{ matrix.arch }}-${{ matrix.os }}
           path: build/bench/
           if-no-files-found: ignore
       - if: matrix.task != 'analyze' && matrix.task != 'build' && matrix.task != 'sync' && matrix.task != 'ux' && matrix.task != 'bench'
@@ -105,12 +149,12 @@ jobs:
         run: |
           $version = ((Select-String -Path pubspec.yaml -Pattern '^version: (.+)$').Matches[0].Groups[1].Value).Trim()
           "VERSION=$version" >> $env:GITHUB_ENV
-          $arch = 'x64'
+          $arch = '${{ matrix.arch }}'
           $dir = Resolve-Path build/windows/$arch/runner/Release
           python -B tool/windows_config.py directory "$dir"
           if ($LASTEXITCODE) { throw 'Bundled configuration failed validation' }
           $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -property installationPath
-          $crt = Get-ChildItem "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
+          $crt = Get-ChildItem "$vs/VC/Redist/MSVC/*/$arch/Microsoft.VC*.CRT" -Directory | Sort-Object FullName -Descending | Select-Object -First 1
           if (!$crt) { throw 'Missing VC++ runtime' }
           Copy-Item "$crt/*.dll" $dir
           if (!(Get-ChildItem $dir -Recurse -Filter '*sqlite*.dll')) { throw 'Missing native SQLite asset' }
@@ -186,7 +230,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: matrix.task == 'build'
         with:
-          name: waraqatak-windows-${{ env.VERSION }}
+          name: waraqatak-windows-${{ env.VERSION }}-${{ matrix.arch }}-${{ matrix.os }}
           path: |
             waraqatak-windows-*-portable.zip
             waraqatak-windows-*-setup.exe
@@ -198,7 +242,7 @@ jobs:
         if: always() && matrix.task != 'analyze'
         continue-on-error: true
         with:
-          name: desktop-captures-${{ matrix.task }}
+          name: desktop-captures-${{ matrix.task }}-${{ matrix.arch }}-${{ matrix.os }}
           path: build/ux/*.png
           if-no-files-found: ignore
       - name: Capture wizard pages when a desktop is available
