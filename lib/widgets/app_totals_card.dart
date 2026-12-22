@@ -181,17 +181,21 @@ class AppTotalsCard extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: isTotal
-                ? theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: cs.onSurface,
-                  )
-                : theme.textTheme.bodyMedium?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
+          // UX-2: the label gives way on narrow panes instead of overflowing.
+          Flexible(
+            child: Text(
+              label,
+              style: isTotal
+                  ? theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: cs.onSurface,
+                    )
+                  : theme.textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+            ),
           ),
+          const SizedBox(width: 8),
           Text(
             value,
             style: isTotal

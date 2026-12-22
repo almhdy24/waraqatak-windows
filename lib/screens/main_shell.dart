@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../desktop/shell/desktop_shell.dart';
+import '../desktop/features/calculator.dart';
 import '../desktop/shell/nav_model.dart';
 import '../localization/app_localizations.dart';
 import '../widgets/journal_switch_prompt.dart';
@@ -141,6 +143,7 @@ class _MainShellState extends State<MainShell> {
     _homeKey = GlobalKey<HomeScreenState>();
     _depth.addListener(_onDepth);
     _loadShift();
+    _restoreTab();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         try {
@@ -157,6 +160,19 @@ class _MainShellState extends State<MainShell> {
         } catch (_) {}
       }
     });
+  }
+
+  static const _lastTabKey = 'desktop_last_tab';
+
+  /// Workspace persistence: reopen the last main section.
+  Future<void> _restoreTab() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final i = prefs.getInt(_lastTabKey);
+      if (i != null && i > 0 && i < 5 && mounted && _index == 0) _select(i);
+    } catch (_) {
+      // Start on the home page.
+    }
   }
 
   void _onDepth() {
@@ -191,6 +207,9 @@ class _MainShellState extends State<MainShell> {
           _productsRefreshToken++;
       }
     });
+    SharedPreferences.getInstance()
+        .then((p) => p.setInt(_lastTabKey, i))
+        .catchError((_) => false);
     const screens = ['home', 'invoices', 'customers', 'products', 'settings'];
     if (i >= 0 && i < screens.length) {
       try {
@@ -297,6 +316,12 @@ class _MainShellState extends State<MainShell> {
           const SingleActivator(LogicalKeyboardKey.keyF, control: true): _find,
           const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
               _navKey.currentState?.openPalette(),
+          const SingleActivator(
+            LogicalKeyboardKey.keyC,
+            control: true,
+            alt: true,
+          ): () =>
+              showCalculator(context),
           const SingleActivator(LogicalKeyboardKey.keyR, control: true):
               _openReports,
           const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>

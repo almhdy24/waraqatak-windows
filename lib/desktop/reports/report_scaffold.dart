@@ -642,6 +642,7 @@ class ReportScaffoldState extends State<ReportScaffold> {
               child: DropdownButtonFormField<RangePreset>(
                 key: ValueKey('report_range_${r.preset.name}'),
                 initialValue: r.preset,
+                isExpanded: true,
                 isDense: true,
                 decoration: InputDecoration(
                   labelText: spec.dateIsAsOf ? l.rptAsOf : l.dashboardPeriod,
@@ -800,6 +801,7 @@ class ReportScaffoldState extends State<ReportScaffold> {
               child: DropdownButtonFormField<int>(
                 key: ValueKey('report_group_by_${_groupBy ?? -1}'),
                 initialValue: _groupBy ?? -1,
+                isExpanded: true,
                 isDense: true,
                 decoration: InputDecoration(
                   labelText: l.rptGroupBy,

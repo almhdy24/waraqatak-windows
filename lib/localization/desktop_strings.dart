@@ -37,6 +37,27 @@ extension DesktopStrings on AppLocalizations {
   String get paletteGroupGo => _p('انتقال', 'Go to');
   String get paletteGroupCreate => _p('إنشاء', 'Create');
   String get paletteGroupSearch => _p('بحث', 'Search');
+  String get paletteRecent => _p('فُتح مؤخراً', 'Recent');
+  String get paletteStatement => _p('كشف حساب', 'Statement');
+  String get calculator => _p('الآلة الحاسبة', 'Calculator');
+  String get calcHint =>
+      _p('اكتب عملية مثل 1250*3+40', 'Type a sum such as 1250*3+40');
+  String get calcCopy => _p('نسخ النتيجة', 'Copy result');
+  String get calcCopied => _p('تم نسخ النتيجة.', 'Result copied.');
+  String get calcInvalid => _p('عملية غير صحيحة', 'Not a valid sum');
+  String get backupNow => _p('نسخ احتياطي الآن', 'Back up now');
+  String get backupRunning => _p('جارٍ النسخ الاحتياطي…', 'Backing up…');
+  String get backupDone => _p('تم حفظ النسخة الاحتياطية.', 'Backup saved.');
+  String get backupFailedToast => _p(
+    'تعذّر النسخ الاحتياطي. افتح الإعدادات للتحقق من مجلد النسخ.',
+    'Backup failed. Open Settings to check the backup folder.',
+  );
+  String get backupSetupFirst => _p(
+    'اختر مجلد النسخ الاحتياطي التلقائي من الإعدادات أولاً.',
+    'Choose the automatic backup folder in Settings first.',
+  );
+  String backupLast(String when) => _p('آخر نسخة: $when', 'Last backup: $when');
+  String get backupNever => _p('لا توجد نسخة احتياطية بعد', 'No backup yet');
   String get paletteNoResults =>
       _p('لا توجد نتائج مطابقة', 'No matching results');
   String paletteSearchIn(String where) =>
@@ -66,7 +87,8 @@ extension DesktopStrings on AppLocalizations {
   String get keyOpenRow => _p('فتح الصف المحدد', 'Open the selected row');
   String get keyRowMenu =>
       _p('قائمة الصف (زر الفأرة الأيمن)', 'Row menu (right mouse button)');
-  String get keySelectRow => _p('تحديد الصف أو إلغاء تحديده', 'Select or unselect the row');
+  String get keySelectRow =>
+      _p('تحديد الصف أو إلغاء تحديده', 'Select or unselect the row');
   String get keySelectAll => _p('تحديد كل الصفوف', 'Select all rows');
   String get keyCopyRows => _p('نسخ الصفوف المحددة', 'Copy the selected rows');
   String get keyToggleSidebar =>
@@ -80,6 +102,8 @@ extension DesktopStrings on AppLocalizations {
     'تم نسخ الصفوف. يمكنك لصقها في Excel.',
     'Rows copied. You can paste them into Excel.',
   );
+  String get exportCsvTable =>
+      _p('تصدير الجدول CSV (Excel)', 'Export table to CSV (Excel)');
   String get clearSelection => _p('إلغاء التحديد', 'Clear selection');
   String get selectAllRows => _p('تحديد الكل', 'Select all');
   String get densityLabel => _p('كثافة الصفوف', 'Row density');
@@ -107,6 +131,23 @@ extension DesktopStrings on AppLocalizations {
   String get dashboardPeriod => _p('الفترة', 'Period');
 
   // -------------------------------------------------------------- editor
+  String get pasteTitle => _p('لصق أسطر من Excel', 'Paste lines from Excel');
+  String get pasteExplain => _p(
+    'حدد ما يمثله كل عمود. يُبحث عن الصنف بالباركود أو الرمز أو الاسم.',
+    'Choose what each column holds. Items are found by barcode, code or name.',
+  );
+  String get pasteHeaderRow => _p('الصف الأول عناوين', 'First row is headers');
+  String get pasteIgnore => _p('تجاهل', 'Ignore');
+  String get pasteItem => _p('الصنف (رمز أو اسم)', 'Item (code or name)');
+  String get pasteQuantity => _p('الكمية', 'Quantity');
+  String get pastePrice => _p('السعر', 'Price');
+  String pasteAdd(int n) => _p('إضافة $n سطر', 'Add $n lines');
+  String pasteAdded(int n) => _p('أُضيف $n سطر.', '$n lines added.');
+  String pasteUnmatched(int n) => _p(
+    '$n سطر لم يُعثر على صنفه ولم يُضف.',
+    '$n rows matched no item and were not added.',
+  );
+  String get pasteButton => _p('لصق من Excel', 'Paste from Excel');
   String get expectedNumber => _p('الرقم المتوقع', 'Expected number');
   String get numberOnSave =>
       _p('يُثبَّت الرقم عند الحفظ', 'The number is fixed when you save');

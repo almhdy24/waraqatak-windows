@@ -345,6 +345,80 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       },
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.purchase), centerTitle: true),
+        // One column (compact windows): the save bar stays at the bottom.
+        bottomNavigationBar: DocumentEditorLayout.isTwoPane(context)
+            ? null
+            : SafeArea(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    border: Border(
+                      top: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    boxShadow: AppDesignTokens.softShadow(context),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.total,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                            AppAmountText(
+                              amount: total,
+                              currencySymbol: _business?.currencySymbol ?? '',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: _saving ? null : () => _save(isDraft: true),
+                        child: Text(l10n.saveDraft),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: _saving ? null : () => _save(),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(
+                            110,
+                            AppDesignTokens.minTouchTarget,
+                          ),
+                        ),
+                        child: _saving
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimary,
+                                ),
+                              )
+                            : Text(l10n.savePurchase),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
         body: DocumentEditorLayout(
           formKey: _formKey,
           documentType: 'purchase',
@@ -352,72 +426,6 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
             if (!_saving) _save();
           },
           onAddLine: _addItem,
-          bar: SafeArea(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-                boxShadow: AppDesignTokens.softShadow(context),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.total,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                        AppAmountText(
-                          amount: total,
-                          currencySymbol: _business?.currencySymbol ?? '',
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: _saving ? null : () => _save(isDraft: true),
-                    child: Text(l10n.saveDraft),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _saving ? null : () => _save(),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(
-                        110,
-                        AppDesignTokens.minTouchTarget,
-                      ),
-                    ),
-                    child: _saving
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Theme.of(context).colorScheme.onPrimary,
-                            ),
-                          )
-                        : Text(l10n.savePurchase),
-                  ),
-                ],
-              ),
-            ),
-          ),
           actions: [
             OutlinedButton(
               onPressed: _saving ? null : () => _save(isDraft: true),

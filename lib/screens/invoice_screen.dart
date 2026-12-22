@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../desktop/editor/document_editor_layout.dart';
+import '../desktop/editor/paste_lines.dart';
 import '../database/database_helper.dart';
 import '../features/wholesale/wholesale_feature.dart';
 import '../localization/app_localizations.dart';
@@ -173,6 +174,47 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       confirmLabel: l10n.discardChanges,
       isDestructive: true,
     );
+  }
+
+  /// UX-2: lines pasted from Excel, added through the normal add-line path
+  /// (an empty first line is reused), with the item's tax setting as when
+  /// it is picked by hand.
+  Future<void> _pasteLines(List<PastedLine> lines) async {
+    for (final line in lines) {
+      final p = line.product;
+      var i = _descriptionControllers.length - 1;
+      final lastEmpty =
+          i >= 0 &&
+          _productIds[i] == null &&
+          _productNameControllers[i].text.isEmpty &&
+          _descriptionControllers[i].text.isEmpty;
+      if (!lastEmpty) {
+        _addItem();
+        i = _descriptionControllers.length - 1;
+      }
+      setState(() {
+        _productNameControllers[i].text = p.name;
+        _productIds[i] = p.id;
+        _cachedProducts[i] = p;
+        _quantityControllers[i].text = NumberInput.formatForInput(
+          line.quantity,
+          maxDecimals: 4,
+        );
+        _priceControllers[i].text = NumberInput.formatForInput(
+          line.price ?? p.salePrice,
+          maxDecimals: 4,
+        );
+        _isManualPriceList[i] = line.price != null;
+        if (!p.isTaxable) {
+          _taxableList[i] = false;
+          _taxRates[i] = 0.0;
+        } else {
+          _taxRates[i] = p.taxProfileId != null
+              ? _profileRates[p.taxProfileId]
+              : null;
+        }
+      });
+    }
   }
 
   Future<void> _removeItem(int index) async {
@@ -444,6 +486,77 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       },
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.invoice), centerTitle: true),
+        // One column (compact windows): the save bar stays at the bottom.
+        bottomNavigationBar: DocumentEditorLayout.isTwoPane(context)
+            ? null
+            : SafeArea(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    border: Border(
+                      top: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    boxShadow: AppDesignTokens.softShadow(context),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.total,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            AppAmountText(
+                              amount: total,
+                              currencySymbol: _business?.currencySymbol ?? '',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: _saving ? null : () => _save(isDraft: true),
+                        child: Text(l10n.saveDraft),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: _saving ? null : () => _save(),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(
+                            110,
+                            AppDesignTokens.minTouchTarget,
+                          ),
+                        ),
+                        child: _saving
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimary,
+                                ),
+                              )
+                            : Text(l10n.saveInvoice),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
         body: DocumentEditorLayout(
           formKey: _formKey,
           documentType: 'invoice',
@@ -451,69 +564,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             if (!_saving) _save();
           },
           onAddLine: _addItem,
-          bar: SafeArea(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-                boxShadow: AppDesignTokens.softShadow(context),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.total,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        AppAmountText(
-                          amount: total,
-                          currencySymbol: _business?.currencySymbol ?? '',
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: _saving ? null : () => _save(isDraft: true),
-                    child: Text(l10n.saveDraft),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _saving ? null : () => _save(),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(
-                        110,
-                        AppDesignTokens.minTouchTarget,
-                      ),
-                    ),
-                    child: _saving
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Theme.of(context).colorScheme.onPrimary,
-                            ),
-                          )
-                        : Text(l10n.saveInvoice),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          onPaste: _pasteLines,
           actions: [
             OutlinedButton(
               onPressed: _saving ? null : () => _save(isDraft: true),

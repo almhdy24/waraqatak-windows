@@ -188,7 +188,7 @@ void main() {
           ]) {
             await pumpUx(tester, page, size: size, scale: scale);
             await settle(tester, 6);
-            expect(tester.takeException(), isNull, reason: '$name $tag');
+            _noError(tester, '$name $tag');
             if (name != 'report-center') {
               expect(
                 find.byKey(const ValueKey('report_params')),
@@ -200,7 +200,7 @@ void main() {
               if (chart.evaluate().isNotEmpty) {
                 await tester.tap(chart);
                 await settle(tester, 2);
-                expect(tester.takeException(), isNull, reason: 'chart $tag');
+                _noError(tester, 'chart $tag');
               }
             }
             if (scale == 1.0) await capture(tester, '$name-${sizeTag(size)}');
@@ -232,7 +232,7 @@ void main() {
         find.byKey(const ValueKey('report_print_options')),
         findsOneWidget,
       );
-      expect(tester.takeException(), isNull);
+      _noError(tester, '');
       await capture(tester, 'report-print-options-1366x768');
     });
 
@@ -288,4 +288,14 @@ void main() {
     expect(reportText(-1234.5, ReportKind.money), '-1,234.50');
     expect(reportText(DateTime(2026, 3, 4), ReportKind.date), '04/03/2026');
   });
+}
+
+/// Fails with the full error (widget and file) so CI logs show the cause.
+void _noError(WidgetTester tester, String where) {
+  final e = tester.takeException();
+  expect(
+    e,
+    isNull,
+    reason: '$where\n${e is FlutterError ? e.toStringDeep() : e}',
+  );
 }

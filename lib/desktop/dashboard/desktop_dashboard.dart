@@ -17,6 +17,7 @@ import '../../widgets/new_document_sheet.dart';
 import '../../widgets/status_badge.dart';
 import '../../widgets/sync_widgets.dart';
 import '../desktop_tokens.dart';
+import '../features/backup_now.dart';
 import '../widgets/blocks.dart';
 import '../widgets/page_header.dart';
 
@@ -148,6 +149,35 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ...widget.banners,
+                  ValueListenableBuilder<DateTime?>(
+                    valueListenable: BackupNow.last,
+                    builder: (context, _, _) =>
+                        BackupNow.available && BackupNow.stale
+                        ? Padding(
+                            padding: const EdgeInsets.only(bottom: gap),
+                            child: DesktopCard(
+                              key: const ValueKey('dashboard_backup_reminder'),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.backup_outlined,
+                                    color: StatusChip.colorFor(
+                                      context,
+                                      ChipTone.warning,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(child: Text(l.backupReminder7Days)),
+                                  TextButton(
+                                    onPressed: () => BackupNow.run(context),
+                                    child: Text(l.backupNow),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                   Wrap(
                     spacing: gap,
                     runSpacing: gap,

@@ -6,6 +6,9 @@ import '../../localization/app_localizations.dart';
 import '../../localization/desktop_strings.dart';
 import '../desktop_tokens.dart';
 import '../widgets/page_header.dart';
+import '../widgets/toast.dart';
+import '../../widgets/responsive.dart';
+import 'paste_lines.dart';
 
 /// Tells line widgets (DocumentItemForm) to draw themselves as one table row
 /// instead of a phone card.
@@ -82,10 +85,10 @@ class DocumentEditorLayout extends StatefulWidget {
     required this.documentType,
     required this.main,
     required this.summary,
-    required this.bar,
     required this.actions,
     required this.onSave,
     this.onAddLine,
+    this.onPaste,
   });
 
   final GlobalKey<FormState> formKey;
@@ -95,15 +98,18 @@ class DocumentEditorLayout extends StatefulWidget {
   final List<Widget> main;
   final List<Widget> summary;
 
-  /// The phone-style bottom bar, used only in one-column mode.
-  final Widget bar;
-
   /// Save buttons shown under the summary in two-pane mode.
   final List<Widget> actions;
   final VoidCallback onSave;
   final VoidCallback? onAddLine;
 
-  static const double twoPaneFrom = 900;
+  /// Adds lines pasted from Excel (Ctrl+Shift+V or the toolbar button).
+  final Future<void> Function(List<PastedLine> lines)? onPaste;
+
+  /// Two panes on regular and wide windows (>= 1100 px); compact windows
+  /// keep the original one-column editor with its bottom save bar.
+  static bool isTwoPane(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= DesktopTokens.regularFrom;
   static const double rowsFrom = 700;
 
   @override
@@ -121,9 +127,48 @@ class _DocumentEditorLayoutState extends State<DocumentEditorLayout> {
     });
   }
 
+  Future<void> _paste() async {
+    final onPaste = widget.onPaste;
+    if (onPaste == null) return;
+    final l = AppLocalizations.of(context);
+    final r = await pasteLinesFromClipboard(context);
+    if (r == null || !mounted) return;
+    await onPaste(r.lines);
+    if (!mounted) return;
+    DesktopToast.show(
+      context,
+      r.unmatched.isEmpty
+          ? l.pasteAdded(r.lines.length)
+          : '${l.pasteAdded(r.lines.length)} ${l.pasteUnmatched(r.unmatched.length)}',
+      error: r.unmatched.isNotEmpty,
+      duration: const Duration(seconds: 6),
+    );
+  }
+
   Widget _numberStrip(BuildContext context) {
     final l = AppLocalizations.of(context);
-    if (_number == null) return const SizedBox.shrink();
+    final paste = widget.onPaste == null
+        ? null
+        : Tooltip(
+            message: withShortcut(l.pasteButton, 'Ctrl+Shift+V'),
+            child: OutlinedButton.icon(
+              key: const ValueKey('editor_paste'),
+              onPressed: _paste,
+              icon: const Icon(Icons.content_paste_rounded, size: 18),
+              label: Text(l.pasteButton),
+            ),
+          );
+    if (_number == null) {
+      return paste == null
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(bottom: DesktopTokens.s3),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: paste,
+              ),
+            );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: DesktopTokens.s3),
       child: Wrap(
@@ -145,6 +190,7 @@ class _DocumentEditorLayoutState extends State<DocumentEditorLayout> {
               color: Theme.of(context).colorScheme.primary,
             ),
           ),
+          ?paste,
           Text(
             l.numberOnSave,
             style: TextStyle(
@@ -166,87 +212,55 @@ class _DocumentEditorLayoutState extends State<DocumentEditorLayout> {
             widget.onSave,
         if (widget.onAddLine != null)
           const SingleActivator(LogicalKeyboardKey.insert): widget.onAddLine!,
+        if (widget.onPaste != null)
+          const SingleActivator(
+            LogicalKeyboardKey.keyV,
+            control: true,
+            shift: true,
+          ): _paste,
       },
       child: Form(
         key: widget.formKey,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final twoPane = box.maxWidth >= DocumentEditorLayout.twoPaneFrom;
-            if (!twoPane) {
-              return EditorLineLayout(
-                rows: false,
-                child: Column(
+        child: !DocumentEditorLayout.isTwoPane(context)
+            // The original one-column editor, unchanged.
+            ? ResponsiveCenter(
+                child: ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsetsDirectional.all(16),
                   children: [
-                    Expanded(
-                      child: ListView(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: const EdgeInsetsDirectional.all(16),
-                        children: [
-                          _numberStrip(context),
-                          ...widget.main,
-                          const SizedBox(height: 20),
-                          ...widget.summary,
-                        ],
-                      ),
-                    ),
-                    widget.bar,
+                    ...widget.main,
+                    const SizedBox(height: 20),
+                    ...widget.summary,
                   ],
                 ),
-              );
-            }
-            final summaryW = box.maxWidth >= 1400
-                ? 380.0
-                : DesktopTokens.editorSummary;
-            final linesW = box.maxWidth - summaryW - 1;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: EditorLineLayout(
-                    rows: linesW >= DocumentEditorLayout.rowsFrom,
-                    child: ListView(
-                      key: const ValueKey('editor_lines_pane'),
-                      padding: const EdgeInsets.all(DesktopTokens.s6),
-                      children: [_numberStrip(context), ...widget.main],
-                    ),
-                  ),
-                ),
-                Container(
-                  key: const ValueKey('editor_summary_pane'),
-                  width: summaryW,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
-                    border: BorderDirectional(
-                      start: BorderSide(color: DesktopTokens.borderOf(context)),
-                    ),
-                  ),
-                  child: Column(
+              )
+            : LayoutBuilder(
+                builder: (context, box) {
+                  final summaryW = box.maxWidth >= 1400
+                      ? 380.0
+                      : DesktopTokens.editorSummary;
+                  final linesW = box.maxWidth - summaryW - 1;
+                  return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          20,
-                          16,
-                          20,
-                          4,
-                        ),
-                        child: Text(
-                          l.editorSummary,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
                       Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                          children: widget.summary,
+                        child: EditorLineLayout(
+                          rows: linesW >= DocumentEditorLayout.rowsFrom,
+                          child: ListView(
+                            key: const ValueKey('editor_lines_pane'),
+                            padding: const EdgeInsets.all(DesktopTokens.s6),
+                            children: [_numberStrip(context), ...widget.main],
+                          ),
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        key: const ValueKey('editor_summary_pane'),
+                        width: summaryW,
                         decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(
+                          color: Theme.of(context).colorScheme.surface,
+                          border: BorderDirectional(
+                            start: BorderSide(
                               color: DesktopTokens.borderOf(context),
                             ),
                           ),
@@ -254,34 +268,69 @@ class _DocumentEditorLayoutState extends State<DocumentEditorLayout> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Wrap(
-                              alignment: WrapAlignment.end,
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: widget.actions,
+                            Padding(
+                              padding: const EdgeInsetsDirectional.fromSTEB(
+                                20,
+                                16,
+                                20,
+                                4,
+                              ),
+                              child: Text(
+                                l.editorSummary,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
                             ),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              alignment: WrapAlignment.end,
-                              spacing: 12,
-                              runSpacing: 4,
-                              children: [
-                                _hint(context, 'Ctrl+S', l.save),
-                                if (widget.onAddLine != null)
-                                  _hint(context, 'Insert', l.keyAddLine),
-                                _hint(context, 'Esc', l.cancel),
-                              ],
+                            Expanded(
+                              child: ListView(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  8,
+                                  20,
+                                  16,
+                                ),
+                                children: widget.summary,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  top: BorderSide(
+                                    color: DesktopTokens.borderOf(context),
+                                  ),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Wrap(
+                                    alignment: WrapAlignment.end,
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: widget.actions,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    alignment: WrapAlignment.end,
+                                    spacing: 12,
+                                    runSpacing: 4,
+                                    children: [
+                                      _hint(context, 'Ctrl+S', l.save),
+                                      if (widget.onAddLine != null)
+                                        _hint(context, 'Insert', l.keyAddLine),
+                                      _hint(context, 'Esc', l.cancel),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ],
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
+                  );
+                },
+              ),
       ),
     );
   }

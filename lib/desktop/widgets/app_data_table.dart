@@ -1,5 +1,7 @@
+import 'dart:typed_data';
 import 'dart:math' as math;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../localization/app_localizations.dart';
 import '../../localization/desktop_strings.dart';
+import '../../services/csv_service.dart';
 import '../desktop_tokens.dart';
 import 'toast.dart';
 
@@ -150,6 +153,42 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
   void initState() {
     super.initState();
     _widths = _initialWidths();
+    _loadWidths();
+  }
+
+  /// Column widths are remembered across runs per table.
+  Future<void> _loadWidths() async {
+    final key = widget.storageKey;
+    if (key == null || _savedWidths.containsKey(key)) return;
+    try {
+      final raw = (await SharedPreferences.getInstance()).getStringList(
+        'table_widths_$key',
+      );
+      final w = raw?.map(double.tryParse).toList();
+      if (w == null || w.length != widget.columns.length || w.contains(null)) {
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _widths = [for (final x in w) x!];
+        _savedWidths[key] = List.of(_widths);
+      });
+    } catch (_) {
+      // Default widths.
+    }
+  }
+
+  void _saveWidths() {
+    final key = widget.storageKey;
+    if (key == null) return;
+    _savedWidths[key] = List.of(_widths);
+    SharedPreferences.getInstance()
+        .then(
+          (p) => p.setStringList('table_widths_$key', [
+            for (final w in _widths) '$w',
+          ]),
+        )
+        .catchError((_) => false);
   }
 
   List<double> _initialWidths() {
@@ -255,6 +294,32 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
     await Clipboard.setData(ClipboardData(text: lines.join('\n')));
     if (mounted) {
       DesktopToast.show(context, AppLocalizations.of(context).rowsCopied);
+    }
+  }
+
+  /// CSV with UTF-8 BOM (Arabic opens correctly in Excel) through the
+  /// app's CSV service, which checks the export permission.
+  Uint8List csvBytes(List<T> rows) => CsvService.instance.exportReportToCsv(
+    headers: [for (final c in widget.columns) c.label],
+    rows: [
+      for (final r in rows) [for (final c in widget.columns) c.text(r)],
+    ],
+  );
+
+  Future<void> _exportCsv(List<T> rows) async {
+    try {
+      await FilePicker.saveFile(
+        fileName: '${widget.storageKey ?? 'table'}.csv',
+        bytes: csvBytes(rows),
+      );
+    } catch (_) {
+      if (mounted) {
+        DesktopToast.show(
+          context,
+          AppLocalizations.of(context).operationFailed,
+          error: true,
+        );
+      }
     }
   }
 
@@ -467,11 +532,7 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
                           onHorizontalDragUpdate: (d) => setState(() {
                             final delta = rtl ? -d.delta.dx : d.delta.dx;
                             _widths[i] = (_widths[i] + delta).clamp(64, 640);
-                            if (widget.storageKey != null) {
-                              _savedWidths[widget.storageKey!] = List.of(
-                                _widths,
-                              );
-                            }
+                            _saveWidths();
                           }),
                           child: Center(
                             child: Container(
@@ -671,6 +732,16 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
                       fontSize: DesktopTokens.labelSize,
                       color: DesktopTokens.mutedOf(context),
                     ),
+                  ),
+                ),
+                Tooltip(
+                  message: l.exportCsvTable,
+                  child: IconButton(
+                    key: const ValueKey('table_export_csv'),
+                    iconSize: 16,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _exportCsv(_rows),
+                    icon: const Icon(Icons.file_download_outlined),
                   ),
                 ),
                 Tooltip(

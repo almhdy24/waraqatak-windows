@@ -153,6 +153,10 @@ Future<void> pumpUx(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  // Each case starts from a fresh workspace (no remembered section).
+  SharedPreferences.setMockInitialValues({
+    'analytics_first_run_notice_shown': true,
+  });
   await tester.pumpWidget(
     LanguageProvider(
       langCode: 'ar',

@@ -36,14 +36,29 @@ void main() {
       final tag = '${sizeTag(size)}@$scale';
       testWidgets('shell and main sections $tag', (tester) async {
         await pumpUx(tester, const MainShell(), size: size, scale: scale);
-        expect(tester.takeException(), isNull);
+        _noError(tester, '');
         expect(find.byKey(const ValueKey('side_nav')), findsOneWidget);
         expect(find.byKey(const ValueKey('desktop_dashboard')), findsOneWidget);
         if (scale == 1.0) await capture(tester, 'dashboard-${sizeTag(size)}');
-        for (final id in ['documents', 'customers', 'products', 'settings']) {
-          await tester.tap(find.byKey(ValueKey('nav_$id')));
+        for (final (i, id) in [
+          'documents',
+          'customers',
+          'products',
+          'settings',
+        ].indexed) {
+          // Ctrl+2…5 (the settings entry can be below the sidebar fold).
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyEvent(
+            [
+              LogicalKeyboardKey.digit2,
+              LogicalKeyboardKey.digit3,
+              LogicalKeyboardKey.digit4,
+              LogicalKeyboardKey.digit5,
+            ][i],
+          );
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
           await settle(tester, 4);
-          expect(tester.takeException(), isNull, reason: '$id $tag');
+          _noError(tester, '$id $tag');
           if (scale == 1.0) await capture(tester, '$id-${sizeTag(size)}');
         }
         // Command palette.
@@ -52,7 +67,7 @@ void main() {
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         await settle(tester, 3);
         expect(find.byKey(const ValueKey('command_palette')), findsOneWidget);
-        expect(tester.takeException(), isNull);
+        _noError(tester, '');
         if (scale == 1.0) await capture(tester, 'palette-${sizeTag(size)}');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await settle(tester, 2);
@@ -60,7 +75,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.f1);
         await settle(tester, 3);
         expect(find.byKey(const ValueKey('shortcut_sheet')), findsOneWidget);
-        expect(tester.takeException(), isNull);
+        _noError(tester, '');
         if (scale == 1.0) await capture(tester, 'shortcuts-${sizeTag(size)}');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await settle(tester, 2);
@@ -68,7 +83,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('top_new_menu')));
         await settle(tester, 3);
         expect(find.byKey(const ValueKey('new_doc_invoice')), findsOneWidget);
-        expect(tester.takeException(), isNull);
+        _noError(tester, '');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await settle(tester, 2);
         // F2: the invoice editor opens beside the sidebar.
@@ -76,7 +91,7 @@ void main() {
         await settle(tester, 5);
         expect(find.byType(InvoiceScreen), findsOneWidget);
         expect(find.byKey(const ValueKey('side_nav')), findsOneWidget);
-        expect(tester.takeException(), isNull);
+        _noError(tester, '');
         if (scale == 1.0) await capture(tester, 'invoice-${sizeTag(size)}');
         await tester.pumpWidget(const SizedBox());
         await settle(tester, 2);
@@ -91,7 +106,7 @@ void main() {
           ('sync-home', const SyncScreen()),
         ]) {
           await pumpUx(tester, screen, size: size, scale: scale);
-          expect(tester.takeException(), isNull, reason: '$name $tag');
+          _noError(tester, '$name $tag');
           if (scale == 1.0) await capture(tester, '$name-${sizeTag(size)}');
         }
         await tester.pumpWidget(const SizedBox());
@@ -111,4 +126,14 @@ void main() {
       expect(RegExp('اضغط|اسحب|المس|هاتفك').hasMatch(s), isFalse, reason: s);
     }
   });
+}
+
+/// Fails with the full error (widget and file) so CI logs show the cause.
+void _noError(WidgetTester tester, String where) {
+  final e = tester.takeException();
+  expect(
+    e,
+    isNull,
+    reason: '$where\n${e is FlutterError ? e.toStringDeep() : e}',
+  );
 }

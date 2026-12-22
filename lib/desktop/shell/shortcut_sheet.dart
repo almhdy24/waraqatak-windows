@@ -17,6 +17,7 @@ List<(String, List<(String, String)>)> shortcutGroups(AppLocalizations l) => [
       ('F4', l.posQuickSale),
       ('Ctrl+F', l.search),
       ('Ctrl+R', l.rptCenter),
+      ('Ctrl+Alt+C', l.calculator),
       ('Ctrl+1 … Ctrl+5', l.keySections),
       ('Ctrl+B', l.keyToggleSidebar),
       ('F5', l.desktopReload),

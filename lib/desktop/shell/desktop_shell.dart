@@ -12,6 +12,9 @@ import '../../widgets/sync_widgets.dart';
 import '../desktop_tokens.dart';
 import '../widgets/blocks.dart';
 import '../widgets/page_header.dart';
+import '../features/backup_now.dart';
+import '../features/calculator.dart';
+import '../features/palette_search.dart';
 import 'command_palette.dart';
 import 'nav_model.dart';
 import 'shortcut_sheet.dart';
@@ -241,6 +244,23 @@ class DesktopNavigationState extends State<DesktopNavigation> {
           },
         ),
       PaletteItem(
+        icon: Icons.calculate_outlined,
+        title: l.calculator,
+        group: l.paletteGroupGo,
+        keys: 'Ctrl+Alt+C',
+        run: () => showCalculator(context),
+      ),
+      if (BackupNow.available)
+        PaletteItem(
+          icon: Icons.backup_outlined,
+          title: l.backupNow,
+          group: l.paletteGroupGo,
+          run: () => BackupNow.run(
+            context,
+            openSettings: () => widget.onSelect(ShellTab.settings),
+          ),
+        ),
+      PaletteItem(
         icon: Icons.keyboard_outlined,
         title: l.desktopKeys,
         group: l.paletteGroupGo,
@@ -248,7 +268,12 @@ class DesktopNavigationState extends State<DesktopNavigation> {
         run: () => showShortcutSheet(context),
       ),
     ];
-    await showCommandPalette(context, items: items);
+    final open = widget.onOpen;
+    await showCommandPalette(
+      context,
+      items: items,
+      search: open == null ? null : dataSearch(context, open),
+    );
   }
 
   @override
@@ -270,6 +295,10 @@ class DesktopNavigationState extends State<DesktopNavigation> {
                 collapsed: collapsed,
                 onSelect: _entry,
                 onToggle: DesktopNavigation.toggleCollapsed,
+                footer: BackupFooter(
+                  collapsed: collapsed,
+                  openSettings: () => widget.onSelect(ShellTab.settings),
+                ),
                 header: Text(
                   l.appTitle,
                   maxLines: 1,
