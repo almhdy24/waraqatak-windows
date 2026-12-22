@@ -93,11 +93,38 @@ String safeCode(String code) {
   return 'other';
 }
 
-/// Only letters, digits, dots and dashes from version and OS text.
-String _plain(String s, [int max = 80]) {
-  final c = s.replaceAll(RegExp(r'[^A-Za-z0-9 ._()+\-]'), '').trim();
-  return c.length > max ? c.substring(0, max) : c;
+/// The version number only (for example 1.6.2+38); anything else dropped.
+String safeVersion(String s) =>
+    RegExp(r'\d+(\.\d+){1,3}(\+\d+)?').firstMatch(s)?.group(0) ?? '-';
+
+/// OS name and version numbers from an allowlist; free text is dropped.
+String safeOs(String s) {
+  const words = {
+    'windows',
+    'Windows',
+    'Microsoft',
+    'Server',
+    'Pro',
+    'Home',
+    'Enterprise',
+    'Education',
+    'Build',
+    'linux',
+    'macos',
+    'android',
+    'ios',
+    'LTSC',
+  };
+  final out = <String>[];
+  for (final t in s.split(RegExp(r'[\s"(),]+'))) {
+    if (words.contains(t) || RegExp(r'^\d+(\.\d+)*$').hasMatch(t)) out.add(t);
+  }
+  return out.isEmpty ? '-' : out.take(12).join(' ');
 }
+
+/// ABI names such as windows_x64 / windows_arm64.
+String safeArch(String s) =>
+    RegExp(r'^[a-z0-9_]{1,24}$').hasMatch(s) ? s : 'other';
 
 String relayHost(String? base) {
   if (base == null || base.trim().isEmpty) return '-';
@@ -115,10 +142,10 @@ String buildSyncDiagnostics(SyncDiagnosticsInput i) {
     ..writeln('Waraqatak sync diagnostics (redacted)')
     ..writeln('Generated: ${_time(i.generatedAt ?? DateTime.now())} UTC')
     ..writeln()
-    ..writeln('App version: ${_plain(i.appVersion, 40)}')
-    ..writeln('OS: ${_plain(i.os)}')
-    ..writeln('Architecture: ${_plain(i.arch, 20)}')
-    ..writeln('Sync package / contract: ${_plain(packageVersion, 20)}')
+    ..writeln('App version: ${safeVersion(i.appVersion)}')
+    ..writeln('OS: ${safeOs(i.os)}')
+    ..writeln('Architecture: ${safeArch(i.arch)}')
+    ..writeln('Sync package / contract: $packageVersion')
     ..writeln(
       'Protocol: $protocolVersion (min $minProtocolVersion), data model $syncSchemaVersion',
     )

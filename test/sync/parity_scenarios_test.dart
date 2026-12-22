@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waraqatak_sync/waraqatak_sync.dart';
 import 'package:warqatek/database/database_helper.dart';
+import 'package:warqatek/services/accounting/budget_service.dart';
 import 'package:warqatek/services/backup_service.dart';
 
 import 'support/sync_harness.dart';
@@ -48,7 +49,9 @@ void main() {
   });
 
   test('join: the phone imports the PC state from a snapshot', () async {
-    final n = (await phone.db.rawQuery("SELECT COUNT(*) AS n FROM documents WHERE type = 'invoice'")).first['n'];
+    final n = (await phone.db.rawQuery(
+      "SELECT COUNT(*) AS n FROM documents WHERE type = 'invoice'",
+    )).first['n'];
     expect(n, 6);
     expect(await phone.engine.series(), isNotNull);
     expect(await phone.engine.series(), isNot(await pc.engine.series()));
@@ -90,87 +93,159 @@ void main() {
     await expectParity([pc, phone], reason: 'offline');
   });
 
-  test('the same invoice edited on both: one winner, one conflict copy', () async {
-    final doc = await pc.act(() async => (await invoiceIds()).first);
-    final docSync = (await pc.db.rawQuery('SELECT sync_id FROM documents WHERE id = ?', [doc])).first['sync_id'] as String;
-    final phoneDoc = (await phone.db.rawQuery('SELECT id FROM documents WHERE sync_id = ?', [docSync])).first['id'] as int;
-    await pc.act(() => editQuantity(doc, 3));
-    await phone.act(() => editQuantity(phoneDoc, 2));
-    await settle(phone, pc);
-    await expectParity([pc, phone], reason: 'same invoice');
-    for (final s in [pc, phone]) {
-      final c = await s.engine.conflicts();
-      expect(c.where((x) => x.kind == ConflictKinds.concurrentEdit && x.row == docSync), hasLength(1), reason: s.name);
-    }
-  });
+  test(
+    'the same invoice edited on both: one winner, one conflict copy',
+    () async {
+      final doc = await pc.act(() async => (await invoiceIds()).first);
+      final docSync =
+          (await pc.db.rawQuery('SELECT sync_id FROM documents WHERE id = ?', [
+                doc,
+              ])).first['sync_id']
+              as String;
+      final phoneDoc =
+          (await phone.db.rawQuery(
+                'SELECT id FROM documents WHERE sync_id = ?',
+                [docSync],
+              )).first['id']
+              as int;
+      await pc.act(() => editQuantity(doc, 3));
+      await phone.act(() => editQuantity(phoneDoc, 2));
+      await settle(phone, pc);
+      await expectParity([pc, phone], reason: 'same invoice');
+      for (final s in [pc, phone]) {
+        final c = await s.engine.conflicts();
+        expect(
+          c.where(
+            (x) => x.kind == ConflictKinds.concurrentEdit && x.row == docSync,
+          ),
+          hasLength(1),
+          reason: s.name,
+        );
+      }
+    },
+  );
 
   test('payments on both sides of the same invoice add up', () async {
     final doc = await pc.act(() async => (await invoiceIds())[1]);
-    final docSync = (await pc.db.rawQuery('SELECT sync_id FROM documents WHERE id = ?', [doc])).first['sync_id'] as String;
-    final phoneDoc = (await phone.db.rawQuery('SELECT id FROM documents WHERE sync_id = ?', [docSync])).first['id'] as int;
-    final before = (await pc.db.rawQuery('SELECT paid FROM documents WHERE id = ?', [doc])).first['paid'] as num;
+    final docSync =
+        (await pc.db.rawQuery('SELECT sync_id FROM documents WHERE id = ?', [
+              doc,
+            ])).first['sync_id']
+            as String;
+    final phoneDoc =
+        (await phone.db.rawQuery('SELECT id FROM documents WHERE sync_id = ?', [
+              docSync,
+            ])).first['id']
+            as int;
+    final before =
+        (await pc.db.rawQuery('SELECT paid FROM documents WHERE id = ?', [
+              doc,
+            ])).first['paid']
+            as num;
     await pc.act(() => pay(doc, 20));
     await phone.act(() => pay(phoneDoc, 30));
     await settle(phone, pc);
     await expectParity([pc, phone], reason: 'payments');
     for (final s in [pc, phone]) {
-      final paid = (await s.db.rawQuery('SELECT paid FROM documents WHERE sync_id = ?', [docSync])).first['paid'] as num;
+      final paid =
+          (await s.db.rawQuery('SELECT paid FROM documents WHERE sync_id = ?', [
+                docSync,
+              ])).first['paid']
+              as num;
       expect(paid, closeTo(before + 50, 1e-6), reason: s.name);
     }
   });
 
   test('stock movements on both sides of the same product', () async {
     final pid = await pc.act(() async => (await productIds()).first);
-    final psync = (await pc.db.rawQuery('SELECT sync_id FROM products WHERE id = ?', [pid])).first['sync_id'] as String;
-    final phonePid = (await phone.db.rawQuery('SELECT id FROM products WHERE sync_id = ?', [psync])).first['id'] as int;
-    final before = (await pc.db.rawQuery('SELECT stock_quantity FROM products WHERE id = ?', [pid])).first['stock_quantity'] as num;
+    final psync =
+        (await pc.db.rawQuery('SELECT sync_id FROM products WHERE id = ?', [
+              pid,
+            ])).first['sync_id']
+            as String;
+    final phonePid =
+        (await phone.db.rawQuery('SELECT id FROM products WHERE sync_id = ?', [
+              psync,
+            ])).first['id']
+            as int;
+    final before =
+        (await pc.db.rawQuery(
+              'SELECT stock_quantity FROM products WHERE id = ?',
+              [pid],
+            )).first['stock_quantity']
+            as num;
     await pc.act(() => adjust(pid, -3));
     await phone.act(() => adjust(phonePid, 7));
     await settle(phone, pc);
     await expectParity([pc, phone], reason: 'stock both');
     for (final s in [pc, phone]) {
-      final q = (await s.db.rawQuery('SELECT stock_quantity FROM products WHERE sync_id = ?', [psync])).first['stock_quantity'] as num;
+      final q =
+          (await s.db.rawQuery(
+                'SELECT stock_quantity FROM products WHERE sync_id = ?',
+                [psync],
+              )).first['stock_quantity']
+              as num;
       expect(q, closeTo(before + 4, 1e-6), reason: s.name);
     }
   });
 
-  test('overselling offline: exact deltas, negative stock shown on both', () async {
-    final r = Random(5);
-    await phone.act(() => sell(r, oversell: true));
-    await settle(phone, pc);
-    await expectParity([pc, phone], reason: 'oversell');
-    final negative = await pc.db.rawQuery("SELECT 1 FROM products WHERE type = 'product' AND stock_quantity < 0");
-    expect(negative, isNotEmpty);
-  });
+  test(
+    'overselling offline: exact deltas, negative stock shown on both',
+    () async {
+      final r = Random(5);
+      await phone.act(() => sell(r, oversell: true));
+      await settle(phone, pc);
+      await expectParity([pc, phone], reason: 'oversell');
+      final negative = await pc.db.rawQuery(
+        "SELECT 1 FROM products WHERE type = 'product' AND stock_quantity < 0",
+      );
+      expect(negative, isNotEmpty);
+    },
+  );
 
-  test('backup restore on the phone: new identity, full resync, unsent change kept', () async {
-    final oldReplica = phone.engine.replica;
-    final backup = await phone.act(() => BackupService.buildBackupJsonForTest());
-    BackupService.beforeRestoreHook = () => phone.sealer.sealDirty().then((_) {});
-    BackupService.afterRestoreHook = () async {
-      await phone.engine.onBackupRestored();
-      await phone.db.delete('sync_dirty');
-    };
-    // A change made after the backup and never sent before the restore.
-    final r = Random(7);
-    final unsent = await phone.act(() => sell(r));
-    final unsentNumber = await phone.act(() async =>
-        (await (await h.database).rawQuery('SELECT document_number FROM documents WHERE id = ?', [unsent])).first['document_number']);
-    await phone.act(() => BackupService.restoreFromJsonMap(
+  test(
+    'backup restore on the phone: new identity, full resync, unsent change kept',
+    () async {
+      final oldReplica = phone.engine.replica;
+      final backup = await phone.act(
+        () => BackupService.buildBackupJsonForTest(),
+      );
+      BackupService.beforeRestoreHook = () =>
+          phone.sealer.sealDirty().then((_) {});
+      BackupService.afterRestoreHook = () async {
+        await phone.engine.onBackupRestored();
+        await phone.db.delete('sync_dirty');
+      };
+      // A change made after the backup and never sent before the restore.
+      final r = Random(7);
+      final unsent = await phone.act(() => sell(r));
+      final unsentNumber = await phone.act(
+        () async => (await (await h.database).rawQuery(
+          'SELECT document_number FROM documents WHERE id = ?',
+          [unsent],
+        )).first['document_number'],
+      );
+      await phone.act(
+        () => BackupService.restoreFromJsonMap(
           jsonDecode(backup) as Map<String, dynamic>,
           createSafetyBackup: false,
-        ));
-    expect(phone.engine.replica, isNot(oldReplica));
-    expect(await phone.engine.needsSnapshot(), isTrue);
-    await settle(phone, pc);
-    expect(await phone.engine.needsSnapshot(), isFalse);
-    await expectParity([pc, phone], reason: 'restore');
-    // The change typed before the restore reached the group (2.6).
-    final docs = await pc.db.rawQuery("SELECT 1 FROM documents WHERE type = 'invoice' AND document_number = ?", [unsentNumber]);
-    expect(docs, hasLength(1));
-    // The new replica numbers with its own series.
-    expect(await phone.engine.series(), isNotNull);
-  });
+        ),
+      );
+      expect(phone.engine.replica, isNot(oldReplica));
+      expect(await phone.engine.needsSnapshot(), isTrue);
+      await settle(phone, pc);
+      expect(await phone.engine.needsSnapshot(), isFalse);
+      await expectParity([pc, phone], reason: 'restore');
+      // The change typed before the restore reached the group (2.6).
+      final docs = await pc.db.rawQuery(
+        "SELECT 1 FROM documents WHERE type = 'invoice' AND document_number = ?",
+        [unsentNumber],
+      );
+      expect(docs, hasLength(1));
+      // The new replica numbers with its own series.
+      expect(await phone.engine.series(), isNotNull);
+    },
+  );
 
   test('unlink, refused session, then relink with a new identity', () async {
     final r = Random(9);
@@ -181,7 +256,13 @@ void main() {
     await phone.act(() => sell(r));
     await expectLater(
       syncOnce(phone, pc),
-      throwsA(isA<SyncException>().having((e) => e.code, 'code', SyncErrorCodes.deviceRevoked)),
+      throwsA(
+        isA<SyncException>().having(
+          (e) => e.code,
+          'code',
+          SyncErrorCodes.deviceRevoked,
+        ),
+      ),
     );
     expect((await pc.engine.roster())[oldDevice]!.isRevoked, isTrue);
     // Relink: new device key, the group's data replaces the phone's.
@@ -193,6 +274,60 @@ void main() {
     await settle(phone, pc);
     await expectParity([pc, phone], reason: 'relink');
   });
+
+  // Regression (interop fixture, natural_keys_and_tombstones): a natural-key
+  // row deleted and inserted again before a seal (budget lines are rewritten
+  // that way) must travel as an update. Deletes are terminal, so a delete op
+  // used to leave the rows on the writer only.
+  test(
+    'budget rewrite (delete + insert of natural keys) stays on both devices',
+    () async {
+      Future<List<Map<String, Object?>>> lines(Side s) => s.db.rawQuery(
+        'SELECT sync_id, year, account_code, month, amount_minor FROM budget_lines ORDER BY sync_id',
+      );
+      await pc.act(
+        () => BudgetService.setMonthly(
+          2026,
+          '4100',
+          List.generate(12, (i) => 100.0 + i),
+        ),
+      );
+      await settle(phone, pc);
+      await pc.act(
+        () => BudgetService.setMonthly(
+          2026,
+          '4100',
+          List.generate(12, (i) => 300.0 + i),
+        ),
+      );
+      await settle(phone, pc);
+      await phone.act(
+        () => BudgetService.setMonthly(
+          2026,
+          '4100',
+          List.generate(12, (i) => 500.0 + i),
+        ),
+      );
+      await settle(phone, pc);
+      await expectParity([pc, phone], reason: 'budget rewrite');
+      final onPc = await lines(pc);
+      expect(onPc, hasLength(12));
+      expect(await lines(phone), onPc);
+      expect(onPc.map((r) => r['amount_minor']).toSet(), {
+        for (var i = 0; i < 12; i++) (500 + i) * 100,
+      });
+      for (final s in [pc, phone]) {
+        final dead = (await s.engine.conflicts()).where(
+          (c) => c.table == 'budget_lines',
+        );
+        expect(
+          dead,
+          isEmpty,
+          reason: '${s.name}: no update-after-delete on budget lines',
+        );
+      }
+    },
+  );
 
   for (final seed in [101, 202, 303]) {
     test('randomized mixed workload, seed $seed', () async {
@@ -210,10 +345,16 @@ void main() {
                 await pay(ids[r.nextInt(ids.length)], 5.0 + r.nextInt(20));
               case 3:
                 final ids = await productIds();
-                await adjust(ids[r.nextInt(ids.length)], (r.nextInt(9) - 4).toDouble());
+                await adjust(
+                  ids[r.nextInt(ids.length)],
+                  (r.nextInt(9) - 4).toDouble(),
+                );
               default:
                 final ids = await invoiceIds();
-                await editQuantity(ids[r.nextInt(ids.length)], 1.0 + r.nextInt(4));
+                await editQuantity(
+                  ids[r.nextInt(ids.length)],
+                  1.0 + r.nextInt(4),
+                );
             }
           });
         }
