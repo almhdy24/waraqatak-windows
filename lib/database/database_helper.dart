@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'sqlite_tuning.dart';
 import '../models/business.dart';
 import '../models/cash_shift.dart';
 import '../models/contact.dart';
@@ -85,7 +86,10 @@ class DatabaseHelper {
     return openDatabase(
       path,
       version: dbVersion,
-      onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+        await SqliteTuning.apply(db);
+      },
       onCreate: _createTables,
       onUpgrade: _upgradeTables,
       onOpen: (db) async => runPostOpenMigrations(db),

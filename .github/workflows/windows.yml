@@ -12,11 +12,11 @@ concurrency:
 jobs:
   verify:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
-        task: [analyze, build, sync, ux, 0, 1, 2, 3]
+        task: [analyze, build, sync, ux, bench, 0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v6
       - name: Reject tracked credentials
@@ -72,13 +72,25 @@ jobs:
         # Every main screen at 1000x640, 1366x768, 1920x1080 and text scale
         # 1.0/1.25/1.5; PNGs go to the desktop-captures-ux artifact.
         run: flutter test --no-pub --reporter expanded --concurrency=1 --timeout 15m test/desktop_ux
-      - if: matrix.task != 'analyze' && matrix.task != 'build' && matrix.task != 'sync' && matrix.task != 'ux'
+      - name: Performance benchmark (100,000 documents, 500,000 lines)
+        if: matrix.task == 'bench'
+        timeout-minutes: 55
+        run: |
+          flutter test --no-pub --reporter expanded --timeout 50m test/perf
+          if (Test-Path build/bench/results.json) { Get-Content build/bench/results.json }
+      - uses: actions/upload-artifact@v4
+        if: always() && (matrix.task == 'bench' || matrix.task == 'build')
+        with:
+          name: benchmark-${{ matrix.task }}
+          path: build/bench/
+          if-no-files-found: ignore
+      - if: matrix.task != 'analyze' && matrix.task != 'build' && matrix.task != 'sync' && matrix.task != 'ux' && matrix.task != 'bench'
         env:
           DESKTOP_CAPTURE: 1
         # Keep shared fixtures and tearDownAll checks in the same process.
         # test/sync runs in its own job above.
         run: |
-          $files = @(Get-ChildItem test -Recurse -File -Filter '*_test.dart' | Where-Object { $_.FullName -notmatch '[\\/]test[\\/](sync|desktop_ux)[\\/]' } | Sort-Object FullName)
+          $files = @(Get-ChildItem test -Recurse -File -Filter '*_test.dart' | Where-Object { $_.FullName -notmatch '[\\/]test[\\/](sync|desktop_ux|perf)[\\/]' } | Sort-Object FullName)
           $batch = for ($i = ${{ matrix.task }}; $i -lt $files.Count; $i += 4) {
             [IO.Path]::GetRelativePath($pwd.Path, $files[$i].FullName)
           }
@@ -127,15 +139,21 @@ jobs:
           $smoke = Join-Path $env:RUNNER_TEMP 'WaraqatakOfflineSmoke'
           Copy-Item -Path $dir -Destination $smoke -Recurse
           Remove-Item "$smoke/data/flutter_assets/assets/elmahdi-services.json"
+          $clock = [Diagnostics.Stopwatch]::StartNew()
           $proc = Start-Process "$smoke/waraqatak.exe" -PassThru
           try {
-            for ($i=0; $i -lt 45; $i++) {
-              Start-Sleep 1
+            for ($i=0; $i -lt 450; $i++) {
+              Start-Sleep -Milliseconds 100
               $proc.Refresh()
               if ($proc.HasExited) { throw "Startup failed $($proc.ExitCode)" }
               if ($proc.MainWindowHandle -ne 0 -and $proc.Responding) { break }
             }
             if (!$proc.MainWindowHandle -or !$proc.Responding) { throw 'No responsive Flutter window' }
+            $clock.Stop()
+            New-Item -ItemType Directory -Force build/bench | Out-Null
+            "{`"cold_start_window_ms`": $($clock.ElapsedMilliseconds), `"rss_mb`": $([math]::Round($proc.WorkingSet64 / 1MB))}" | Set-Content build/bench/startup.json
+            Write-Host "Cold start to responsive window: $($clock.ElapsedMilliseconds) ms"
+            "Cold start to responsive window: $($clock.ElapsedMilliseconds) ms" >> $env:GITHUB_STEP_SUMMARY
             try {
               Start-Sleep -Seconds 3
               Add-Type -AssemblyName System.Drawing
