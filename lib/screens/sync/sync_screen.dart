@@ -345,15 +345,6 @@ class _SyncScreenState extends State<SyncScreen> {
         onTap: () => showFirewallHelp(context),
       ),
       ListTile(
-        key: const ValueKey('sync_diagnostics_tile'),
-        leading: const Icon(Icons.bug_report_outlined),
-        title: Text(l.diagEntry),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => SyncDiagnosticsScreen(service: _s)),
-        ),
-      ),
-      ListTile(
         leading: const Icon(Icons.lock_outline),
         title: Text(l.syncPrivacy),
       ),
@@ -371,6 +362,15 @@ class _SyncScreenState extends State<SyncScreen> {
         title: Text(l.leaveGroup),
         subtitle: Text(l.leaveExplain),
         onTap: _busy ? null : _leave,
+      ),
+      ListTile(
+        key: const ValueKey('sync_diagnostics_tile'),
+        leading: const Icon(Icons.bug_report_outlined),
+        title: Text(l.diagEntry),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => SyncDiagnosticsScreen(service: _s)),
+        ),
       ),
     ];
   }

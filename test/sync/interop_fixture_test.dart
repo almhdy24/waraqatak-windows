@@ -330,6 +330,7 @@ final scenarios = <String, (String, Scenario)>{
             DocumentItemInput(description: 'سند قبض', quantity: 1, price: 40),
           ],
           paid: 40,
+            paymentMethod: 'cash',
         ),
       );
       await pc.act(
@@ -341,6 +342,7 @@ final scenarios = <String, (String, Scenario)>{
             DocumentItemInput(description: 'سند صرف', quantity: 1, price: 15),
           ],
           paid: 15,
+            paymentMethod: 'cash',
         ),
       );
       final inv = await pc.act(() => sell(r));

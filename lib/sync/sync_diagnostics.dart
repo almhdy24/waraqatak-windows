@@ -111,8 +111,6 @@ String safeOs(String s) {
     'Build',
     'linux',
     'macos',
-    'android',
-    'ios',
     'LTSC',
   };
   final out = <String>[];
