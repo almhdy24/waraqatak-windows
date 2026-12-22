@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../screens/main_shell.dart';
 import '../../widgets/startup_gate.dart';
 
 /// A backup file passed on the command line ("Open with" or double click
@@ -23,6 +24,13 @@ class LaunchFile {
     final path = _pending;
     if (path == null) return;
     _pending = null;
-    await const LocalBackupSource().restore(context, path: path);
+    try {
+      final done = await const LocalBackupSource().restore(context, path: path);
+      // Same as a restore from Settings: every open list reloads.
+      if (done) MainShell.triggerGlobalRefresh();
+    } catch (_) {
+      // A damaged file or a wrong password: the restore flow has already
+      // explained it; nothing was replaced.
+    }
   }
 }

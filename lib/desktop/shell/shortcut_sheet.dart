@@ -34,7 +34,7 @@ List<(String, List<(String, String)>)> shortcutGroups(AppLocalizations l) => [
       ('Ctrl+P', l.print),
       ('Tab / Enter', l.keyNextCell),
       ('Insert', l.keyAddLine),
-      ('Ctrl+Delete', l.keyRemoveLine),
+      ('Ctrl+Shift+Delete', l.keyRemoveLine),
       ('Esc', l.keyBack),
     ],
   ),

@@ -71,8 +71,8 @@ extension SyncStrings on AppLocalizations {
       'Sync needs an active licence or trial.',
     ),
     SyncBlock.licenceNeedsInternet => _p(
-      'نحتاج الاتصال بالإنترنت مرة واحدة للتحقق من الترخيص قبل المزامنة. اتصل بالإنترنت ثم انقر «مزامنة الآن».',
-      'Connect to the internet once to confirm your licence, then press "Sync now".',
+      'نحتاج الاتصال بالإنترنت مرة واحدة للتحقق من الترخيص قبل المزامنة. اتصل بالإنترنت ثم أغلق ورقتك وافتحه من جديد ليتحقق من الترخيص.',
+      'Connect to the internet once to confirm your licence: connect, then close and reopen Waraqatak.',
     ),
     SyncBlock.paused => _p('أوقفت المزامنة مؤقتاً. انقر «استئناف المزامنة» متى شئت.', 'You paused sync. Press "Resume sync" any time.'),
   };
@@ -96,6 +96,9 @@ extension SyncStrings on AppLocalizations {
     'verify_failed' => _p('وجدنا اختلافاً بين الأجهزة. أوقفنا التطبيق على هذه الدفعة ولم يتغير شيء. تواصل مع الدعم.', 'A difference between devices was found. Nothing was changed. Contact support.'),
     'needs_snapshot' => _p('ننتظر بيانات المحل من جهازك الآخر بعد الاستعادة.', 'Waiting for the shop data from your other device after the restore.'),
     'paid_mismatch' => _p('بعض الفواتير مدفوعها لا يطابق سجل الدفعات. افتح «فحص قاعدة البيانات» وأصلحها ثم شغّل المزامنة.', 'Some invoices have a paid amount that does not match their payments. Repair them in Database check first.'),
+    'lan_bind_failed' => _p('تعذّر فتح منفذ الشبكة المحلية. افتح «مساعدة جدار الحماية» أو استخدم المزامنة عبر الإنترنت.', 'The local network port could not be opened. Open the firewall help or use internet sync.'),
+    'leave_offline' => _p('ألغيت المزامنة على هذا الكمبيوتر دون اتصال. سيُبلَّغ الجهاز الآخر عند الاتصال.', 'Sync was turned off on this PC while offline. The other device is told when online.'),
+    'seal_before_restore' => _p('حُفظت تغييراتك غير المرسلة قبل الاستعادة لتُرسل لاحقاً.', 'Your unsent changes were kept before the restore and will be sent later.'),
     'no_safety_backup' => _p('لا توجد نسخة احتياطية محفوظة من قبل المزامنة.', 'No backup from before sync is available.'),
     'secret_storage' => _p('تعذّر حفظ مفاتيح الأمان في ويندوز. أعد تشغيل الكمبيوتر ثم حاول مرة أخرى.', 'Windows could not store the security keys. Restart the PC and try again.'),
     _ => _p('تعذّرت المزامنة الآن. سنعيد المحاولة تلقائياً، وبياناتك محفوظة.', 'Sync failed for now. We retry automatically and your data is safe.'),

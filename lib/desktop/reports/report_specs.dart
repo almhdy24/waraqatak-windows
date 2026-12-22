@@ -14,6 +14,7 @@ import '../../services/accounting/chart_of_accounts_service.dart';
 import '../../services/accounting/ledger.dart';
 import '../../services/accounting/ledger_service.dart';
 import '../../services/access/permission_registry.dart';
+import '../../services/access/screen_access_policy.dart';
 import '../../services/business_reporting_service.dart';
 import '../../services/feature_access.dart';
 import '../../services/inventory_service.dart';
@@ -23,10 +24,15 @@ import 'report_page.dart';
 Future<void> _push(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
-Future<void> openDocument(BuildContext context, int id) =>
-    _push(context, DocumentDetailScreen(documentId: id));
+// Drill-down opens a screen only when this user may open that screen
+// (report access does not imply access to documents, customers or items).
+Future<void> openDocument(BuildContext context, int id) async {
+  if (!ScreenAccessPolicy.canAccess(DocumentDetailScreen)) return;
+  await _push(context, DocumentDetailScreen(documentId: id));
+}
 
 Future<void> openContact(BuildContext context, int id) async {
+  if (!ScreenAccessPolicy.canAccess(CustomerDetailScreen)) return;
   final c = await DatabaseHelper.instance.getContactById(id);
   if (c != null && context.mounted) {
     await _push(context, CustomerDetailScreen(contact: c));
@@ -34,6 +40,7 @@ Future<void> openContact(BuildContext context, int id) async {
 }
 
 Future<void> openProduct(BuildContext context, int id) async {
+  if (!ScreenAccessPolicy.canAccess(ProductFormScreen)) return;
   final p = await DatabaseHelper.instance.getProductById(id);
   if (p != null && context.mounted) {
     await _push(context, ProductFormScreen(product: p));

@@ -209,8 +209,13 @@ class _MainShellState extends State<MainShell> {
     if (i < 0) return;
     setState(() {
       _tabs.removeAt(i);
+      // Keep the selected tab selected (by position after the removal).
+      if (_tab > i + 1) {
+        _tab--;
+      } else if (_tab == i + 1) {
+        _tab = i;
+      }
       if (_tab > _tabs.length) _tab = _tabs.length;
-      if (_tab == i + 1) _tab = i;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => tab.dispose());
     WorkspaceTabsStore.save(_tabs);
@@ -229,8 +234,22 @@ class _MainShellState extends State<MainShell> {
         confirmLabel: l.tabCloseConfirm,
       );
       if (!ok || !mounted) return;
+      _removeTab(tab);
+      return;
     }
-    _removeTab(tab);
+    // Not marked by the shared editor layout (vouchers, custom documents):
+    // close through the window itself so its own unsaved-changes question
+    // runs; the tab closes when its document window is gone.
+    final nav = tab.navKey.currentState;
+    if (nav == null) {
+      _removeTab(tab);
+      return;
+    }
+    while (nav.canPop() && tab.observer.depth > 1) {
+      final before = tab.observer.depth;
+      await nav.maybePop();
+      if (!mounted || tab.observer.depth >= before) return;
+    }
   }
 
   void _cycleTab(int delta) {
@@ -360,6 +379,15 @@ class _MainShellState extends State<MainShell> {
     if (e.tab != null) return _goTab(e.tab!);
     if (_tab != 0) setState(() => _tab = 0);
     if (!await _unwind() || !mounted) return;
+    final pro = e.pro;
+    if (pro != null) {
+      await NewDocumentSheet.openGated(
+        context,
+        pro,
+        () => _open(e.screen!(), id: e.id),
+      );
+      return;
+    }
     await _open(e.screen!(), id: e.id);
   }
 

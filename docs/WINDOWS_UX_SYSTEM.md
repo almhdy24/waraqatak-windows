@@ -35,7 +35,7 @@ through thin adapters (`DesktopTable`, `DocumentEditorLayout`,
 | `showSidePanel`, `DesktopDialog`, `showConfirmDialog` | `widgets/panels.dart` | Side panel slides from the start edge; confirm focuses the safe button |
 | `FormGrid`, `DesktopCard`, `StatCard`, `StatusChip`, `EmptyState`, `ErrorState`, `Skeleton` | `widgets/blocks.dart` | |
 | `DesktopToast` | `widgets/toast.dart` | Bottom-start notice with optional undo (UI actions only) |
-| `DocumentEditorLayout` | `editor/document_editor_layout.dart` | Lines + fixed totals panel, Ctrl+S, Insert, Ctrl+Delete, expected device-series number |
+| `DocumentEditorLayout` | `editor/document_editor_layout.dart` | Lines + fixed totals panel, Ctrl+S, Insert, Ctrl+Shift+Delete, expected device-series number |
 | `DesktopDashboard` | `dashboard/desktop_dashboard.dart` | Real data only |
 | `SettingsTwoPane` | `settings/settings_two_pane.dart` | Searchable categories + section |
 | `SyncConflictMarks` | `sync_marks.dart` | Marks documents edited on two devices in lists (read-only query) |
@@ -45,7 +45,7 @@ through thin adapters (`DesktopTable`, `DocumentEditorLayout`,
 Ctrl+K palette, Ctrl+N New menu, F2 new invoice, F4 quick sale, Ctrl+R report
 center, Ctrl+F search the list, Ctrl+1…5 main sections, Ctrl+B sidebar, F5
 refresh, Esc close the current window (asks about unsaved changes), F1 or
-Ctrl+/ shortcut sheet. Editors: Ctrl+S save, Insert add line, Ctrl+Delete
+Ctrl+/ shortcut sheet. Editors: Ctrl+S save, Insert add line, Ctrl+Shift+Delete
 remove the current line, Tab/Enter next cell. Reports: Enter run, F5 refresh,
 Ctrl+P print preview, Ctrl+E export CSV, Ctrl+C copy rows.
 

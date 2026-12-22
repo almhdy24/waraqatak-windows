@@ -929,7 +929,7 @@ class _DocumentItemFormState extends State<DocumentItemForm>
                 ),
               ),
               IconButton(
-                tooltip: '${l10n.delete} (Ctrl+Delete)',
+                tooltip: '${l10n.delete} (Ctrl+Shift+Delete)',
                 onPressed: widget.onDelete,
                 icon: Icon(Icons.delete_outline, color: cs.error, size: 20),
               ),

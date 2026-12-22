@@ -123,6 +123,10 @@ class ReportScaffoldState extends State<ReportScaffold> {
   final Map<String, List<(String, String)>> _options = {};
   ReportResult? _result;
   ReportResult? _previous;
+
+  /// Parameters of the result on screen (print and export describe these,
+  /// not edits made since).
+  ReportParams? _shown;
   bool _loading = false;
   bool _failed = false;
   bool _autoRun = true;
@@ -151,6 +155,13 @@ class ReportScaffoldState extends State<ReportScaffold> {
   int _ticket = 0;
 
   ReportSpec get spec => widget.spec;
+
+  /// Row indexes change with sorting, grouping and collapsing.
+  void _clearSelection() {
+    _selected.clear();
+    _current = null;
+  }
+
   ReportResult? get result => _result;
 
   @override
@@ -222,6 +233,7 @@ class ReportScaffoldState extends State<ReportScaffold> {
       if (!mounted || ticket != _ticket) return;
       setState(() {
         _result = r;
+        _shown = _params;
         _previous = prev;
         _loading = false;
         _selected.clear();
@@ -232,6 +244,8 @@ class ReportScaffoldState extends State<ReportScaffold> {
       setState(() {
         _loading = false;
         _failed = true;
+        _result = null;
+        _shown = null;
       });
     }
   }
@@ -323,8 +337,10 @@ class ReportScaffoldState extends State<ReportScaffold> {
   }
 
   Future<void> copySelection() async {
-    final rows = _selectedRows.isEmpty && _current != null
-        ? [_displayRows[_current!]]
+    final all = _displayRows;
+    final cur = _current;
+    final rows = _selectedRows.isEmpty && cur != null && cur < all.length
+        ? [all[cur]]
         : _selectedRows;
     if (rows.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: _tsv(rows)));
@@ -370,7 +386,7 @@ class ReportScaffoldState extends State<ReportScaffold> {
   }
 
   String _rangeText(AppLocalizations l) {
-    final r = _params.range;
+    final r = (_shown ?? _params).range;
     return spec.dateIsAsOf
         ? '${l.rptAsOf} ${_dateFmt.format(r.to)}'
         : '${l.rptFrom} ${_dateFmt.format(r.from)} ${l.rptTo} ${_dateFmt.format(r.to)}';
@@ -378,8 +394,8 @@ class ReportScaffoldState extends State<ReportScaffold> {
 
   List<String> _filterTexts(AppLocalizations l) => [
     for (final f in spec.filters)
-      if ((_params.filters[f.id] ?? '').isNotEmpty)
-        '${f.label}: ${_options[f.id]?.where((o) => o.$1 == _params.filters[f.id]).map((o) => o.$2).firstOrNull ?? _params.filters[f.id]}',
+      if (((_shown ?? _params).filters[f.id] ?? '').isNotEmpty)
+        '${f.label}: ${_options[f.id]?.where((o) => o.$1 == (_shown ?? _params).filters[f.id]).map((o) => o.$2).firstOrNull ?? (_shown ?? _params).filters[f.id]}',
   ];
 
   /// The printable form of the current view.
@@ -840,6 +856,7 @@ class ReportScaffoldState extends State<ReportScaffold> {
                 onChanged: (v) => setState(() {
                   _groupBy = v == null || v < 0 ? null : v;
                   _collapsed.clear();
+                  _clearSelection();
                 }),
               ),
             ),
@@ -1032,6 +1049,7 @@ class ReportScaffoldState extends State<ReportScaffold> {
           onTap: () => setState(() {
             _sortAsc = _sortCol == i ? !_sortAsc : true;
             _sortCol = i;
+            _clearSelection();
           }),
           child: cellBox(
             _widths[i],
@@ -1102,8 +1120,10 @@ class ReportScaffoldState extends State<ReportScaffold> {
         final open = !_collapsed.contains(r.groupKey);
         firstCell = InkWell(
           onTap: () => setState(() {
-            if (!_collapsed.remove(r.groupKey))
+            if (!_collapsed.remove(r.groupKey)) {
               _collapsed.add(r.groupKey ?? '');
+            }
+            _clearSelection();
           }),
           child: cellBox(
             _widths[first],
@@ -1383,6 +1403,7 @@ class ReportScaffoldState extends State<ReportScaffold> {
         case 'group':
           _groupBy = i;
           _collapsed.clear();
+          _clearSelection();
       }
       _order = List.of(_order);
     });

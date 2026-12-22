@@ -94,6 +94,9 @@ class _CommandPaletteState extends State<CommandPalette> {
   void _filter() {
     final q = _text.text.trim();
     setState(() {
+      // Data results belong to the previous text: drop them until the new
+      // search answers, so Enter never opens a stale result.
+      _extra = const [];
       _found = q.isEmpty
           ? widget.items
           : [

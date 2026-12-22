@@ -25,7 +25,7 @@ class EditorLineLayout extends InheritedWidget {
   bool updateShouldNotify(EditorLineLayout old) => old.rows != rows;
 }
 
-/// Wraps one editor line: Ctrl+Delete removes it while focus is inside.
+/// Wraps one editor line: Ctrl+Shift+Delete removes it while focus is inside.
 class EditorLine extends StatelessWidget {
   const EditorLine({super.key, required this.onRemove, required this.child});
   final VoidCallback onRemove;
@@ -38,7 +38,8 @@ class EditorLine extends StatelessWidget {
     onKeyEvent: (_, e) {
       if (e is KeyDownEvent &&
           e.logicalKey == LogicalKeyboardKey.delete &&
-          HardwareKeyboard.instance.isControlPressed) {
+          HardwareKeyboard.instance.isControlPressed &&
+          HardwareKeyboard.instance.isShiftPressed) {
         onRemove();
         return KeyEventResult.handled;
       }

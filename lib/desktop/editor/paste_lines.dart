@@ -92,8 +92,15 @@ Future<PasteResult> resolvePaste(
       unmatched.add(r.join('  '));
       continue;
     }
-    final q = NumberInput.parse(cell(qty)) ?? 1;
-    lines.add(PastedLine(p, q <= 0 ? 1 : q, NumberInput.parse(cell(price))));
+    // A mapped quantity must be a positive number; 1 only when no quantity
+    // column was chosen. A bad quantity or price is reported, never guessed.
+    final q = qty < 0 ? 1.0 : NumberInput.parse(cell(qty));
+    final pr = price < 0 || cell(price).isEmpty ? null : NumberInput.parse(cell(price));
+    if (q == null || q <= 0 || (price >= 0 && cell(price).isNotEmpty && (pr == null || pr < 0))) {
+      unmatched.add(r.join('  '));
+      continue;
+    }
+    lines.add(PastedLine(p, q, pr));
   }
   return PasteResult(lines, unmatched);
 }

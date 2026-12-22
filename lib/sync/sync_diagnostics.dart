@@ -81,9 +81,8 @@ class SyncDiagnosticsInput {
 /// First 6 characters of an id; never the whole id.
 String shortId(String id) {
   final clean = id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
-  return clean.length <= 6
-      ? '${clean.isEmpty ? '?' : clean}…'
-      : '${clean.substring(0, 6)}…';
+  // Ids shorter than a real one are hidden completely.
+  return clean.length < 16 ? '?' : '${clean.substring(0, 6)}…';
 }
 
 /// Error codes are short snake_case constants; anything else is replaced.
@@ -169,7 +168,7 @@ String buildSyncDiagnostics(SyncDiagnosticsInput i) {
       if (d.revoked) 'removed',
     ];
     b.writeln(
-      '  ${shortId(d.id)} ${safeCode(d.platform)}${flags.isEmpty ? '' : ' (${flags.join(', ')})'}',
+      '  ${shortId(d.id)} ${d.platform == SyncService.platform ? 'pc' : 'other'}${flags.isEmpty ? '' : ' (${flags.join(', ')})'}',
     );
   }
   b

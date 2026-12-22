@@ -447,3 +447,13 @@ Changed: the shortcut sheet line for F1 reads «مركز المساعدة» (`he
 | `diagCopied` | تم نسخ التقرير. | Report copied. |
 | `diagSaved` | تم حفظ التقرير. | Report saved. |
 | `diagFailed` | تعذّر إعداد التقرير. أعد المحاولة. | The report could not be prepared. Try again. |
+
+## Release 1.7.0 beta additions
+
+| Key / place | Arabic | English |
+|---|---|---|
+| `syncBlockText(licenceNeedsInternet)` (changed: the old text asked to click a disabled button) | نحتاج الاتصال بالإنترنت مرة واحدة للتحقق من الترخيص قبل المزامنة. اتصل بالإنترنت ثم أغلق ورقتك وافتحه من جديد ليتحقق من الترخيص. | Connect to the internet once to confirm your licence: connect, then close and reopen Waraqatak. |
+| `syncErrorText(lan_bind_failed)` | تعذّر فتح منفذ الشبكة المحلية. افتح «مساعدة جدار الحماية» أو استخدم المزامنة عبر الإنترنت. | The local network port could not be opened. Open the firewall help or use internet sync. |
+| `syncErrorText(leave_offline)` | ألغيت المزامنة على هذا الكمبيوتر دون اتصال. سيُبلَّغ الجهاز الآخر عند الاتصال. | Sync was turned off on this PC while offline. The other device is told when online. |
+| `syncErrorText(seal_before_restore)` | حُفظت تغييراتك غير المرسلة قبل الاستعادة لتُرسل لاحقاً. | Your unsent changes were kept before the restore and will be sent later. |
+| Remove-line shortcut (changed) | Ctrl+Shift+Delete | Ctrl+Shift+Delete (Ctrl+Delete deletes a word in text fields) |
