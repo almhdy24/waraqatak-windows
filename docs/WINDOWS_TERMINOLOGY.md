@@ -232,6 +232,20 @@ New desktop shell, component, report and settings strings (`lib/localization/des
 | `paletteGroupGo` | انتقال | Go to |
 | `paletteGroupCreate` | إنشاء | Create |
 | `paletteGroupSearch` | بحث | Search |
+| `paletteRecent` | فُتح مؤخراً | Recent |
+| `paletteStatement` | كشف حساب | Statement |
+| `calculator` | الآلة الحاسبة | Calculator |
+| `calcHint` | اكتب عملية مثل 1250*3+40 | Type a sum such as 1250*3+40 |
+| `calcCopy` | نسخ النتيجة | Copy result |
+| `calcCopied` | تم نسخ النتيجة. | Result copied. |
+| `calcInvalid` | عملية غير صحيحة | Not a valid sum |
+| `backupNow` | نسخ احتياطي الآن | Back up now |
+| `backupRunning` | جارٍ النسخ الاحتياطي… | Backing up… |
+| `backupDone` | تم حفظ النسخة الاحتياطية. | Backup saved. |
+| `backupFailedToast` | تعذّر النسخ الاحتياطي. افتح الإعدادات للتحقق من مجلد النسخ. | Backup failed. Open Settings to check the backup folder. |
+| `backupSetupFirst` | اختر مجلد النسخ الاحتياطي التلقائي من الإعدادات أولاً. | Choose the automatic backup folder in Settings first. |
+| `backupLast` | آخر نسخة: $when | Last backup: $when |
+| `backupNever` | لا توجد نسخة احتياطية بعد | No backup yet |
 | `paletteNoResults` | لا توجد نتائج مطابقة | No matching results |
 | `paletteSearchIn` | ابحث في $where | Search in $where |
 | `paletteFooter` | الأسهم للتنقل · Enter للفتح · Esc للإغلاق | Arrows to move · Enter to open · Esc to close |
@@ -257,6 +271,7 @@ New desktop shell, component, report and settings strings (`lib/localization/des
 | `rowsTotal` | $n صف | $n rows |
 | `copyRows` | نسخ الصفوف | Copy rows |
 | `rowsCopied` | تم نسخ الصفوف. يمكنك لصقها في Excel. | Rows copied. You can paste them into Excel. |
+| `exportCsvTable` | تصدير الجدول CSV (Excel) | Export table to CSV (Excel) |
 | `clearSelection` | إلغاء التحديد | Clear selection |
 | `selectAllRows` | تحديد الكل | Select all |
 | `densityLabel` | كثافة الصفوف | Row density |
@@ -266,17 +281,41 @@ New desktop shell, component, report and settings strings (`lib/localization/des
 | `syncConflictMark` | عُدّل على جهازين | Edited on two devices |
 | `syncConflictMarkHint` | عُدّل هذا المستند على جهازين في نفس الوقت. راجعه من نافذة ربط الأجهزة. | This document was edited on two devices at once. Review it in the device linking window. |
 | `resetColumns` | إعادة عرض الأعمدة | Reset column widths |
+| `todaySales` | مبيعات اليوم | Today's sales |
 | `quickActions` | إجراءات سريعة | Quick actions |
 | `syncCardTitle` | ربط الأجهزة | Linked devices |
 | `syncCardOff` | هذا الكمبيوتر غير مرتبط بأجهزة أخرى. | This PC is not linked to other devices. |
 | `syncCardOpen` | فتح ربط الأجهزة | Open device linking |
 | `stockCardTitle` | حالة المخزون | Stock status |
 | `dashboardPeriod` | الفترة | Period |
+| `pasteTitle` | لصق أسطر من Excel | Paste lines from Excel |
+| `pasteExplain` | حدد ما يمثله كل عمود. يُبحث عن الصنف بالباركود أو الرمز أو الاسم. | Choose what each column holds. Items are found by barcode, code or name. |
+| `pasteHeaderRow` | الصف الأول عناوين | First row is headers |
+| `pasteIgnore` | تجاهل | Ignore |
+| `pasteItem` | الصنف (رمز أو اسم) | Item (code or name) |
+| `pasteQuantity` | الكمية | Quantity |
+| `pastePrice` | السعر | Price |
+| `pasteAdd` | إضافة $n سطر | Add $n lines |
+| `pasteAdded` | أُضيف $n سطر. | $n lines added. |
+| `pasteUnmatched` | $n سطر لم يُعثر على صنفه ولم يُضف. | $n rows matched no item and were not added. |
+| `pasteButton` | لصق من Excel | Paste from Excel |
 | `expectedNumber` | الرقم المتوقع | Expected number |
 | `numberOnSave` | يُثبَّت الرقم عند الحفظ | The number is fixed when you save |
 | `editorLines` | الأسطر | Lines |
 | `editorSummary` | الإجمالي والدفع | Totals and payment |
 | `lineNo` | م | # |
+| `tabWorkspace` | مساحة العمل | Workspace |
+| `tabUnsaved` | تغييرات لم تُحفظ | Unsaved changes |
+| `tabClose` | إغلاق التبويب | Close tab |
+| `tabCloseTitle` | إغلاق دون حفظ؟ | Close without saving? |
+| `tabCloseMessage` | في هذا المستند تغييرات لم تُحفظ وستضيع إذا أغلقته. | This document has changes that are not saved and will be lost. |
+| `tabCloseConfirm` | إغلاق دون حفظ | Close without saving |
+| `keysCashier` | البيع السريع (وضع الكاشير) | Quick sale (cashier mode) |
+| `keyQtyPlusMinus` | زيادة أو إنقاص كمية آخر صنف | Raise or lower the last item quantity |
+| `keyCustomer` | اختيار العميل | Choose the customer |
+| `keyReceived` | المبلغ المستلم | Amount received |
+| `keyCompleteSale` | إتمام البيع | Complete the sale |
+| `keyNextTab` | التبويب التالي / السابق | Next / previous tab |
 | `settingsSearch` | ابحث في الإعدادات | Search settings |
 | `settingsNoMatch` | لا يوجد إعداد بهذا الاسم | No setting with that name |
 | `settingsAll` | كل الإعدادات | All settings |
@@ -285,7 +324,6 @@ New desktop shell, component, report and settings strings (`lib/localization/des
 | `dropFileHere` | أفلت الملف هنا | Drop the file here |
 | `details` | التفاصيل | Details |
 | `closePanel` | إغلاق اللوحة | Close panel |
-| `todaySales` | مبيعات اليوم | Today's sales |
 | `rptCenter` | مركز التقارير | Report center |
 | `rptCenterHint` | ابحث عن تقرير بالاسم | Search reports by name |
 | `rptFavorites` | المفضلة | Favourites |
@@ -393,4 +431,4 @@ New desktop shell, component, report and settings strings (`lib/localization/des
 | `rptDifference` | الفرق | Difference |
 | `rptUncategorized` | بدون فئة | No category |
 
-Changed: the shortcut sheet line for F1 now reads «مركز المساعدة» (`helpCenter`) instead of repeating the sheet title. The desktop-copy guard also bans «اسحب» (drag/swipe instruction) from UX-2 on.
+Changed: the shortcut sheet line for F1 reads «مركز المساعدة» (`helpCenter`) instead of repeating the sheet title. The desktop-copy guard also bans «اسحب» (drag/swipe instruction).

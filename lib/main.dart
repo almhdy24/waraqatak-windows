@@ -25,9 +25,12 @@ import 'services/license_service.dart';
 import 'sync/sync_service.dart';
 import 'screens/splash_screen.dart';
 import 'theme.dart';
+import 'desktop/features/launch_file.dart';
 import 'utils/quick_sale_settings.dart';
 
-Future<void> main() async {
+Future<void> main([List<String> args = const []]) async {
+  // UX-2: a .waraq file opened with the app ("Open with" / double click).
+  LaunchFile.capture(args);
   runZonedGuarded<Future<void>>(
     () async {
       WidgetsFlutterBinding.ensureInitialized();

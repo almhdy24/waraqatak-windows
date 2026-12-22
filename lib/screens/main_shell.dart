@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../desktop/shell/desktop_shell.dart';
 import '../desktop/features/calculator.dart';
+import '../desktop/features/launch_file.dart';
 import '../desktop/shell/nav_model.dart';
 import '../desktop/shell/workspace_tabs.dart';
 import '../desktop/widgets/panels.dart';
@@ -106,6 +107,9 @@ class _MainShellState extends State<MainShell> {
         context,
         onOpenSettings: () => _select(4),
       );
+      if (!mounted || SessionManager.instance.isLocked) return;
+      // A .waraq file opened with the app: the normal restore question.
+      await LaunchFile.offer(context);
       if (!mounted || _index != 0 || SessionManager.instance.isLocked) return;
       // First run asked to start from the phone: open linking now.
       if (SessionManager.instance.isOwnerSession) {

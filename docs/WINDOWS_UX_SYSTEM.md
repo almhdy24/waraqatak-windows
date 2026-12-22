@@ -78,7 +78,29 @@ Ctrl+P print preview, Ctrl+E export CSV, Ctrl+C copy rows.
 
 ## Desktop-only features
 
-Tier A and B features (tabs workspace, paste from Excel, saved views,
-cashier mode, one-click backup, quick tools, workspace persistence, system
-integration, open .waraq, printing polish) are tracked in the final report
-of the UX-2 task; this section lists the ones that shipped.
+| # | Feature | Status | How to try it |
+|---|---|---|---|
+| 1 | Document tabs | Done (`shell/workspace_tabs.dart`). New documents (F2, New menu, Ctrl+K) open in their own tab; dot for unsaved changes; Ctrl+Tab / Ctrl+Shift+Tab; Ctrl+W asks before closing unsaved work; the list of open tab kinds is restored on launch (empty documents, never unsaved content; Pro kinds are not reopened automatically) | F2 twice, type in one, Ctrl+Tab, Ctrl+W |
+| 2 | Excel copy and paste | Done for the sales invoice (`editor/paste_lines.dart`): «لصق من Excel» / Ctrl+Shift+V reads tab-separated rows, a mapping preview picks the item (barcode, code or name), quantity and price columns, lines are added through the editor's add-line path, unmatched rows are reported. Every data table: Ctrl+C copies selected rows with headers; footer button exports CSV with UTF-8 BOM. Purchase and quotation paste: not wired yet | Copy 3 rows from Excel, open a new invoice, click «لصق من Excel» |
+| 3 | Saved views and favourites | Partial: column widths, row density, last section and report parameters are remembered; named report presets and report favourites (pin) exist in the Report Center; Ctrl+K searches documents (number), customers and items with recents first. Named views for the document/customer/product lists: not done (their filters live inside the existing screens) | Ctrl+K then type a customer name |
+| 4 | Keyboard cashier mode | Done inside the existing quick sale screen (same save path `DocumentService.createDocument(posSale: true)`): search/barcode field, numpad + / - change the last line, F4 customer, F8 amount received, F9 complete sale, Esc asks before leaving. F4 opens it from anywhere (F2 stays "new invoice" as Step 6 asks) | F4, scan or type a code, Enter, Num +, F9 |
+| 5 | One-click backup | Done (`features/backup_now.dart`): sidebar footer and Ctrl+K «نسخ احتياطي الآن» run the existing encrypted desktop backup with progress, toast, last backup time, and a dashboard reminder after 7 days. Without a configured folder it opens Settings, where the native folder picker is used | Sidebar footer button |
+| 6 | Quick tools | Calculator done (Ctrl+Alt+C, copy result). Customer statement lookup: Ctrl+K, type the name, Enter opens the customer with their statement. Undo toast: component exists (`DesktopToast(onUndo:)`); removing an editor line already asks for confirmation, so no undo was added there | Ctrl+Alt+C |
+| 7 | Workspace persistence | Done: window size, position and maximized state (runner), sidebar collapsed, table density and column widths, last open section, open tab list | Close and reopen the app |
+| 8 | System integration | Skipped: tray icon and native notifications need a new plugin (none in `pubspec.yaml`); "start with Windows" needs native registry code and a settings switch — left for a dedicated task to keep this branch presentation-only | — |
+| 9 | Open a .waraq backup | Done in the app: a `.waraq` path passed on the command line opens the existing restore confirmation once the main window is up. Limitation: while the app is already running a second launch exits (single-instance mutex) without forwarding the file. Installer snippet below | `waraqatak.exe "D:\backup.waraq"` |
+| 10 | Printing polish | Existing: print preview, remembered printer (documents and receipts separately), Ctrl+P "print again" on saved documents. Paper size per document type: not added | Open a saved invoice, Ctrl+P |
+
+### Inno Setup snippet for the .waraq association (later installer task)
+
+```ini
+[Registry]
+; Per-user association, no admin rights (HKCU).
+Root: HKCU; Subkey: "Software\Classes\.waraq"; ValueType: string; ValueName: ""; ValueData: "Waraqatak.Backup"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\Waraqatak.Backup"; ValueType: string; ValueName: ""; ValueData: "Waraqatak backup"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Waraqatak.Backup\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\waraqatak.exe,0"
+Root: HKCU; Subkey: "Software\Classes\Waraqatak.Backup\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\waraqatak.exe"" ""%1"""
+
+[Setup]
+ChangesAssociations=yes
+```
