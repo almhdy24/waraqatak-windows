@@ -556,18 +556,36 @@ class ReportScaffoldState extends State<ReportScaffold> {
         const SingleActivator(LogicalKeyboardKey.keyE, control: true): () =>
             exportCsv(),
       },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _paramBar(context, l),
-          if (_result?.kpis.isNotEmpty == true) _kpiStrip(context, l),
-          if (_result?.notice != null)
-            _banner(context, _result!.notice!, Icons.info_outline),
-          if (_result?.truncated == true)
-            _banner(context, l.rptTruncated, Icons.warning_amber_rounded),
-          _toolRow(context, l),
-          Expanded(child: _body(context, l)),
-        ],
+      // Short windows (1000x640, large text): the parameters, KPIs and tools
+      // scroll in the top part so the table always keeps most of the height.
+      child: LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _paramBar(context, l),
+                    if (_result?.kpis.isNotEmpty == true) _kpiStrip(context, l),
+                    if (_result?.notice != null)
+                      _banner(context, _result!.notice!, Icons.info_outline),
+                    if (_result?.truncated == true)
+                      _banner(
+                        context,
+                        l.rptTruncated,
+                        Icons.warning_amber_rounded,
+                      ),
+                    _toolRow(context, l),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(child: _body(context, l)),
+          ],
+        ),
       ),
     );
   }

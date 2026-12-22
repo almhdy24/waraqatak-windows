@@ -134,6 +134,13 @@ Future<void> loadUxFonts() async {
   }
 }
 
+/// The widgets (creator chains) of every overflowing flex, for CI logs.
+String overflowing(WidgetTester tester) => [
+  for (final r in tester.allRenderObjects.whereType<RenderFlex>())
+    if (r.toStringShort().contains('OVERFLOWING'))
+      '${r.toStringShort()} <- ${r.debugCreator}',
+].take(3).join('\n');
+
 /// Real I/O completes, then frames render.
 Future<void> settle(WidgetTester tester, [int n = 8]) async {
   for (var i = 0; i < n; i++) {

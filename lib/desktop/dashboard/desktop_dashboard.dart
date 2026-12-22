@@ -329,7 +329,10 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
                             width: 110,
                             child: Align(
                               alignment: AlignmentDirectional.centerStart,
-                              child: StatusBadge(status: d.status),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: StatusBadge(status: d.status),
+                              ),
                             ),
                           ),
                         ],

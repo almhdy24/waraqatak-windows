@@ -173,6 +173,8 @@ void main() {
       expect(bytes.sublist(0, 3), [0xEF, 0xBB, 0xBF]);
       expect(utf8.decode(bytes.sublist(3)), contains('صف 1'));
       await capture(tester, 'data-table-1366x768');
+      // Let the "copied" notice time out.
+      await tester.pump(const Duration(seconds: 5));
       expect(tester.takeException(), isNull);
     });
   });
