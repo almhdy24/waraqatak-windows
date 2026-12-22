@@ -144,11 +144,17 @@ void main() {
     final l = AppLocalizations('ar');
     final expected = <String, Object?>{};
 
-    for (final tuned in [false, true]) {
+    // Alternating order; each metric keeps its best (warm) run, so neither
+    // setting profits from running second.
+    for (final tuned in [false, true, true, false]) {
       final label = tuned ? 'tuned' : 'old';
       await h.closeDatabase();
       SqliteTuning.enabled = tuned;
-      void put(String k, double ms) => (results[k] ??= {})[label] = ms;
+      void put(String k, double ms) {
+        final m = results[k] ??= {};
+        m[label] = math.min(m[label] ?? double.infinity, ms);
+      }
+
       void same(String k, Object? v) {
         final s = jsonEncode(v);
         if (expected.containsKey(k)) {
@@ -258,16 +264,18 @@ void main() {
         runs: 1,
       );
       put('pdf_1000_lines_ms', pdf);
-
-      put('rss_mb', ProcessInfo.currentRss / (1024 * 1024));
     }
 
     // Saving changes the data, so it is timed after every comparison.
-    for (final tuned in [false, true]) {
+    for (final tuned in [false, true, true, false]) {
       await h.closeDatabase();
       SqliteTuning.enabled = tuned;
       final label = tuned ? 'tuned' : 'old';
-      void put(String k, double ms) => (results[k] ??= {})[label] = ms;
+      void put(String k, double ms) {
+        final m = results[k] ??= {};
+        m[label] = math.min(m[label] ?? double.infinity, ms);
+      }
+
       final (save, _) = await time(
         () async => DocumentService.createDocument(
           type: 'invoice',
@@ -282,40 +290,42 @@ void main() {
       put('document_save_ms', save);
     }
 
-    // Journal rebuild on a 10,000-document store (the full store would make
-    // the job too long), once per setting; the journal must be identical.
-    await h.closeDatabase();
-    final small = Directory.systemTemp.createTempSync('bench_small_');
-    await databaseFactory.setDatabasesPath(small.path);
-    SqliteTuning.enabled = false;
-    final sdb = await h.database;
-    await h.insertBusiness(
-      const Business(
-        name: 'متجر',
-        ownerName: 'م',
-        phone: '1',
-        address: 'x',
-        currencyCode: 'SDG',
-      ),
-    );
-    await generate(sdb, count: 10000);
-    for (final tuned in [false, true]) {
+    // Journal rebuild on a fresh 10,000-document store per setting (tuned
+    // first, so the old settings are not favoured by order); the resulting
+    // journal must be identical.
+    for (final tuned in [true, false]) {
       await h.closeDatabase();
+      final small = Directory.systemTemp.createTempSync('bench_small_');
+      await databaseFactory.setDatabasesPath(small.path);
       SqliteTuning.enabled = tuned;
+      final sdb = await h.database;
+      await h.insertBusiness(
+        const Business(
+          name: 'متجر',
+          ownerName: 'م',
+          phone: '1',
+          address: 'x',
+          currencyCode: 'SDG',
+        ),
+      );
+      await generate(sdb, count: 10000);
       final sw = Stopwatch()..start();
       final n = await JournalBackfillService.rebuildJournal();
       sw.stop();
-      (results['journal_rebuild_ms'] ??= {})[tuned ? 'tuned' : 'old'] =
+      (results['journal_rebuild_10k_ms'] ??= {})[tuned ? 'tuned' : 'old'] =
           sw.elapsedMicroseconds / 1000;
       final lines = (await (await h.database).rawQuery(
         'SELECT COUNT(*) n, SUM(debit_minor) d, SUM(credit_minor) c FROM journal_lines',
       )).first;
-      final key = 'journal';
       final v = jsonEncode([n, lines]);
-      if (!tuned) {
-        expected[key] = v;
+      if (expected.containsKey('journal')) {
+        expect(
+          v,
+          expected['journal'],
+          reason: 'journal differs with tuned settings',
+        );
       } else {
-        expect(v, expected[key], reason: 'journal differs with tuned settings');
+        expected['journal'] = v;
       }
     }
 
@@ -327,6 +337,7 @@ void main() {
         'documents': docs,
         'lines': docs * linesPerDoc,
         'mode': 'flutter test (JIT, debug asserts on)',
+        'rss_mb_end': ProcessInfo.currentRss / (1024 * 1024),
         'results': results,
       }),
     );

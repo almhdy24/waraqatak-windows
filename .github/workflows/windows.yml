@@ -146,8 +146,25 @@ jobs:
           }
           if (!$batch) { throw 'Empty test partition' }
           flutter test --no-pub --reporter expanded --concurrency=3 --timeout 3m @batch
-      - if: matrix.task == 'build'
-        run: flutter build windows --release --no-pub
+      - name: Release build (AOT, symbols split out)
+        if: matrix.task == 'build'
+        # Icons and fonts are tree-shaken by default in release mode; the
+        # Dart symbols go to a private CI artifact instead of the bundle.
+        run: |
+          flutter build windows --release --no-pub --split-debug-info=build/symbols/${{ matrix.arch }}
+          $rel = "build/windows/${{ matrix.arch }}/runner/Release"
+          $app = (Get-Item "$rel/data/app.so").Length
+          $all = (Get-ChildItem $rel -Recurse -File | Measure-Object Length -Sum).Sum
+          $line = "Bundle ${{ matrix.arch }}: app.so $([math]::Round($app/1MB,1)) MB, folder $([math]::Round($all/1MB,1)) MB"
+          Write-Host $line
+          $line >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: matrix.task == 'build'
+        with:
+          name: debug-symbols-${{ matrix.arch }}-${{ matrix.os }}
+          path: build/symbols/
+          if-no-files-found: error
+          retention-days: 90
       - name: Check runtime and package
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
