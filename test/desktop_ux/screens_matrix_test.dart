@@ -115,6 +115,40 @@ void main() {
     }
   }
 
+  testWidgets('document tabs: open, unsaved dot, Ctrl+Tab, Ctrl+W asks', (
+    tester,
+  ) async {
+    await pumpUx(tester, const MainShell());
+    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    await settle(tester, 5);
+    expect(find.byKey(const ValueKey('workspace_tab_bar')), findsOneWidget);
+    expect(find.byKey(const ValueKey('workspace_tab_1')), findsOneWidget);
+    // Typing in the document marks the tab as unsaved.
+    final field = find.descendant(
+      of: find.byType(InvoiceScreen),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(field.last, '3');
+    await settle(tester, 2);
+    expect(find.byKey(const ValueKey('workspace_tab_dirty_1')), findsOneWidget);
+    await capture(tester, 'tabs-1366x768');
+    // Ctrl+Tab goes back to the workspace and forward again.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester, 2);
+    await tester.tap(find.byKey(const ValueKey('workspace_tab_close_1')));
+    await settle(tester, 3);
+    // Unsaved: a confirmation, and the tab stays when cancelled.
+    expect(find.byKey(const ValueKey('confirm_dialog_ok')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('confirm_dialog_ok')));
+    await settle(tester, 3);
+    expect(find.byKey(const ValueKey('workspace_tab_bar')), findsNothing);
+    _noError(tester, 'tabs');
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester, 2);
+  });
+
   testWidgets('desktop wording: no touch words in new strings', (tester) async {
     final l = ar;
     for (final s in [

@@ -49,7 +49,7 @@ class DesktopTable<T> extends StatelessWidget {
           label: label,
           text: (r) => values(r)[i].$2,
           sortValue: (r) => values(r)[i].$1,
-          width: i == 0 ? 220 : 150,
+          width: i == 0 ? 200 : 130,
           numeric: numeric.contains(i),
         ),
     ],

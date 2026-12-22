@@ -6,6 +6,7 @@ import '../../localization/app_localizations.dart';
 import '../../localization/desktop_strings.dart';
 import '../desktop_tokens.dart';
 import '../widgets/page_header.dart';
+import '../shell/workspace_tabs.dart';
 import '../widgets/toast.dart';
 import '../../widgets/responsive.dart';
 import 'paste_lines.dart';
@@ -221,6 +222,8 @@ class _DocumentEditorLayoutState extends State<DocumentEditorLayout> {
       },
       child: Form(
         key: widget.formKey,
+        // Workspace tabs show a dot while the document has unsaved changes.
+        onChanged: () => WorkspaceTabScope.markDirty(context),
         child: !DocumentEditorLayout.isTwoPane(context)
             // The original one-column editor, unchanged.
             ? ResponsiveCenter(

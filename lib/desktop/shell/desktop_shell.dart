@@ -103,6 +103,7 @@ class DesktopNavigation extends StatefulWidget {
     this.onFind,
     this.currentId,
     this.shiftOpen = false,
+    this.onNewDocument,
   });
 
   final int index;
@@ -115,6 +116,10 @@ class DesktopNavigation extends StatefulWidget {
   final VoidCallback? onFind;
   final String? currentId;
   final bool shiftOpen;
+
+  /// Opens a new document (in its own workspace tab).
+  final Future<void> Function(NewDocChoice choice, Widget screen)?
+  onNewDocument;
 
   static const _prefKey = 'desktop_sidebar_collapsed';
 
@@ -172,6 +177,12 @@ class DesktopNavigationState extends State<DesktopNavigation> {
 
   Future<void> _open(Widget screen) async => widget.onOpen?.call(screen);
 
+  Future<void> _newDoc(NewDocChoice c, Widget screen) async {
+    final tab = widget.onNewDocument;
+    if (tab != null) return tab(c, screen);
+    return _open(screen);
+  }
+
   Future<void> _entry(NavEntry e) async {
     if (widget.onEntry != null) return widget.onEntry!(e);
     if (e.tab != null) {
@@ -214,7 +225,11 @@ class DesktopNavigationState extends State<DesktopNavigation> {
           title: c.title,
           group: l.paletteGroupCreate,
           keys: c.keys,
-          run: () => NewDocumentSheet.openChoice(context, c, _open),
+          run: () => NewDocumentSheet.openChoice(
+            context,
+            c,
+            (screen) => _newDoc(c, screen),
+          ),
         ),
       for (final s in buildNavSections(l))
         for (final e in s.entries)
@@ -450,7 +465,11 @@ class DesktopNavigationState extends State<DesktopNavigation> {
                 : c.pro != null
                 ? const ProBadge()
                 : null,
-            onPressed: () => NewDocumentSheet.openChoice(context, c, _open),
+            onPressed: () => NewDocumentSheet.openChoice(
+              context,
+              c,
+              (screen) => _newDoc(c, screen),
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 180),
               child: Text(c.title),

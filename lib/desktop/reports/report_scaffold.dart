@@ -571,7 +571,12 @@ class ReportScaffoldState extends State<ReportScaffold> {
                     _paramBar(context, l),
                     if (_result?.kpis.isNotEmpty == true) _kpiStrip(context, l),
                     if (_result?.notice != null)
-                      _banner(context, _result!.notice!, Icons.info_outline),
+                      _banner(
+                        context,
+                        _result!.notice!,
+                        Icons.info_outline,
+                        ChipTone.info,
+                      ),
                     if (_result?.truncated == true)
                       _banner(
                         context,
@@ -590,20 +595,19 @@ class ReportScaffoldState extends State<ReportScaffold> {
     );
   }
 
-  Widget _banner(BuildContext context, String text, IconData icon) => Container(
+  Widget _banner(
+    BuildContext context,
+    String text,
+    IconData icon, [
+    ChipTone tone = ChipTone.warning,
+  ]) => Container(
     margin: const EdgeInsets.fromLTRB(24, 0, 24, 8),
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
-      color: StatusChip.colorFor(
-        context,
-        ChipTone.warning,
-      ).withValues(alpha: 0.08),
+      color: StatusChip.colorFor(context, tone).withValues(alpha: 0.08),
       borderRadius: DesktopTokens.br,
       border: Border.all(
-        color: StatusChip.colorFor(
-          context,
-          ChipTone.warning,
-        ).withValues(alpha: 0.3),
+        color: StatusChip.colorFor(context, tone).withValues(alpha: 0.3),
       ),
     ),
     child: Row(

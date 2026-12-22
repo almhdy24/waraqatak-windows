@@ -311,6 +311,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
   bool get _isWide => MediaQuery.sizeOf(context).width >= 600;
   final _discountCtrl = TextEditingController();
   final _receivedCtrl = TextEditingController();
+  // UX-2 cashier keys: F8 jumps to the amount received.
+  final _receivedFocus = FocusNode();
 
   final List<_HeldCart> _heldCarts = [];
   Set<int> _frequentProductIds = {};
@@ -351,6 +353,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     _searchFocus.dispose();
     _discountCtrl.dispose();
     _receivedCtrl.dispose();
+    _receivedFocus.dispose();
     super.dispose();
   }
 
@@ -1315,7 +1318,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         l10n: l10n,
         paperSize: PaperSize.thermal80mm,
       );
-      await previewForPrinting(bytes, '${data.doc.documentNumber}.pdf', thermal: true);
+      await previewForPrinting(
+        bytes,
+        '${data.doc.documentNumber}.pdf',
+        thermal: true,
+      );
     } catch (e) {
       if (mounted) _toast(ErrorUtils.toFriendlyMessage(e, l10n));
     }
@@ -1493,10 +1500,28 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
               ),
       ),
     );
+    // UX-2 keyboard cashier mode: the search/barcode field takes the codes,
+    // numpad + and - change the last line's quantity, F4 customer, F8 amount
+    // received, F9 completes the sale (same save path as before), Esc asks
+    // before leaving (the screen's own unsaved-cart question).
+    void bumpLast(double delta) {
+      if (_cart.isEmpty) return;
+      final i = _cart.lines.length - 1;
+      _setQty(i, _cart.lines[i].quantity + delta);
+    }
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true):
             _searchFocus.requestFocus,
+        const SingleActivator(LogicalKeyboardKey.numpadAdd): () => bumpLast(1),
+        const SingleActivator(LogicalKeyboardKey.numpadSubtract): () =>
+            bumpLast(-1),
+        const SingleActivator(LogicalKeyboardKey.f4): () =>
+            _selectCustomer(l10n),
+        const SingleActivator(LogicalKeyboardKey.f8):
+            _receivedFocus.requestFocus,
+        const SingleActivator(LogicalKeyboardKey.f9): _completeSale,
       },
       child: view,
     );
@@ -2519,6 +2544,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                         Expanded(
                           child: AmountField(
                             controller: _receivedCtrl,
+                            focusNode: _receivedFocus,
                             maxDecimals: 4,
                             showMultipliers: false,
                             decoration: InputDecoration(
@@ -2733,7 +2759,7 @@ class _QtyStepper extends StatelessWidget {
             ),
           ),
           IconButton(
-                    tooltip: AppLocalizations.of(context).desktopIncrease,
+            tooltip: AppLocalizations.of(context).desktopIncrease,
             constraints: const BoxConstraints(
               minWidth: AppDesignTokens.minTouchTarget,
               minHeight: AppDesignTokens.minTouchTarget,

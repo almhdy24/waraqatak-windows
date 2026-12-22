@@ -155,6 +155,23 @@ extension DesktopStrings on AppLocalizations {
   String get editorSummary => _p('الإجمالي والدفع', 'Totals and payment');
   String get lineNo => _p('م', '#');
 
+  // ------------------------------------------------------------- tabs
+  String get tabWorkspace => _p('مساحة العمل', 'Workspace');
+  String get tabUnsaved => _p('تغييرات لم تُحفظ', 'Unsaved changes');
+  String get tabClose => _p('إغلاق التبويب', 'Close tab');
+  String get tabCloseTitle => _p('إغلاق دون حفظ؟', 'Close without saving?');
+  String get tabCloseMessage => _p(
+    'في هذا المستند تغييرات لم تُحفظ وستضيع إذا أغلقته.',
+    'This document has changes that are not saved and will be lost.',
+  );
+  String get tabCloseConfirm => _p('إغلاق دون حفظ', 'Close without saving');
+  String get keysCashier => _p('البيع السريع (وضع الكاشير)', 'Quick sale (cashier mode)');
+  String get keyQtyPlusMinus => _p('زيادة أو إنقاص كمية آخر صنف', 'Raise or lower the last item quantity');
+  String get keyCustomer => _p('اختيار العميل', 'Choose the customer');
+  String get keyReceived => _p('المبلغ المستلم', 'Amount received');
+  String get keyCompleteSale => _p('إتمام البيع', 'Complete the sale');
+  String get keyNextTab => _p('التبويب التالي / السابق', 'Next / previous tab');
+
   // ------------------------------------------------------------ settings
   String get settingsSearch => _p('ابحث في الإعدادات', 'Search settings');
   String get settingsNoMatch =>

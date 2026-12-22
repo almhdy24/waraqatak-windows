@@ -20,6 +20,8 @@ List<(String, List<(String, String)>)> shortcutGroups(AppLocalizations l) => [
       ('Ctrl+Alt+C', l.calculator),
       ('Ctrl+1 … Ctrl+5', l.keySections),
       ('Ctrl+B', l.keyToggleSidebar),
+      ('Ctrl+Tab', l.keyNextTab),
+      ('Ctrl+W', l.tabClose),
       ('F5', l.desktopReload),
       ('Esc', l.keyBack),
       ('F1 / Ctrl+/', l.helpCenter),
@@ -33,6 +35,16 @@ List<(String, List<(String, String)>)> shortcutGroups(AppLocalizations l) => [
       ('Tab / Enter', l.keyNextCell),
       ('Insert', l.keyAddLine),
       ('Ctrl+Delete', l.keyRemoveLine),
+      ('Esc', l.keyBack),
+    ],
+  ),
+  (
+    l.keysCashier,
+    [
+      ('Num + / Num -', l.keyQtyPlusMinus),
+      ('F4', l.keyCustomer),
+      ('F8', l.keyReceived),
+      ('F9', l.keyCompleteSale),
       ('Esc', l.keyBack),
     ],
   ),
@@ -98,7 +110,9 @@ Future<void> showShortcutSheet(BuildContext context) {
               Expanded(child: group(groups[0])),
               const SizedBox(width: 24),
               Expanded(
-                child: Column(children: [group(groups[1]), group(groups[2])]),
+                child: Column(
+                  children: [for (final g in groups.skip(1)) group(g)],
+                ),
               ),
             ],
           );

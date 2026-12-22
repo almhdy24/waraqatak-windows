@@ -5,6 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../desktop/shell/desktop_shell.dart';
 import '../desktop/features/calculator.dart';
 import '../desktop/shell/nav_model.dart';
+import '../desktop/shell/workspace_tabs.dart';
+import '../desktop/widgets/panels.dart';
+import '../localization/desktop_strings.dart';
+import '../widgets/new_document_sheet.dart';
 import '../localization/app_localizations.dart';
 import '../widgets/journal_switch_prompt.dart';
 import '../database/database_helper.dart';
@@ -57,6 +61,10 @@ class _MainShellState extends State<MainShell> {
   String? _screenId;
   bool _shiftOpen = false;
 
+  /// Open document tabs; [_tab] 0 is the main workspace.
+  final List<WorkspaceTab> _tabs = [];
+  int _tab = 0;
+
   static const _tabIds = [
     'home',
     'documents',
@@ -65,7 +73,7 @@ class _MainShellState extends State<MainShell> {
     'settings',
   ];
 
-  bool get _atRoot => _depth.depth <= 1;
+  bool get _atRoot => _tab == 0 && _depth.depth <= 1;
 
   Future<void> _find() async {
     if (!_atRoot) return;
@@ -145,6 +153,9 @@ class _MainShellState extends State<MainShell> {
     _loadShift();
     _restoreTab();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _restoreTabs();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         try {
           final lang = Localizations.localeOf(context).languageCode == 'ar'
@@ -160,6 +171,85 @@ class _MainShellState extends State<MainShell> {
         } catch (_) {}
       }
     });
+  }
+
+  // ---------------------------------------------------------- tabs (UX-2)
+
+  Future<void> _openTab(
+    String kind,
+    String title,
+    IconData icon,
+    Widget screen,
+  ) async {
+    final tab = WorkspaceTab(
+      kind: kind,
+      title: title,
+      icon: icon,
+      screen: screen,
+    );
+    var opened = false;
+    tab.observer.addListener(() {
+      if (tab.observer.depth >= 2) opened = true;
+      // The document window closed (saved or cancelled): close its tab.
+      if (opened && tab.observer.depth <= 1 && mounted) _removeTab(tab);
+    });
+    setState(() {
+      _tabs.add(tab);
+      _tab = _tabs.length;
+    });
+    WorkspaceTabsStore.save(_tabs);
+  }
+
+  void _removeTab(WorkspaceTab tab) {
+    final i = _tabs.indexOf(tab);
+    if (i < 0) return;
+    setState(() {
+      _tabs.removeAt(i);
+      if (_tab > _tabs.length) _tab = _tabs.length;
+      if (_tab == i + 1) _tab = i;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => tab.dispose());
+    WorkspaceTabsStore.save(_tabs);
+    if (_tab == 0) _select(_index);
+  }
+
+  Future<void> _closeTab(int index) async {
+    if (index <= 0 || index > _tabs.length) return;
+    final tab = _tabs[index - 1];
+    if (tab.dirty.value) {
+      final l = AppLocalizations.of(context);
+      final ok = await showConfirmDialog(
+        context,
+        title: l.tabCloseTitle,
+        message: l.tabCloseMessage,
+        confirmLabel: l.tabCloseConfirm,
+      );
+      if (!ok || !mounted) return;
+    }
+    _removeTab(tab);
+  }
+
+  void _cycleTab(int delta) {
+    final n = _tabs.length + 1;
+    if (n <= 1) return;
+    setState(() => _tab = (_tab + delta) % n);
+  }
+
+  /// Reopens the tabs that were open last time (empty documents of the same
+  /// kinds; unsaved content is never stored).
+  Future<void> _restoreTabs() async {
+    final kinds = await WorkspaceTabsStore.load();
+    if (kinds.isEmpty || !mounted) return;
+    final choices = {
+      for (final c in NewDocumentSheet.choices(context))
+        if (c.pro == null) c.id: c,
+    };
+    for (final k in kinds) {
+      final c = choices[k];
+      if (c != null && mounted)
+        await _openTab(c.id, c.title, c.icon, c.build());
+    }
+    if (mounted) setState(() => _tab = 0);
   }
 
   static const _lastTabKey = 'desktop_last_tab';
@@ -188,6 +278,9 @@ class _MainShellState extends State<MainShell> {
     }
     _depth.removeListener(_onDepth);
     _depth.dispose();
+    for (final t in _tabs) {
+      t.dispose();
+    }
     MainShell.globalRefreshNotifier.removeListener(_handleGlobalRefresh);
     SyncService.instance.dataRevision.removeListener(_handleGlobalRefresh);
     super.dispose();
@@ -237,6 +330,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _goTab(int i) async {
+    if (_tab != 0) setState(() => _tab = 0);
     if (!await _unwind()) return;
     if (mounted) _select(i);
   }
@@ -247,6 +341,7 @@ class _MainShellState extends State<MainShell> {
 
   /// Opens [screen] in the content area beside the sidebar.
   Future<void> _open(Widget screen, {String? id}) async {
+    if (_tab != 0) setState(() => _tab = 0);
     final nav = _contentNav.currentState;
     if (nav == null) {
       await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
@@ -259,14 +354,20 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _openEntry(NavEntry e) async {
     if (e.tab != null) return _goTab(e.tab!);
+    if (_tab != 0) setState(() => _tab = 0);
     if (!await _unwind() || !mounted) return;
     await _open(e.screen!(), id: e.id);
   }
 
   Future<void> _invoice() async {
     if (!_canSell) return;
-    await _open(const InvoiceScreen());
-    if (mounted && _atRoot) _select(1);
+    final l = AppLocalizations.of(context);
+    await _openTab(
+      'invoice',
+      l.invoice,
+      Icons.receipt_long,
+      const InvoiceScreen(),
+    );
   }
 
   Future<void> _openQuickSale() async {
@@ -289,6 +390,10 @@ class _MainShellState extends State<MainShell> {
 
   void _back() {
     if (_navKey.currentState?.closeMenus() == true) return;
+    if (_tab > 0) {
+      _tabs[_tab - 1].navKey.currentState?.maybePop();
+      return;
+    }
     final nav = _contentNav.currentState;
     if (nav != null && nav.canPop()) nav.maybePop();
   }
@@ -322,6 +427,16 @@ class _MainShellState extends State<MainShell> {
             alt: true,
           ): () =>
               showCalculator(context),
+          const SingleActivator(LogicalKeyboardKey.tab, control: true): () =>
+              _cycleTab(1),
+          const SingleActivator(
+            LogicalKeyboardKey.tab,
+            control: true,
+            shift: true,
+          ): () =>
+              _cycleTab(-1),
+          const SingleActivator(LogicalKeyboardKey.keyW, control: true): () =>
+              _closeTab(_tab),
           const SingleActivator(LogicalKeyboardKey.keyR, control: true):
               _openReports,
           const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
@@ -403,10 +518,30 @@ class _MainShellState extends State<MainShell> {
       onOpen: (screen) => _open(screen),
       onFind: _find,
       shiftOpen: _shiftOpen,
-      pages: ContentNavigator(
-        navigatorKey: _contentNav,
-        observer: _depth,
-        child: pages,
+      onNewDocument: (c, screen) => _openTab(c.id, c.title, c.icon, screen),
+      pages: Column(
+        children: [
+          if (_tabs.isNotEmpty)
+            WorkspaceTabBar(
+              tabs: _tabs,
+              current: _tab,
+              onSelect: (i) => setState(() => _tab = i),
+              onClose: _closeTab,
+            ),
+          Expanded(
+            child: IndexedStack(
+              index: _tab,
+              children: [
+                ContentNavigator(
+                  navigatorKey: _contentNav,
+                  observer: _depth,
+                  child: pages,
+                ),
+                for (final t in _tabs) TabNavigator(key: t.key, tab: t),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
