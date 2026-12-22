@@ -259,6 +259,15 @@ void main() {
       );
       put('pdf_1000_lines_ms', pdf);
 
+      put('rss_mb', ProcessInfo.currentRss / (1024 * 1024));
+    }
+
+    // Saving changes the data, so it is timed after every comparison.
+    for (final tuned in [false, true]) {
+      await h.closeDatabase();
+      SqliteTuning.enabled = tuned;
+      final label = tuned ? 'tuned' : 'old';
+      void put(String k, double ms) => (results[k] ??= {})[label] = ms;
       final (save, _) = await time(
         () async => DocumentService.createDocument(
           type: 'invoice',
@@ -271,8 +280,6 @@ void main() {
         ),
       );
       put('document_save_ms', save);
-
-      put('rss_mb', ProcessInfo.currentRss / (1024 * 1024));
     }
 
     // Journal rebuild on a 10,000-document store (the full store would make
