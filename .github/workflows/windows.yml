@@ -105,7 +105,8 @@ jobs:
         run: |
           $version = ((Select-String -Path pubspec.yaml -Pattern '^version: (.+)$').Matches[0].Groups[1].Value).Trim()
           "VERSION=$version" >> $env:GITHUB_ENV
-          $dir = Resolve-Path build/windows/x64/runner/Release
+          $arch = 'x64'
+          $dir = Resolve-Path build/windows/$arch/runner/Release
           python -B tool/windows_config.py directory "$dir"
           if ($LASTEXITCODE) { throw 'Bundled configuration failed validation' }
           $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -property installationPath
@@ -114,23 +115,23 @@ jobs:
           Copy-Item "$crt/*.dll" $dir
           if (!(Get-ChildItem $dir -Recurse -Filter '*sqlite*.dll')) { throw 'Missing native SQLite asset' }
           # Signing disabled. Sign and timestamp the app here before creating either package.
-          Compress-Archive -Path "$dir/*" -DestinationPath "waraqatak-windows-$version-portable.zip"
-          python -B tool/windows_config.py zip "waraqatak-windows-$version-portable.zip"
+          Compress-Archive -Path "$dir/*" -DestinationPath "waraqatak-windows-$version-$arch-portable.zip"
+          python -B tool/windows_config.py zip "waraqatak-windows-$version-$arch-portable.zip"
           if ($LASTEXITCODE) { throw 'Portable configuration failed validation' }
           $marketing = $version.Split('+')[0]
           $resource = $version.Replace('+','.')
-          $compile = & $env:ISCC_PATH "/DVersion=$version" "/DMarketing=$marketing" "/DResourceVersion=$resource" windows/installer.iss 2>&1
+          $compile = & $env:ISCC_PATH "/DVersion=$version" "/DMarketing=$marketing" "/DResourceVersion=$resource" "/DArch=$arch" windows/installer.iss 2>&1
           $result = $LASTEXITCODE
           $compile | Write-Output
           if ($result -or ($compile -match 'Warning:')) { throw 'Installer compiler warning or failure' }
           # Signing disabled. Sign and timestamp setup here before verification and hashing.
           $target = Join-Path $env:RUNNER_TEMP 'WaraqatakCheck'
-          $install = Start-Process "./waraqatak-windows-$version-setup.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -Wait -PassThru
+          $install = Start-Process "./waraqatak-windows-$version-$arch-setup.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw 'Silent install failed' }
           python -B tool/windows_config.py directory "$target"
           if ($LASTEXITCODE) { throw 'Installed configuration failed validation' }
-          ./installer/verify.ps1 -Target $target -Version $version
-          foreach ($name in "waraqatak-windows-$version-portable.zip","waraqatak-windows-$version-setup.exe") {
+          ./installer/verify.ps1 -Target $target -Version $version -Arch $arch
+          foreach ($name in "waraqatak-windows-$version-$arch-portable.zip","waraqatak-windows-$version-$arch-setup.exe") {
             $digest = (Get-FileHash $name).Hash.ToLowerInvariant()
             "$digest  $name" | Set-Content "$name.sha256" -Encoding ascii
             Write-Host "$name $digest"

@@ -1,4 +1,7 @@
-﻿#define Product "ورقتك (Waraqatak)"
+﻿#ifndef Arch
+  #define Arch "x64"
+#endif
+#define Product "ورقتك (Waraqatak)"
 #define HelpURL "https://almhdy24.com/products/waraqatak/help/"
 #define PolicyURL "https://almhdy24.com/products/waraqatak/privacy.html"
 #define Art "..\build\installer-art\"
@@ -26,9 +29,16 @@ DefaultDirName={localappdata}\Programs\Waraqatak
 DisableDirPage=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-MinVersion=10.0
+; Windows 10 1809 (build 17763) or later, 64-bit only.
+MinVersion=10.0.17763
+#if Arch == "arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
+; x64 also installs on Windows on ARM (runs under emulation).
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 AppMutex=Local\ElmahdiDev.Waraqatak
 CloseApplications=yes
 RestartApplications=no
@@ -44,7 +54,7 @@ DisableReadyPage=no
 WizardImageFile={#Art}side-100.png,{#Art}side-125.png,{#Art}side-150.png,{#Art}side-175.png,{#Art}side-200.png,{#Art}side-225.png,{#Art}side-250.png
 WizardSmallImageFile={#Art}header-100.png,{#Art}header-125.png,{#Art}header-150.png,{#Art}header-175.png,{#Art}header-200.png,{#Art}header-225.png,{#Art}header-250.png
 OutputDir=..
-OutputBaseFilename=waraqatak-windows-{#Version}-setup
+OutputBaseFilename=waraqatak-windows-{#Version}-{#Arch}-setup
 SetupIconFile=runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\waraqatak.exe
 UninstallDisplayName={#Product}
@@ -64,8 +74,15 @@ ar.WelcomeLabel2=ورقتك {#Marketing}  ·  Elmahdi Dev%n%nرتّب فواتي
 en.WelcomeLabel2=Waraqatak {#Marketing}  ·  Elmahdi Dev%n%nKeep your invoices and accounts together on this computer.%n%nPlease close Waraqatak and other programs before continuing.
 ar.FinishedHeadingLabel=ورقتك جاهزة
 en.FinishedHeadingLabel=Waraqatak is ready
+#if Arch == "arm64"
+ar.OnlyOnTheseArchitectures=هذا الإصدار لأجهزة ويندوز بمعالج ARM64. على الأجهزة الأخرى ثبّت إصدار x64.%n%1
+en.OnlyOnTheseArchitectures=This edition is for Windows on ARM64 devices. On other PCs install the x64 edition.%n%1
+#else
 ar.OnlyOnTheseArchitectures=يعمل ورقتك على ويندوز 10 أو أحدث بنظام 64 بت فقط.%n%1
 en.OnlyOnTheseArchitectures=Waraqatak requires 64-bit Windows 10 or later.%n%1
+#endif
+ar.WindowsVersionNotSupported=يحتاج ورقتك إلى ويندوز 10 (الإصدار 1809) أو أحدث، بنظام 64 بت.
+en.WindowsVersionNotSupported=Waraqatak needs 64-bit Windows 10 (version 1809) or later.
 ar.WinVersionTooLowError=يتطلب ورقتك ويندوز 10 أو أحدث بنظام 64 بت.
 en.WinVersionTooLowError=Waraqatak requires 64-bit Windows 10 or later.
 
@@ -107,7 +124,7 @@ Name: "startmenu"; Description: "{cm:Menu}"
 Name: "autostart"; Description: "{cm:Auto}"; Flags: unchecked
 
 [Files]
-Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\windows\{#Arch}\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
 Type: files; Name: "{userdesktop}\Waraqatak.lnk"; Check: not WizardIsTaskSelected('desktop')

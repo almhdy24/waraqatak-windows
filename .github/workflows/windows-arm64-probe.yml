@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flutter: ['3.41.9', '3.47.9']
+        flutter: ['3.47.9']
     steps:
       - uses: actions/checkout@v6
       - name: Runner
@@ -42,7 +42,17 @@ jobs:
           flutter precache --windows
       - name: Prepare offline test fixture
         run: python -B tool/windows_config.py fixture
-      - run: flutter pub get
+      - name: Lockfile under this Flutter
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE) {
+            Write-Host 'LOCKFILE: enforce failed, resolving'
+            flutter pub get
+            git diff -- pubspec.lock
+          } else { Write-Host 'LOCKFILE: unchanged and accepted' }
+      - name: Analyze on this Flutter
+        continue-on-error: true
+        run: flutter analyze --no-pub --no-fatal-infos
       - name: Sync tests on this host
         continue-on-error: true
         run: flutter test --no-pub --concurrency=2 --timeout 10m test/sync

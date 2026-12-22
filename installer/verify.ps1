@@ -1,6 +1,6 @@
-param([string]$Target, [string]$Version)
+param([string]$Target, [string]$Version, [string]$Arch = 'x64')
 $ErrorActionPreference = 'Stop'
-$setup = (Resolve-Path "./waraqatak-windows-$Version-setup.exe").Path
+$setup = (Resolve-Path "./waraqatak-windows-$Version-$Arch-setup.exe").Path
 $product = 'ورقتك (Waraqatak)'
 $marketing = $Version.Split('+')[0]
 $file = $Version.Replace('+','.')
