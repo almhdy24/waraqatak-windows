@@ -308,7 +308,7 @@ void main() {
       (results['journal_rebuild_ms'] ??= {})[tuned ? 'tuned' : 'old'] =
           sw.elapsedMicroseconds / 1000;
       final lines = (await (await h.database).rawQuery(
-        'SELECT COUNT(*) n, ROUND(SUM(debit), 2) d, ROUND(SUM(credit), 2) c FROM journal_lines',
+        'SELECT COUNT(*) n, SUM(debit_minor) d, SUM(credit_minor) c FROM journal_lines',
       )).first;
       final key = 'journal';
       final v = jsonEncode([n, lines]);

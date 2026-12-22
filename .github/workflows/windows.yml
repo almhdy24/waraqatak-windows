@@ -49,6 +49,12 @@ jobs:
           - { os: windows-2022, arch: x64, task: '3' }
     steps:
       - uses: actions/checkout@v6
+      - name: Same time zone on every runner image
+        # The windows-11-arm image uses a US time zone while the x64 images
+        # use UTC; date-boundary tests expect the same zone everywhere.
+        run: |
+          tzutil /s "UTC"
+          tzutil /g
       - name: Reject tracked credentials
         run: python -B tool/windows_config.py guard
       - name: Test the Windows config validator
