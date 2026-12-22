@@ -24,6 +24,10 @@ class ConfigTests(unittest.TestCase):
                       {"admin_key": "unsafe"}, {"api_base": "http://example.invalid/"}]:
             with self.assertRaises(ValueError):
                 validate(json.dumps({**data, **extra}).encode())
+        # Relay sync is optional: sync.use is allowed, unknown scopes are not.
+        validate(json.dumps({**data, "scopes": data["scopes"] + ["sync.use"]}).encode())
+        with self.assertRaises(ValueError):
+            validate(json.dumps({**data, "scopes": data["scopes"] + ["sync.admin"]}).encode())
 
 
 if __name__ == "__main__":

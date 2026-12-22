@@ -84,3 +84,122 @@ The quoted Arabic and English entries below are localization data. Locations ref
 | يقترب موعد انتهاء التفعيل. إذا كان لديك مفتاح جديد فأدخله لمواصلة استخدام ميزات Pro. | يقترب موعد انتهاء التفعيل. إذا كان لديك مفتاح جديد فأدخله لمواصلة استخدام ميزات برو. | `lib/localization/license_strings.dart:139` |
 | الأيام المتبقية على انتهاء التفعيل: $days. إذا كان لديك مفتاح جديد فأدخله لمواصلة استخدام ميزات Pro. | الأيام المتبقية على انتهاء التفعيل: $days. إذا كان لديك مفتاح جديد فأدخله لمواصلة استخدام ميزات برو. | `lib/localization/license_strings.dart:140` |
 | انتهى تفعيل ورقتك على هذا الجهاز. يمكنك عرض مستنداتك وطباعتها في أي وقت. لإعادة تفعيل ميزات Pro أدخل مفتاحاً جديداً. | انتهى تفعيل ورقتك على هذا الجهاز. يمكنك عرض مستنداتك وطباعتها في أي وقت. لإعادة تفعيل ميزات برو أدخل مفتاحاً جديداً. | `lib/localization/license_strings.dart:141` |
+
+## Device sync (feat/windows-sync)
+
+Strings of `lib/localization/sync_strings.dart` (contract section 12). Plain words for shop owners; the protocol terms "replica", "epoch" and "vector" never appear. `$x` is filled at run time.
+
+| Key | Arabic | English | Source |
+|---|---|---|---|
+| `syncTitle` | ربط الأجهزة والمزامنة | Device linking and sync | `lib/localization/sync_strings.dart:10` |
+| `syncSettingsEntry` | ربط هاتف بهذا الكمبيوتر | Link a phone to this PC | `lib/localization/sync_strings.dart:11` |
+| `syncSettingsSubtitle` | فواتيرك وأصنافك على الهاتف والكمبيوتر معاً | Your invoices and items on phone and PC | `lib/localization/sync_strings.dart:12` |
+| `linkDevice` | ربط جهاز | Link a device | `lib/localization/sync_strings.dart:13` |
+| `syncNow` | مزامنة الآن | Sync now | `lib/localization/sync_strings.dart:14` |
+| `linkedDevices` | الأجهزة المرتبطة | Linked devices | `lib/localization/sync_strings.dart:15` |
+| `syncPause` | إيقاف مؤقت | Pause | `lib/localization/sync_strings.dart:16` |
+| `syncResume` | استئناف المزامنة | Resume sync | `lib/localization/sync_strings.dart:17` |
+| `syncLog` | سجل المزامنة | Sync log | `lib/localization/sync_strings.dart:18` |
+| `syncConflicts` | مستندات عُدّلت على جهازين | Documents edited on two devices | `lib/localization/sync_strings.dart:19` |
+| `syncIntro` | اربط هاتفك بهذا الكمبيوتر لتظهر نفس الفواتير والأصناف والعملاء على الجهازين. تعمل المزامنة عبر شبكة الواي فاي في المحل، وعبر الإنترنت عندما تكون بعيداً. | Link your phone to this PC to see the same invoices, items and customers on both. Sync works over the shop Wi-Fi, and over the internet when you are away. | `lib/localization/sync_strings.dart:22` |
+| `syncStart` | تشغيل المزامنة وربط هاتف | Turn on sync and link a phone | `lib/localization/sync_strings.dart:26` |
+| `syncStartNote` | قبل البدء نحفظ نسخة احتياطية تلقائية من بياناتك. قد يستغرق التجهيز الأول دقائق إذا كانت بياناتك كثيرة. | We save an automatic backup first. The first preparation may take a few minutes for a large database. | `lib/localization/sync_strings.dart:27` |
+| `syncPrivacy` | بياناتك تُرسل مشفّرة بين أجهزتك فقط. خادم المهدي كلاود ينقل الرسائل المشفّرة ولا يستطيع قراءتها. لا تُرسل كلمات المرور ولا مفتاح الترخيص ولا إعدادات الطابعة. | Your data travels encrypted between your own devices. The Elmahdi Cloud server passes the encrypted messages on and cannot read them. Passwords, the licence key and printer settings are never sent. | `lib/localization/sync_strings.dart:31` |
+| `syncFirstProgress` | نجهّز بياناتك للمزامنة لأول مرة. اترك البرنامج مفتوحاً حتى ينتهي؛ يمكنك متابعة العمل بعدها. | Preparing your data for the first sync. Keep the app open until it finishes; you can continue working afterwards. | `lib/localization/sync_strings.dart:35` |
+| `syncImportingNote` | نستلم بيانات المحل من جهازك الآخر. احتفظنا بنسخة احتياطية من بيانات هذا الكمبيوتر قبل البدء. | Receiving the shop data from your other device. A backup of this PC was saved first. | `lib/localization/sync_strings.dart:39` |
+| `syncStatusLocal` | متصل عبر الشبكة المحلية | Connected over local network | `lib/localization/sync_strings.dart:45` |
+| `syncStatusInternet` | متصل عبر الإنترنت | Connected over the internet | `lib/localization/sync_strings.dart:46` |
+| `syncStatusOffline` | غير متصل الآن | Offline | `lib/localization/sync_strings.dart:47` |
+| `syncStatusPaused` | المزامنة متوقفة مؤقتاً | Sync paused | `lib/localization/sync_strings.dart:48` |
+| `syncStatusSyncing` | جارٍ المزامنة… | Syncing… | `lib/localization/sync_strings.dart:49` |
+| `syncStatusAttention` | المزامنة تحتاج انتباهك | Sync needs attention | `lib/localization/sync_strings.dart:50` |
+| `syncNever` | لم تتم مزامنة بعد | Not synced yet | `lib/localization/sync_strings.dart:51` |
+| `syncLastAt` | آخر مزامنة: $when | Last sync: $when | `lib/localization/sync_strings.dart:52` |
+| `syncWaitingPhone` | لا يوجد هاتف متصل الآن. يتزامن الهاتف تلقائياً عند فتح ورقتك عليه. | No phone connected now. The phone syncs automatically when Waraqatak is opened on it. | `lib/localization/sync_strings.dart:53` |
+| `ownerOff` | المزامنة غير مفعّلة على هذا الكمبيوتر. | Sync is not turned on for this PC. | `lib/localization/sync_strings.dart:60` |
+| `serviceOff` | أوقفت الخدمة المزامنة مؤقتاً. تعمل كالمعتاد على هذا الكمبيوتر ولن تفقد شيئاً، وستُستأنف المزامنة تلقائياً. | The service has paused sync. Keep working as usual, nothing is lost, and sync resumes by itself. | `lib/localization/sync_strings.dart:61` |
+| `updateRequired` | حدّث ورقتك إلى آخر إصدار لتعود المزامنة. بياناتك محفوظة. | Update Waraqatak to the latest version to sync again. Your data is safe. | `lib/localization/sync_strings.dart:65` |
+| `licenceNeeded` | المزامنة تحتاج ترخيصاً فعّالاً أو تجربة سارية. | Sync needs an active licence or trial. | `lib/localization/sync_strings.dart:69` |
+| `licenceNeedsInternet` | نحتاج الاتصال بالإنترنت مرة واحدة للتحقق من الترخيص قبل المزامنة. اتصل بالإنترنت ثم اضغط «مزامنة الآن». | Connect to the internet once to confirm your licence, then press "Sync now". | `lib/localization/sync_strings.dart:73` |
+| `paused` | أوقفت المزامنة مؤقتاً. اضغط «استئناف المزامنة» متى شئت. | You paused sync. Press "Resume sync" any time. | `lib/localization/sync_strings.dart:77` |
+| `clock_skew` | تاريخ أو وقت الكمبيوتر غير صحيح. صحّح التاريخ والوقت والمنطقة الزمنية ثم أعد المحاولة. | The PC date or time is wrong. Fix date, time and time zone, then retry. | `lib/localization/sync_strings.dart:82` |
+| `protocol_mismatch` | أحد الجهازين يحتاج تحديث ورقتك إلى آخر إصدار. | One of the devices needs the latest Waraqatak update. | `lib/localization/sync_strings.dart:83` |
+| `sync_disabled` | المزامنة عبر الإنترنت متوقفة من الخدمة الآن. المزامنة عبر الواي فاي تعمل إن كانت متاحة. | Internet sync is paused by the service. Wi-Fi sync still works when available. | `lib/localization/sync_strings.dart:84` |
+| `licence_required` | تعذّر التحقق من الترخيص. اتصل بالإنترنت وتأكد أن ترخيصك ساري ثم أعد المحاولة. | The licence could not be confirmed. Connect to the internet, check your licence, then retry. | `lib/localization/sync_strings.dart:85` |
+| `device_revoked` | أُلغي ربط هذا الجهاز. بياناتك باقية عليه، ويمكنك ربطه من جديد. | This device was unlinked. Its data stays here and you can link it again. | `lib/localization/sync_strings.dart:86` |
+| `unknown_device` | الخادم لا يعرف هذا الجهاز بعد. افتح ورقتك على الهاتف الذي ربطته ليكمل التسجيل. | The server does not know this device yet. Open Waraqatak on the linking phone to finish. | `lib/localization/sync_strings.dart:87` |
+| `device_cap` | وصلت للحد الأقصى: كمبيوتر واحد وثلاثة هواتف. ألغِ ربط جهاز قديم أولاً. | Device limit reached: one PC and three phones. Unlink an old device first. | `lib/localization/sync_strings.dart:88` |
+| `qr_expired` | انتهت صلاحية الرمز. اضغط «رمز جديد» وامسحه خلال دقيقتين. | The code expired. Press "New code" and scan within two minutes. | `lib/localization/sync_strings.dart:89` |
+| `qr_used` | هذا الرمز استُخدم من قبل. اضغط «رمز جديد». | This code was already used. Press "New code". | `lib/localization/sync_strings.dart:90` |
+| `qr_invalid` | نص الربط غير صحيح. انسخه من الهاتف كاملاً كما هو. | The link text is not valid. Copy it completely from the phone. | `lib/localization/sync_strings.dart:91` |
+| `pairing_rejected` | لم يتم الربط. أعد المحاولة برمز جديد. | Linking did not complete. Try again with a new code. | `lib/localization/sync_strings.dart:92` |
+| `transport` | لا يوجد اتصال الآن. سنعيد المحاولة تلقائياً ولن تفقد شيئاً. | No connection right now. We retry automatically and nothing is lost. | `lib/localization/sync_strings.dart:93` |
+| `cursor_expired` | هذا الجهاز كان بعيداً لفترة طويلة. ننتظر نسخة حديثة من جهازك الآخر؛ افتح ورقتك عليه. | This device was away a long time. Waiting for a fresh copy from your other device; open Waraqatak there. | `lib/localization/sync_strings.dart:94` |
+| `group_quota` | مساحة المزامنة على الخادم ممتلئة. تواصل مع الدعم. | The sync space on the server is full. Contact support. | `lib/localization/sync_strings.dart:95` |
+| `verify_failed` | وجدنا اختلافاً بين الأجهزة. أوقفنا التطبيق على هذه الدفعة ولم يتغير شيء. تواصل مع الدعم. | A difference between devices was found. Nothing was changed. Contact support. | `lib/localization/sync_strings.dart:96` |
+| `needs_snapshot` | ننتظر بيانات المحل من جهازك الآخر بعد الاستعادة. | Waiting for the shop data from your other device after the restore. | `lib/localization/sync_strings.dart:97` |
+| `paid_mismatch` | بعض الفواتير مدفوعها لا يطابق سجل الدفعات. افتح «فحص قاعدة البيانات» وأصلحها ثم شغّل المزامنة. | Some invoices have a paid amount that does not match their payments. Repair them in Database check first. | `lib/localization/sync_strings.dart:98` |
+| `no_safety_backup` | لا توجد نسخة احتياطية محفوظة من قبل المزامنة. | No backup from before sync is available. | `lib/localization/sync_strings.dart:99` |
+| `secret_storage` | تعذّر حفظ مفاتيح الأمان في ويندوز. أعد تشغيل الكمبيوتر ثم حاول مرة أخرى. | Windows could not store the security keys. Restart the PC and try again. | `lib/localization/sync_strings.dart:100` |
+| `syncErrorText(other)` | تعذّرت المزامنة الآن. سنعيد المحاولة تلقائياً، وبياناتك محفوظة. | Sync failed for now. We retry automatically and your data is safe. | `lib/localization/sync_strings.dart:101` |
+| `linkStep1` | ١. على الهاتف افتح ورقتك ← الإعدادات ← ربط جهاز. | 1. On the phone open Waraqatak, Settings, Link a device. | `lib/localization/sync_strings.dart:105` |
+| `linkStep2` | ٢. امسح هذا الرمز بكاميرا الهاتف. | 2. Scan this code with the phone. | `lib/localization/sync_strings.dart:106` |
+| `linkStep3` | ٣. تأكد أن الرقم المكوّن من ٦ خانات هو نفسه على الجهازين ثم اضغط «موافقة». | 3. Check both screens show the same 6 digits, then press Approve. | `lib/localization/sync_strings.dart:107` |
+| `linkExpiresIn` | ينتهي الرمز خلال $seconds ثانية | Code expires in $seconds s | `lib/localization/sync_strings.dart:108` |
+| `linkNewCode` | رمز جديد | New code | `lib/localization/sync_strings.dart:109` |
+| `linkCodeExpired` | انتهت صلاحية الرمز. | The code expired. | `lib/localization/sync_strings.dart:110` |
+| `linkWaitingScan` | في انتظار مسح الرمز… | Waiting for the scan… | `lib/localization/sync_strings.dart:111` |
+| `linkRequestFrom` | يطلب الربط: $name ($platform) | Link request: $name ($platform) | `lib/localization/sync_strings.dart:112` |
+| `linkCompare` | هل يظهر نفس الرقم على شاشة الهاتف؟ | Does the phone show the same number? | `lib/localization/sync_strings.dart:113` |
+| `linkApprove` | موافقة، الرقم نفسه | Approve, same number | `lib/localization/sync_strings.dart:114` |
+| `linkReject` | رفض | Reject | `lib/localization/sync_strings.dart:115` |
+| `linkApproved` | تم الربط. سيستلم الهاتف بيانات المحل الآن. | Linked. The phone now receives the shop data. | `lib/localization/sync_strings.dart:116` |
+| `linkApprovedCheck` | إذا ظهر على الهاتف رقم مختلف عن الرقم أعلاه فألغِ ربط هذا الجهاز فوراً. | If the phone shows a different number than above, unlink that device now. | `lib/localization/sync_strings.dart:117` |
+| `linkUnlinkNow` | إلغاء ربط هذا الجهاز الآن | Unlink this device now | `lib/localization/sync_strings.dart:121` |
+| `linkRejected` | رُفض الطلب. لم يُربط أي جهاز. | Request rejected. Nothing was linked. | `lib/localization/sync_strings.dart:122` |
+| `linkCopyText` | نسخ نص الربط | Copy link text | `lib/localization/sync_strings.dart:123` |
+| `platformAndroid` | هاتف أندرويد | Android phone | `lib/localization/sync_strings.dart:124` |
+| `platformWindows` | كمبيوتر ويندوز | Windows PC | `lib/localization/sync_strings.dart:125` |
+| `importFromPhone` | استيراد بياناتي من الهاتف | Import my data from the phone | `lib/localization/sync_strings.dart:128` |
+| `joinTitle` | ربط هذا الكمبيوتر بهاتفك | Link this PC to your phone | `lib/localization/sync_strings.dart:129` |
+| `joinStep1` | ١. على الهاتف افتح ورقتك ← الإعدادات ← ربط جهاز، ثم اضغط «نسخ نص الربط» وأرسله لهذا الكمبيوتر. | 1. On the phone open Settings, Link a device, press "Copy link text" and send it to this PC. | `lib/localization/sync_strings.dart:130` |
+| `joinStep2` | ٢. الصق النص هنا واضغط «متابعة». | 2. Paste the text here and press Continue. | `lib/localization/sync_strings.dart:131` |
+| `joinStep3` | ٣. وافق على الهاتف، ثم تأكد أن الرقم نفسه على الجهازين. | 3. Approve on the phone, then check both show the same number. | `lib/localization/sync_strings.dart:132` |
+| `joinField` | نص الربط من الهاتف | Link text from the phone | `lib/localization/sync_strings.dart:133` |
+| `joinContinue` | متابعة | Continue | `lib/localization/sync_strings.dart:134` |
+| `joinWaiting` | أرسلنا الطلب. وافق عليه الآن على الهاتف… | Request sent. Approve it on the phone now… | `lib/localization/sync_strings.dart:135` |
+| `joinCompare` | هل يظهر هذا الرقم على شاشة الهاتف؟ | Does the phone show this number? | `lib/localization/sync_strings.dart:136` |
+| `joinConfirm` | نعم، الرقم نفسه | Yes, same number | `lib/localization/sync_strings.dart:137` |
+| `joinMismatch` | لا، الرقم مختلف | No, different number | `lib/localization/sync_strings.dart:138` |
+| `joinReplaceNote` | سنحفظ نسخة احتياطية من بيانات هذا الكمبيوتر، ثم نستبدلها ببيانات المحل من الهاتف. | We back up this PC first, then replace its data with the shop data from the phone. | `lib/localization/sync_strings.dart:139` |
+| `joinDone` | تم الربط واستلام البيانات. | Linked and data received. | `lib/localization/sync_strings.dart:143` |
+| `joinNeedsLicence` | فعّل البرنامج أو ابدأ التجربة أولاً، ثم افتح الإعدادات ← ربط هاتف بهذا الكمبيوتر. | Activate or start the trial first, then open Settings, Link a phone to this PC. | `lib/localization/sync_strings.dart:144` |
+| `joinNeedsInternet` | ربط الكمبيوتر بهاتف يحتاج الإنترنت مرة واحدة على الجهازين. | Linking this PC to a phone needs the internet once on both devices. | `lib/localization/sync_strings.dart:148` |
+| `thisDevice` | هذا الجهاز | This device | `lib/localization/sync_strings.dart:154` |
+| `adminBadge` | الجهاز الرئيسي | Main device | `lib/localization/sync_strings.dart:155` |
+| `deviceRemoved` | أُلغي ربطه | Unlinked | `lib/localization/sync_strings.dart:156` |
+| `unlinkDevice` | إلغاء الربط | Unlink | `lib/localization/sync_strings.dart:157` |
+| `unlinkConfirmTitle` | إلغاء ربط «$name»؟ | Unlink "$name"? | `lib/localization/sync_strings.dart:158` |
+| `unlinkExplain` | بعد الإلغاء لن يستلم هذا الجهاز أي تغيير جديد، ولن تُقبل منه تغييرات جديدة. البيانات الموجودة عليه حالياً تبقى عليه. إن كان الجهاز مفقوداً فهذا هو الإجراء الصحيح. لا يُحذف شيء من هذا الكمبيوتر. | After unlinking, this device receives no new changes and its new changes are refused. Data already on it stays there. For a lost device this is the right step. Nothing is deleted from this PC. | `lib/localization/sync_strings.dart:159` |
+| `leaveGroup` | إيقاف المزامنة على هذا الكمبيوتر | Stop sync on this PC | `lib/localization/sync_strings.dart:163` |
+| `leaveExplain` | يخرج هذا الكمبيوتر من المزامنة. تبقى كل بياناتك عليه ويمكنك ربطه من جديد لاحقاً. | This PC leaves sync. All its data stays and you can link it again later. | `lib/localization/sync_strings.dart:164` |
+| `conflictsEmpty` | لا توجد تعارضات. | No conflicts. | `lib/localization/sync_strings.dart:170` |
+| `conflictsExplain` | عُدّل المستند نفسه على جهازين قبل أن يتزامنا. احتفظنا بالنسختين: المعروضة الآن هي الأحدث، والأخرى محفوظة هنا. لا ندمج المبالغ تلقائياً. | The same document was edited on two devices before they synced. Both versions are kept: the newest is shown, the other is here. Amounts are never merged automatically. | `lib/localization/sync_strings.dart:171` |
+| `conflictDocument` | المستند $number | Document $number | `lib/localization/sync_strings.dart:175` |
+| `conflictKeep` | إبقاء الحالية | Keep current | `lib/localization/sync_strings.dart:176` |
+| `conflictReapply` | اعتماد النسخة الأخرى كتعديل جديد | Re-apply the other copy as a new edit | `lib/localization/sync_strings.dart:177` |
+| `conflictKindEdit` | عُدّل على جهازين | Edited on two devices | `lib/localization/sync_strings.dart:178` |
+| `conflictKindAfterDelete` | عُدّل بعد حذفه | Edited after it was deleted | `lib/localization/sync_strings.dart:179` |
+| `conflictKindNumber` | رقم مكرر بين جهازين | Same number on two devices | `lib/localization/sync_strings.dart:180` |
+| `conflictKindClosed` | مستند داخل فترة مقفلة | Document in a closed period | `lib/localization/sync_strings.dart:181` |
+| `conflictKindOther` | تغيير لم يُطبّق | Change not applied | `lib/localization/sync_strings.dart:182` |
+| `rollbackTitle` | العودة إلى النسخة قبل المزامنة | Go back to the copy before sync | `lib/localization/sync_strings.dart:185` |
+| `rollbackExplain` | يخرج هذا الكمبيوتر من المزامنة ويستعيد النسخة الاحتياطية المحفوظة قبل أول مزامنة. التغييرات التي وصلت من الأجهزة الأخرى تبقى عليها. | This PC leaves sync and restores the backup saved before the first sync. Changes from other devices stay on them. | `lib/localization/sync_strings.dart:186` |
+| `firewallTitle` | إذا لم يجد الهاتف الكمبيوتر | If the phone cannot find the PC | `lib/localization/sync_strings.dart:190` |
+| `firewallSteps` | عند أول تشغيل للمزامنة يسأل ويندوز: «هل تسمح لـ ورقتك بالوصول إلى الشبكة؟». اختر «شبكات خاصة» واضغط «السماح بالوصول». إذا ضغطت «إلغاء» بالخطأ: افتح «جدار حماية Windows Defender» ← «السماح لتطبيق عبر جدار الحماية» ← فعّل «ورقتك» في عمود «خاص». تأكد أن الهاتف والكمبيوتر على نفس شبكة الواي فاي، وأن شبكة الكمبيوتر مضبوطة كـ«خاصة». إن لم ينجح ذلك ستعمل المزامنة عبر الإنترنت. | The first time, Windows asks whether Waraqatak may access the network. Choose "Private networks" and press "Allow access". If you pressed Cancel: open Windows Defender Firewall, "Allow an app through firewall", and tick Waraqatak under "Private". Make sure phone and PC are on the same Wi-Fi and the PC network is set to Private. Otherwise sync uses the internet. | `lib/localization/sync_strings.dart:191` |
+| `firewallAdvanced` | للفني فقط: افتح موجه الأوامر كمسؤول والصق هذا الأمر (يسمح بمنفذ المزامنة على الشبكات الخاصة فقط): | Technicians only: open Command Prompt as administrator and paste this command (allows the sync port on private networks only): | `lib/localization/sync_strings.dart:199` |
+| `copyCommand` | نسخ الأمر | Copy command | `lib/localization/sync_strings.dart:203` |
+| `copied` | تم النسخ | Copied | `lib/localization/sync_strings.dart:204` |
+| `adminOnlyReadOnly` | هذه الصفحة للعرض فقط على هذا الجهاز. تُعدّل من الجهاز الرئيسي المرتبط حتى لا تتكرر القيود. | This page is read-only on this device. Edit it on the main linked device so entries are not posted twice. | `lib/localization/sync_strings.dart:205` |
+| `syncPausedBanner` | المزامنة متوقفة مؤقتاً على هذا الكمبيوتر. | Sync is paused on this PC. | `lib/localization/sync_strings.dart:209` |
+| `syncRestoreBanner` | بعد الاستعادة ننتظر بيانات المحل من جهازك الآخر. اضغط «مزامنة الآن» قبل إضافة فواتير جديدة. | After the restore we wait for the shop data from your other device. Press "Sync now" before adding new invoices. | `lib/localization/sync_strings.dart:210` |

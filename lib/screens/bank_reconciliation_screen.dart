@@ -11,6 +11,8 @@ import '../utils/error_utils.dart';
 import '../utils/format_utils.dart';
 import '../utils/money_utils.dart';
 import '../utils/number_input.dart';
+import '../sync/sync_service.dart';
+import '../widgets/sync_widgets.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/access/screen_access_gate.dart';
 import '../widgets/amount_field.dart';
@@ -30,6 +32,9 @@ class BankReconciliationScreen extends StatefulWidget {
 }
 
 class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
+  /// Linked non-admin devices may only read this (sync contract 5.6).
+  bool get _readOnly => !SyncService.instance.canWriteAdminOnly;
+
   List<ChartAccount> _accounts = const [];
   String? _account;
   List<ReconciliationSession> _sessions = const [];
@@ -187,7 +192,7 @@ class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.bankReconciliation)),
         body: DesktopBody(
-          action: _account == null
+          action: _account == null || _readOnly
               ? null
               : DesktopAction(
                   onPressed: _new,
@@ -202,6 +207,7 @@ class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
                 : ListView(
                     padding: const EdgeInsets.all(12),
                     children: [
+                      if (_readOnly) const SyncReadOnlyBanner(),
                       DropdownButtonFormField<String>(
                         initialValue: _account,
                         decoration: InputDecoration(
@@ -279,6 +285,9 @@ class ReconciliationSessionScreen extends StatefulWidget {
 
 class _ReconciliationSessionScreenState
     extends State<ReconciliationSessionScreen> {
+  /// Linked non-admin devices may only read this (sync contract 5.6).
+  bool get _readOnly => !SyncService.instance.canWriteAdminOnly;
+
   ReconciliationView? _view;
   String? _error;
   bool _busy = false;
@@ -458,7 +467,7 @@ class _ReconciliationSessionScreenState
         appBar: AppBar(
           title: Text(l10n.bankReconciliation),
           actions: [
-            if (v != null && v.session.isOpen) ...[
+            if (v != null && v.session.isOpen && !_readOnly) ...[
               IconButton(
                 tooltip: l10n.importStatementCsv,
                 icon: const Icon(Icons.upload_file_outlined),
@@ -542,7 +551,7 @@ class _ReconciliationSessionScreenState
           ? FilledButton.icon(
               icon: const Icon(Icons.verified_outlined),
               label: Text(l10n.finalizeReconciliation),
-              onPressed: _busy || v.differenceMinor != 0
+              onPressed: _readOnly || _busy || v.differenceMinor != 0
                   ? null
                   : () => _run(
                       () => BankReconciliationService.finalize(widget.id),
@@ -552,7 +561,7 @@ class _ReconciliationSessionScreenState
           : OutlinedButton.icon(
               icon: const Icon(Icons.lock_open_outlined),
               label: Text(l10n.reopenReconciliation),
-              onPressed: _busy
+              onPressed: _readOnly || _busy
                   ? null
                   : () => _run(
                       () => BankReconciliationService.reopen(widget.id),
@@ -581,7 +590,7 @@ class _ReconciliationSessionScreenState
                   key: ValueKey('recon_delete_line_${line.id}'),
                   tooltip: l10n.delete,
                   icon: const Icon(Icons.delete_outline),
-                  onPressed: _busy ? null : () => _deleteLine(line, v),
+                  onPressed: _readOnly || _busy ? null : () => _deleteLine(line, v),
                 ),
             ],
           ),
@@ -596,7 +605,7 @@ class _ReconciliationSessionScreenState
         CheckboxListTile(
           dense: true,
           value: v.ticked.containsKey(t.key),
-          onChanged: !open || _busy
+          onChanged: !open || _busy || _readOnly
               ? null
               : (on) => _run(
                   () => BankReconciliationService.setReconciled(

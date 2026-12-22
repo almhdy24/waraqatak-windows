@@ -25,6 +25,10 @@ import 'cash_shift_screen.dart';
 import 'notifications_inbox_screen.dart';
 import '../services/app_ops_service.dart';
 import '../widgets/new_document_sheet.dart';
+import '../widgets/sync_widgets.dart';
+import '../sync/sync_service.dart';
+import 'sync/sync_screen.dart';
+import 'sync/join_group_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -77,6 +81,11 @@ class _MainShellState extends State<MainShell> {
         onOpenSettings: () => _select(4),
       );
       if (!mounted || _index != 0 || SessionManager.instance.isLocked) return;
+      // First run asked to start from the phone: open linking now.
+      if (SessionManager.instance.isOwnerSession) {
+        await PhoneLinkSource.resumeIfPending(context);
+        if (!mounted) return;
+      }
       if (await DatabaseHelper.instance.getFirstBusiness() != null &&
           mounted &&
           ModalRoute.of(context)?.isCurrent == true) {
@@ -100,6 +109,9 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     MainShell.globalRefreshNotifier.addListener(_handleGlobalRefresh);
+    // Changes from linked devices were applied: reload the open lists.
+    SyncService.instance.dataRevision.addListener(_handleGlobalRefresh);
+    SyncHomeRoute.builder ??= () => const SyncScreen();
     _homeKey = GlobalKey<HomeScreenState>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -126,6 +138,7 @@ class _MainShellState extends State<MainShell> {
       node.dispose();
     }
     MainShell.globalRefreshNotifier.removeListener(_handleGlobalRefresh);
+    SyncService.instance.dataRevision.removeListener(_handleGlobalRefresh);
     super.dispose();
   }
 
@@ -421,6 +434,7 @@ class DesktopNavigation extends StatelessWidget {
                                 ),
                               ),
                             const Spacer(),
+                            if (onOpen != null) SyncStatusChip(onOpen: onOpen!),
                             IconButton(
                               tooltip: '${l10n.desktopKeys} (F1)',
                               icon: const Icon(Icons.keyboard_outlined),

@@ -1,7 +1,7 @@
 name: Windows
 on:
   push:
-    branches: [feat/windows-cloud, feat/windows-desktop-ux, feat/windows-startup-licence, feat/windows-installer]
+    branches: [feat/windows-cloud, feat/windows-desktop-ux, feat/windows-startup-licence, feat/windows-installer, feat/windows-sync]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [analyze, build, 0, 1, 2, 3]
+        task: [analyze, build, sync, 0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v6
       - name: Reject tracked credentials
@@ -60,12 +60,18 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - if: matrix.task == 'analyze'
         run: flutter analyze --no-pub --no-fatal-infos
-      - if: matrix.task != 'analyze' && matrix.task != 'build'
+      - name: Device sync tests (conformance, migration, parity, LAN loopback)
+        if: matrix.task == 'sync'
+        # Never reaches a production endpoint: relay tests use the vendored
+        # reference mailbox in-process and the LAN test binds loopback only.
+        run: flutter test --no-pub --reporter expanded --concurrency=2 --timeout 10m test/sync
+      - if: matrix.task != 'analyze' && matrix.task != 'build' && matrix.task != 'sync'
         env:
           DESKTOP_CAPTURE: 1
         # Keep shared fixtures and tearDownAll checks in the same process.
+        # test/sync runs in its own job above.
         run: |
-          $files = @(Get-ChildItem test -Recurse -File -Filter '*_test.dart' | Sort-Object FullName)
+          $files = @(Get-ChildItem test -Recurse -File -Filter '*_test.dart' | Where-Object { $_.FullName -notmatch '[\\/]test[\\/]sync[\\/]' } | Sort-Object FullName)
           $batch = for ($i = ${{ matrix.task }}; $i -lt $files.Count; $i += 4) {
             [IO.Path]::GetRelativePath($pwd.Path, $files[$i].FullName)
           }

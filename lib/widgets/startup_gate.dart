@@ -19,6 +19,8 @@ import 'activation_key_input_widget.dart';
 import 'app_snackbar.dart';
 import 'connection_check.dart';
 import 'device_fingerprint_tile.dart';
+import '../screens/sync/join_group_screen.dart';
+import '../localization/sync_strings.dart';
 
 abstract interface class ImportSource {
   Future<bool> restore(BuildContext context, {String? path});
@@ -51,8 +53,11 @@ class LocalBackupSource implements ImportSource {
 }
 
 class StartupGate extends StatefulWidget {
-  const StartupGate({super.key,this.source=const LocalBackupSource()});
+  const StartupGate({super.key,this.source=const LocalBackupSource(),this.phoneSource=const PhoneLinkSource()});
   final ImportSource source;
+
+  /// A new PC can start by linking to the phone (device sync, contract 10).
+  final ImportSource phoneSource;
 
   @override
   State<StartupGate> createState() => _StartupGateState();
@@ -102,12 +107,12 @@ class _StartupGateState extends State<StartupGate> {
     }
   }
 
-  Future<void> restore([String? path]) async {
+  Future<void> restore([String? path, ImportSource? from]) async {
     if (restoring || activating || leaving) return;
     final l=AppLocalizations.of(context);
     setState(() => restoring=true);
     try {
-      if (await widget.source.restore(context,path:path) && mounted) {
+      if (await (from ?? widget.source).restore(context,path:path) && mounted) {
         AppSnackBar.show(context,l.operationSuccessful,severity:AppSnackBarSeverity.success);
       }
     } catch(e) {
@@ -154,6 +159,8 @@ class _StartupGateState extends State<StartupGate> {
           OutlinedButton.icon(onPressed:restoring || activating ? null : () => restore(),
             icon:const Icon(Icons.folder_open),label:Text(l.importData)),
           Text(l.desktopDrop,textAlign:TextAlign.center),
+          OutlinedButton.icon(key:const ValueKey('import_from_phone'),onPressed:restoring || activating ? null : () => restore(null,widget.phoneSource),
+            icon:const Icon(Icons.install_mobile),label:Text(l.importFromPhone)),
           TextButton(onPressed:disabled ? null : export,child:Text(l.backupBeforeActivation)),
         ],
         if (configured && service.connectionFailure != null) Text(l.cloudError(service.connectionFailure!),

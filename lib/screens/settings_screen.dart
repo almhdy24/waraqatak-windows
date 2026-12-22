@@ -49,6 +49,8 @@ import '../widgets/access/permission_gate.dart';
 import '../widgets/access/sensitive_action_gate.dart';
 import '../widgets/pro_upgrade_sheet.dart';
 import 'access/users_list_screen.dart';
+import 'sync/sync_screen.dart';
+import '../localization/sync_strings.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, this.active = true});
@@ -698,6 +700,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: Text(l10n.restore),
           subtitle: Text(l10n.desktopDrop),
           onTap: () => _restoreBackup(l10n),
+        ),
+      if (isOwner)
+        ListTile(
+          key: const ValueKey('settings_sync'),
+          leading: const Icon(Icons.phonelink_ring),
+          title: Text(l10n.syncSettingsEntry),
+          subtitle: Text(l10n.syncSettingsSubtitle),
+          trailing: Icon(chevronIcon),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SyncScreen()),
+          ),
         ),
       if (isOwner)
         ListTile(

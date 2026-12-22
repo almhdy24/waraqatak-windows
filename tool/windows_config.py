@@ -45,7 +45,7 @@ def validate(raw):
     for field in ("services", "scopes"):
         require(type(data[field]) is list and all(type(v) is str for v in data[field]))
     require({"config", "licenses"} == set(data["services"]))
-    require(REQUIRED <= set(data["scopes"]) <= REQUIRED | {"flags.read", "push.register"})
+    require(REQUIRED <= set(data["scopes"]) <= REQUIRED | {"flags.read", "push.register", "sync.use"})
     return data
 
 

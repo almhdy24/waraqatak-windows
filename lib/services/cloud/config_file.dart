@@ -16,7 +16,10 @@ class CloudConfigFile {
     'config.read', 'licenses.use', 'notices.read', 'events.write',
     'feedback.write', 'crash.write',
   };
-  static const _allowed = {..._required, 'flags.read', 'push.register'};
+  static const _allowed = {..._required, 'flags.read', 'push.register', syncScope};
+
+  /// Optional: device sync over the relay (contract 8.2).
+  static const syncScope = 'sync.use';
 
   static Future<void> load({Future<String> Function(String path)? loadAsset}) async {
     AppCloudConfig.applyFile(null);
@@ -54,6 +57,7 @@ class CloudConfigFile {
         app: c.app,
         publicKey: c.publicKey,
         origin: c.origin,
+        syncScope: c.scopes.contains(syncScope),
       ));
       status = ConfigStatus.valid;
     } catch (_) {
