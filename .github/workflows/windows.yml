@@ -1,7 +1,7 @@
 name: Windows
 on:
   push:
-    branches: [feat/windows-cloud, feat/windows-desktop-ux, feat/windows-startup-licence, feat/windows-installer, feat/windows-sync]
+    branches: [feat/windows-cloud, feat/windows-desktop-ux, feat/windows-startup-licence, feat/windows-installer, feat/windows-sync, feat/windows-interop]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -64,7 +64,15 @@ jobs:
         if: matrix.task == 'sync'
         # Never reaches a production endpoint: relay tests use the vendored
         # reference mailbox in-process and the LAN test binds loopback only.
-        run: flutter test --no-pub --reporter expanded --concurrency=2 --timeout 10m test/sync
+        env:
+          WINDOWS_INTEROP_OUT: build/interop/windows_rc2.json
+        run: flutter test --no-pub --reporter expanded --concurrency=2 --timeout 30m test/sync
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.task == 'sync'
+        with:
+          name: windows-interop-fixture
+          path: build/interop/windows_rc2.json
+          if-no-files-found: ignore
       - if: matrix.task != 'analyze' && matrix.task != 'build' && matrix.task != 'sync'
         env:
           DESKTOP_CAPTURE: 1
