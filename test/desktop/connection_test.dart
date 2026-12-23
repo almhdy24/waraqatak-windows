@@ -118,7 +118,9 @@ void main() {
     test('API rejection ${pair.key}',() async {
       reply=(r) {r.response.statusCode=403; r.response.write(jsonEncode({'ok':false,'code':pair.key}));};
       expect(await ActivationService.activate(code,'fake-machine'),pair.value);
-      expect(calls,['redeem']);
+      // SDK 2.4.0 checks the licence once after invalid_invite before
+      // reporting a wrong code; other refusals are final at once.
+      expect(calls,pair.key=='invalid_invite' ? ['redeem','check'] : ['redeem']);
       expect(await service.licenseKey,isNull);
     });
   }

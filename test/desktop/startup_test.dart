@@ -58,7 +58,12 @@ void main() {
           await tester.pump();
           await tester.testTextInput.receiveAction(TextInputAction.done);
           await tester.pumpAndSettle();
-          expect(paths,['status','redeem']);
+          // SDK 2.4.0: an invalid_invite answer is followed by read-only
+          // licence checks (a code this installation already redeemed is not
+          // reported as wrong); the code itself is redeemed exactly once.
+          expect(paths.take(2),['status','redeem']);
+          expect(paths.skip(2),everyElement('check'));
+          final afterActivation=List.of(paths);
           expect(find.text(l.activationInvalidKey),findsOneWidget);
           // Removing the configuration must also remove a stale trial offer.
           CloudClients.debugUse(publicKey:'');
@@ -67,7 +72,7 @@ void main() {
           await tester.tap(find.text(l.retry));
           await tester.pumpAndSettle();
           expect(find.text(l.startServerTrial),findsNothing);
-          expect(paths,['status','redeem']);
+          expect(paths,afterActivation);
         }
         expect(find.text(l.incompleteInstall),findsOneWidget);
         expect(find.text(l.retry),findsNothing);
