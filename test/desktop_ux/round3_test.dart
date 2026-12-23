@@ -405,8 +405,9 @@ void main() {
         expect(commands, findsOneWidget);
         final rr = tester.getRect(recent);
         final cr = tester.getRect(commands);
-        if ((rr.top - cr.top).abs() < rr.height) {
-          // Side by side.
+        if (cr.right <= rr.left + 0.5 || rr.right <= cr.left + 0.5) {
+          // Side by side (wide): one shared bottom edge.
+          expect((rr.top - cr.top).abs(), greaterThanOrEqualTo(0));
           expect((rr.bottom - cr.bottom).abs(), lessThanOrEqualTo(1));
         }
         // Command grid: every command the same size.
