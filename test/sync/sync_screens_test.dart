@@ -233,6 +233,11 @@ void main() {
     expect(find.byKey(const ValueKey('join_blocked')), findsOneWidget);
     final go = tester.widget<FilledButton>(find.byKey(const ValueKey('join_continue')));
     expect(go.onPressed, isNull);
+    // The short code box is there; while blocked no scan code is shown.
+    expect(find.byKey(const ValueKey('join_short_code')), findsOneWidget);
+    expect(find.byKey(const ValueKey('join_ticket_qr')), findsNothing);
+    final codeGo = tester.widget<FilledButton>(find.byKey(const ValueKey('join_code_continue')));
+    expect(codeGo.onPressed, isNull);
   });
 
   testWidgets('conflicts: listed with the document number, keep current resolves', (tester) async {

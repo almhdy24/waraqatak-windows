@@ -16,6 +16,7 @@ import '../services/backup_service.dart';
 import '../services/cloud/cloud_clients.dart';
 import '../services/activation_service.dart';
 import '../services/license_service.dart';
+import 'invite_delivery.dart';
 import 'lan_discovery.dart';
 import 'sqlite_sync_store.dart';
 import 'sync_derived.dart';
@@ -751,6 +752,18 @@ class SyncService {
   }
 
   // ============================================================= joining
+
+  /// Link delivery (docs/LINK_DELIVERY.md): the phone's link if the phone has
+  /// delivered it to [t]'s slot (ticket QR or short code); null while the slot
+  /// is empty. Pairing slots are unsigned, so no group is needed yet.
+  Future<String?> fetchDeliveredLink(DeliveryTicket t) async {
+    await _open();
+    if (!relayAvailable) throw const SyncException(SyncErrorCodes.relayDisabled);
+    final c = await _relay('0' * 32);
+    if (c == null) throw const SyncException(SyncErrorCodes.licenceRequired);
+    final box = await c.pairGet(t.slot, 'acc');
+    return box == null ? null : InviteDelivery.open(t.identity, box);
+  }
 
   /// Starts joining a phone's group from the link text (`WQS1…`).
   Future<JoinAttempt> startJoin(String text) async {

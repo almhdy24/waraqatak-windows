@@ -101,6 +101,8 @@ extension SyncStrings on AppLocalizations {
     'seal_before_restore' => _p('حُفظت تغييراتك غير المرسلة قبل الاستعادة لتُرسل لاحقاً.', 'Your unsent changes were kept before the restore and will be sent later.'),
     'no_safety_backup' => _p('لا توجد نسخة احتياطية حُفظت قبل بدء المزامنة.', 'No backup from before sync is available.'),
     'secret_storage' => _p('تعذّر حفظ مفاتيح الأمان في ويندوز. أعد تشغيل الكمبيوتر ثم حاول مرة أخرى.', 'Windows could not store the security keys. Restart the PC and try again.'),
+    'code_invalid' => _p('الرمز غير مكتمل أو غير صحيح. اكتب الخانات العشر كما تظهر على الهاتف.', 'The code is incomplete or wrong. Type the 10 characters as shown on the phone.'),
+    'code_not_found' => _p('لم نجد هذا الرمز. تأكد منه، أو انقر «رمز جديد» على الهاتف؛ الرمز صالح لدقيقتين ولمرة واحدة.', 'This code was not found. Check it, or press "New code" on the phone; a code works for 2 minutes and once.'),
     _ => _p('تعذّرت المزامنة الآن. سنعيد المحاولة تلقائياً، وبياناتك محفوظة.', 'Sync failed for now. We retry automatically and your data is safe.'),
   };
 
@@ -130,9 +132,22 @@ extension SyncStrings on AppLocalizations {
   // ------------------------------------------------------------ joining
   String get importFromPhone => _p('استيراد بياناتي من الهاتف', 'Import my data from the phone');
   String get joinTitle => _p('ربط هذا الكمبيوتر بالهاتف', 'Link this PC to the phone');
-  String get joinStep1 => _p('١. على الهاتف افتح ورقتك ← الإعدادات ← ربط جهاز، ثم انقر «نسخ نص الربط» وأرسله لهذا الكمبيوتر.', '1. On the phone open Settings, Link a device, press "Copy link text" and send it to this PC.');
-  String get joinStep2 => _p('٢. الصق النص هنا وانقر «متابعة».', '2. Paste the text here and press Continue.');
+  String get joinStep1 => _p(
+    '١. على الهاتف افتح ورقتك ← ربط الأجهزة ← «ربط كمبيوتر بهذا الهاتف».',
+    '1. On the phone open Waraqatak, Device linking, "Link a PC to this phone".',
+  );
+  String get joinStep2 => _p(
+    '٢. على الهاتف انقر «مسح رمز الكمبيوتر» وامسح الرمز الظاهر هنا، أو اكتب هنا الرمز القصير الظاهر على الهاتف.',
+    '2. On the phone press "Scan the PC code" and scan the code shown here, or type here the short code shown on the phone.',
+  );
   String get joinStep3 => _p('٣. وافق على الهاتف، ثم تأكد أن الرقم نفسه على الجهازين.', '3. Approve on the phone, then check both show the same number.');
+  String get joinScanTitle => _p('امسح هذا الرمز بهاتفك', 'Scan this code with your phone');
+  String get joinScanSteps => _p('على الهاتف: «ربط كمبيوتر بهذا الهاتف» ← «مسح رمز الكمبيوتر».', 'On the phone: "Link a PC to this phone", then "Scan the PC code".');
+  String get joinScanRenews => _p('يتجدد الرمز تلقائياً ولا يحتوي على أي من بياناتك. ننتقل للخطوة التالية بمجرد أن يمسحه الهاتف.', 'The code renews by itself and holds none of your data. We move on as soon as the phone scans it.');
+  String get joinScanSemantics => _p('رمز يمسحه الهاتف لإرسال الربط إلى هذا الكمبيوتر.', 'Code the phone scans to send the link to this PC.');
+  String get joinCodeTitle => _p('أو اكتب الرمز الظاهر على الهاتف', 'Or type the code shown on the phone');
+  String get joinCodeNote => _p('١٠ خانات مثل 7K4Q-M9XA-2C. لا يهم حجم الحروف ولا المسافات.', '10 characters like 7K4Q-M9XA-2C. Case and spaces do not matter.');
+  String get joinPasteTitle => _p('طريقة أخرى: لصق نص الربط', 'Another way: paste the link text');
   String get joinField => _p('نص الربط من الهاتف', 'Link text from the phone');
   String get joinContinue => _p('متابعة', 'Continue');
   String get joinWaiting => _p('أرسلنا الطلب. وافق عليه الآن على الهاتف…', 'Request sent. Approve it on the phone now…');
