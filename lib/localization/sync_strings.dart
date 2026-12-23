@@ -9,6 +9,13 @@ extension SyncStrings on AppLocalizations {
   // Device sync
   String get syncTitle => _p('مزامنة الأجهزة', 'Device sync');
   String get syncSettingsEntry => _p('مزامنة الأجهزة', 'Device sync');
+  /// Sync is a beta feature (owner decision, 1.7.0): labelled wherever it
+  /// is offered, with a short note on its home screen.
+  String get syncBetaBadge => _p('تجريبي', 'Beta');
+  String get syncBetaNote => _p(
+    'المزامنة ميزة تجريبية وقد تحدث فيها أخطاء. خذ نسخة احتياطية بانتظام. نحفظ نسخة احتياطية تلقائياً قبل استبدال أي بيانات.',
+    'Sync is a beta feature and errors can happen. Keep regular backups. A backup is saved automatically before any data is replaced.',
+  );
   String get syncSettingsSubtitle => _p(
     'فواتيرك وأصنافك على الهاتف والكمبيوتر',
     'See invoices and items on the phone and PC',

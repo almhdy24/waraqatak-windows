@@ -8,6 +8,66 @@ import '../sync/sync_service.dart';
 import 'app_snackbar.dart';
 import 'sync_presentation.dart';
 
+/// «تجريبي / Beta» label for sync titles and entries (owner decision: sync
+/// is a beta feature).
+class SyncBetaBadge extends StatelessWidget {
+  const SyncBetaBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey('sync_beta_badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        AppLocalizations.of(context).syncBetaBadge,
+        style: Theme.of(
+          context,
+        ).textTheme.labelMedium?.copyWith(color: scheme.onTertiaryContainer),
+      ),
+    );
+  }
+}
+
+/// A sync title with the Beta label beside it.
+Widget syncBetaTitle(String title) => Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
+    const SizedBox(width: 8),
+    const SyncBetaBadge(),
+  ],
+);
+
+/// The short Beta note under the sync status.
+class SyncBetaNote extends StatelessWidget {
+  const SyncBetaNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    key: const ValueKey('sync_beta_note'),
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(
+        Icons.science_outlined,
+        size: 18,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          AppLocalizations.of(context).syncBetaNote,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+    ],
+  );
+}
+
 /// Keep the larger sync controls local to these pages on compact desktops.
 class SyncControls extends StatelessWidget {
   const SyncControls({super.key, required this.child});

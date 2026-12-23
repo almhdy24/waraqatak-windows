@@ -289,6 +289,19 @@ void main() {
     },
   );
 
+  testWidgets('sync is labelled Beta, with a backup note on its home', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const SyncScreen()));
+    expect(keyed('sync_beta_badge'), findsOneWidget);
+    expect(find.text(l.syncBetaBadge), findsOneWidget);
+    expect(keyed('sync_beta_note'), findsOneWidget);
+    expect(find.text(l.syncBetaNote), findsOneWidget);
+    for (final t in [l.syncBetaBadge, l.syncBetaNote]) {
+      expect(RegExp('اضغط|اسحب|المس|هاتفك').hasMatch(t), isFalse, reason: t);
+    }
+  });
+
   testWidgets('missing settings explain how to retry and block setup', (
     tester,
   ) async {

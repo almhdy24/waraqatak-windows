@@ -718,6 +718,8 @@ class _SyncScreenState extends State<SyncScreen> {
               )
             else
               status,
+            const SizedBox(height: 12),
+            const SyncBetaNote(),
             if (!s.firstSync) ...[
               const SizedBox(height: 24),
               if (!s.linked)
@@ -739,7 +741,7 @@ class _SyncScreenState extends State<SyncScreen> {
       child: SyncControls(
         child: Scaffold(
           backgroundColor: Theme.of(context).colorScheme.surface,
-          appBar: AppBar(title: Text(l.syncTitle)),
+          appBar: AppBar(title: syncBetaTitle(l.syncTitle)),
           body: ValueListenableBuilder<SyncStatus>(
             valueListenable: _s.status,
             builder: (context, s, _) => ValueListenableBuilder<int>(

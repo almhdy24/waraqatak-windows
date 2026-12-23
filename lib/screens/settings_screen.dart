@@ -51,6 +51,7 @@ import '../services/feature_access.dart';
 import '../widgets/access/permission_gate.dart';
 import '../widgets/access/sensitive_action_gate.dart';
 import '../widgets/pro_upgrade_sheet.dart';
+import '../widgets/sync_widgets.dart';
 import 'access/users_list_screen.dart';
 import 'sync/sync_screen.dart';
 import '../localization/sync_strings.dart';
@@ -708,7 +709,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ListTile(
           key: const ValueKey('settings_sync'),
           leading: const Icon(Icons.phonelink_ring),
-          title: Text(l10n.syncSettingsEntry),
+          title: syncBetaTitle(l10n.syncSettingsEntry),
           subtitle: Text(l10n.syncSettingsSubtitle),
           trailing: Icon(chevronIcon),
           onTap: () => Navigator.push(
