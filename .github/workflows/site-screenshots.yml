@@ -1,0 +1,92 @@
+# Real screenshots of the Windows app for the website (almhdy24/waraqatak-site).
+# Deliberate trigger only: workflow_dispatch (once on the default branch) or a push
+# to tooling/site-screenshots whose commit message contains [run-shots]. No schedules.
+# The production API host is blocked in the hosts file, so nothing reaches production.
+name: Site screenshots (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [tooling/site-screenshots, tooling/site-screenshots-170]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-screenshots
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-shots]')
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+          pub-cache: true
+      - name: Block the production API
+        shell: pwsh
+        run: |
+          Add-Content -Path "$env:WINDIR\System32\drivers\etc\hosts" -Value "`n127.0.0.1 api.almhdy24.com`n127.0.0.1 almhdy24.com"
+          Resolve-DnsName api.almhdy24.com -ErrorAction SilentlyContinue | Select-Object -First 1 | Format-List | Out-String | Write-Output
+      - name: Offline config placeholder (no credentials, as in windows.yml)
+        run: python -B tool/windows_config.py fixture
+      - run: flutter pub get
+      - name: Release guard (fake licence never in lib/)
+        run: flutter test test/guards/site_screenshots_guard_test.dart
+      - name: Display at 1920x1080 so the app window can be sized and captured
+        shell: pwsh
+        run: |
+          Add-Type -TypeDefinition @"
+          using System; using System.Runtime.InteropServices;
+          public class Res {
+            [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+            public struct DEVMODE {
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+              public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra; public int dmFields;
+              public int dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+              public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+              public short dmLogPixels; public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+              public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+            }
+            [DllImport("user32.dll")] public static extern int EnumDisplaySettings(string d, int m, ref DEVMODE dm);
+            [DllImport("user32.dll")] public static extern int ChangeDisplaySettings(ref DEVMODE dm, int f);
+            public static int Set(int w, int h) {
+              var dm = new DEVMODE(); dm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+              EnumDisplaySettings(null, -1, ref dm); dm.dmPelsWidth = w; dm.dmPelsHeight = h; dm.dmFields = 0x80000 | 0x100000;
+              return ChangeDisplaySettings(ref dm, 0);
+            }
+          }
+          "@
+          Write-Output "ChangeDisplaySettings: $([Res]::Set(1920, 1080)) (0 = done)"
+          if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue }
+
+      - name: Screen and window info
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds | Format-List | Out-String | Write-Output
+      - name: Open the demo shop and take the screenshots
+        run: flutter drive -d windows --target=test_driver/site_shots.dart --driver=test_driver/site_shots_test.dart
+        timeout-minutes: 30
+      - name: Record what was built
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p build/site_shots
+          printf '{\n  "repo": "%s",\n  "commit": "%s",\n  "run": "%s",\n  "appVersion": "%s",\n  "date": "%s",\n  "shopSha256": "%s"\n}\n' \
+            "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            "$(grep '^version:' pubspec.yaml | awk '{print $2}')" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            "$(sha256sum tool/site_screenshots/shop.json | cut -d' ' -f1)" > build/site_shots/meta.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: site-shots-windows
+          path: build/site_shots
+          retention-days: 14
