@@ -12,7 +12,8 @@ import '../../sync/invite_delivery.dart';
 import '../../sync/sync_gate.dart';
 import '../../sync/sync_service.dart';
 import '../../widgets/access/screen_access_gate.dart';
-import '../../widgets/responsive.dart';
+import '../../services/app_ops_service.dart';
+import '../../widgets/app_snackbar.dart';
 import '../../widgets/sync_widgets.dart';
 import '../../widgets/startup_gate.dart' show ImportSource;
 
@@ -26,12 +27,17 @@ class PhoneLinkSource implements ImportSource {
 
   @override
   Future<bool> restore(BuildContext context, {String? path}) async {
-    if (!SessionManager.instance.isOwnerSession) return false;
+    if (!SessionManager.instance.isOwnerSession) {
+      return false;
+    }
     final block = SyncGate.current(ownerOn: true, paused: false);
-    if (block == SyncBlock.licenceNeeded || block == SyncBlock.licenceNeedsInternet) {
+    if (block == SyncBlock.licenceNeeded ||
+        block == SyncBlock.licenceNeedsInternet) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(pendingKey, true);
-      if (!context.mounted) return false;
+      if (!context.mounted) {
+        return false;
+      }
       final l = AppLocalizations.of(context);
       await showDialog<void>(
         context: context,
@@ -39,7 +45,11 @@ class PhoneLinkSource implements ImportSource {
           title: Text(l.importFromPhone),
           content: Text(l.joinNeedsLicence),
           actions: [
-            TextButton(autofocus: true, onPressed: () => Navigator.pop(ctx), child: Text(l.close)),
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l.close),
+            ),
           ],
         ),
       );
@@ -55,9 +65,13 @@ class PhoneLinkSource implements ImportSource {
   /// Opens linking once after activation when it was asked for at first run.
   static Future<void> resumeIfPending(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(pendingKey) != true) return;
+    if (prefs.getBool(pendingKey) != true) {
+      return;
+    }
     await prefs.remove(pendingKey);
-    if (!context.mounted || SyncService.instance.isLinked) return;
+    if (!context.mounted || SyncService.instance.isLinked) {
+      return;
+    }
     await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => const JoinGroupScreen()),
@@ -77,295 +91,423 @@ class JoinGroupScreen extends StatefulWidget {
   State<JoinGroupScreen> createState() => _JoinGroupScreenState();
 }
 
+enum _Method { ticket, code, paste }
+
 class _JoinGroupScreenState extends State<JoinGroupScreen> {
-  SyncService get _s => widget.service ?? SyncService.instance;
+  late final SyncService _s = widget.service ?? SyncService.instance;
   final _text = TextEditingController();
   final _codeText = TextEditingController();
   JoinAttempt? _attempt;
   String? _error;
+  _Method _method = _Method.ticket;
   bool _busy = false;
+  bool _manual = false;
+  bool _mismatch = false;
+  int _submission = 0;
 
-  /// The ticket shown as a QR, and the slot poll waiting for the phone.
   DeliveryTicket? _ticket;
   Timer? _poll;
   bool _polling = false;
   String? _ticketProblem;
 
-  static bool _isBlocked(SyncBlock b) => b != SyncBlock.none && b != SyncBlock.paused;
+  SyncBlock get _block => SyncGate.current(ownerOn: true, paused: false);
+  bool get _blocked => _block != SyncBlock.none && _block != SyncBlock.paused;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_startTicket()));
+    AppOpsService.instance.configRevision.addListener(_settingsChanged);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(_startTicket()),
+    );
+  }
+
+  void _settingsChanged() {
+    if (_attempt == null && !_busy) {
+      setState(() {});
+      if (_blocked) {
+        _poll?.cancel();
+        _ticket = null;
+      } else if (_ticket == null) {
+        unawaited(_startTicket());
+      }
+    }
   }
 
   @override
   void dispose() {
+    AppOpsService.instance.configRevision.removeListener(_settingsChanged);
     _poll?.cancel();
-    _attempt?.removeListener(_changed);
+    _detach();
     _text.dispose();
     _codeText.dispose();
     super.dispose();
   }
 
-  /// A fresh ticket and its poll; renewed silently when it expires.
+  void _detach() {
+    final a = _attempt;
+    if (a == null) {
+      return;
+    }
+    a.removeListener(_changed);
+    _attempt = null;
+    if (a.state == JoinState.sending ||
+        a.state == JoinState.waiting ||
+        a.state == JoinState.confirm) {
+      _s.abandonJoin(a);
+    }
+  }
+
+  void _restart() {
+    _submission++;
+    _detach();
+    _codeText.clear();
+    _text.clear();
+    setState(() {
+      _busy = false;
+      _mismatch = false;
+      _error = null;
+      _ticketProblem = null;
+      _ticket = null;
+      _manual = _method != _Method.ticket;
+    });
+    unawaited(_startTicket());
+  }
+
+  /// Renew the ticket without interrupting manual entry or an active request.
   Future<void> _startTicket() async {
     _poll?.cancel();
-    if (!mounted || _attempt != null || _isBlocked(SyncGate.current(ownerOn: true, paused: false))) return;
-    final t = await InviteDelivery.newTicket(nowMs: DateTime.now().millisecondsSinceEpoch);
-    if (!mounted) return;
-    setState(() => _ticket = t);
-    _poll = Timer.periodic(const Duration(seconds: 2), (_) => unawaited(_pollOnce()));
+    if (!mounted || _attempt != null || _blocked) {
+      return;
+    }
+    final id = _submission;
+    final t = await InviteDelivery.newTicket(
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    if (!mounted || id != _submission || _attempt != null || _blocked) {
+      return;
+    }
+    setState(() {
+      _ticket = t;
+      _ticketProblem = null;
+    });
+    _poll?.cancel();
+    _poll = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_pollOnce()),
+    );
   }
 
   Future<void> _pollOnce() async {
     final t = _ticket;
-    if (t == null || _polling || _busy || _attempt != null || !mounted) return;
+    if (t == null ||
+        _polling ||
+        _busy ||
+        _attempt != null ||
+        !mounted ||
+        _blocked) {
+      return;
+    }
     if (DateTime.now().millisecondsSinceEpoch ~/ 1000 >= t.expiresAtSec) {
       await _startTicket();
       return;
     }
     _polling = true;
+    final id = _submission;
     try {
       final link = await _s.fetchDeliveredLink(t);
-      if (!mounted) return;
-      if (link == null) {
-        if (_ticketProblem != null) setState(() => _ticketProblem = null);
+      if (!mounted || _ticket != t || id != _submission) {
         return;
       }
-      _poll?.cancel();
-      _text.text = link;
-      setState(() => _ticketProblem = null);
-      await _go();
-    } on SyncException catch (e) {
-      if (mounted && _ticketProblem != e.code) setState(() => _ticketProblem = e.code);
-    } on Object {
-      if (mounted && _ticketProblem != 'transport') setState(() => _ticketProblem = 'transport');
+      if (_ticketProblem != null) {
+        setState(() => _ticketProblem = null);
+      }
+      if (link != null) {
+        await _submit(_Method.ticket, delivered: link);
+      }
+    } on Object catch (e) {
+      final code = e is SyncException ? e.code : 'transport';
+      if (mounted &&
+          _ticket == t &&
+          id == _submission &&
+          _ticketProblem != code) {
+        setState(() => _ticketProblem = code);
+      }
     } finally {
       _polling = false;
     }
   }
 
-  /// The owner typed the phone's short code.
-  Future<void> _goCode() async {
-    final code = InviteDelivery.normaliseCode(_codeText.text);
-    if (code == null) {
-      setState(() => _error = 'code_invalid');
+  Future<void> _submit(_Method method, {String? delivered}) async {
+    if (_busy || _attempt != null || _blocked) {
       return;
     }
+    final id = ++_submission;
     setState(() {
+      _method = method;
       _busy = true;
       _error = null;
     });
-    String? link;
     try {
-      link = await _s.fetchDeliveredLink(await InviteDelivery.fromCode(code));
-      if (link == null && mounted) setState(() => _error = 'code_not_found');
-    } on SyncException catch (e) {
-      if (mounted) setState(() => _error = e.code);
+      var link = delivered ?? _text.text;
+      if (method == _Method.code) {
+        final code = InviteDelivery.normaliseCode(_codeText.text);
+        if (code == null) {
+          throw const SyncException('code_invalid');
+        }
+        final ticket = await InviteDelivery.fromCode(code);
+        if (!mounted || id != _submission) {
+          return;
+        }
+        final result = await _s.fetchDeliveredLink(ticket);
+        if (result == null) {
+          throw const SyncException('code_not_found');
+        }
+        link = result;
+      }
+      if (link.trim().isEmpty) {
+        throw const SyncException('paste_empty');
+      }
+      if (!mounted || id != _submission || _blocked) {
+        return;
+      }
+      final a = await _s.startJoin(link);
+      if (!mounted || id != _submission) {
+        _s.abandonJoin(a);
+        return;
+      }
+      _poll?.cancel();
+      _attempt = a;
+      a.addListener(_changed);
+      _changed();
+    } on Object catch (e) {
+      if (mounted && id == _submission) {
+        final code = e is SyncException ? e.code : 'transport';
+        if (const {
+          'qr_used',
+          'pairing_slot_used',
+          'qr_expired',
+          'qr_invalid',
+        }.contains(code)) {
+          _text.clear();
+          _codeText.clear();
+        }
+        setState(() => _error = code);
+        if (method == _Method.ticket || _ticket == null) {
+          unawaited(_startTicket());
+        }
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && id == _submission) {
+        setState(() => _busy = false);
+      }
     }
-    if (link == null || !mounted) return;
-    _poll?.cancel();
-    _text.text = link;
-    await _go();
   }
 
   void _changed() {
-    if (!mounted) return;
+    final a = _attempt;
+    if (a == null || !mounted) {
+      return;
+    }
     setState(() {});
-    if (_attempt?.state == JoinState.done) Navigator.pop(context, true);
-  }
-
-  Future<void> _go() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final a = await _s.startJoin(_text.text);
-      a.addListener(_changed);
-      if (mounted) setState(() => _attempt = a);
-    } on SyncException catch (e) {
-      if (mounted) setState(() => _error = e.code);
-      // Keep the scan way open for the next try.
-      unawaited(_startTicket());
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    if (a.state == JoinState.done ||
+        (a.state == JoinState.failed && _s.isLinked)) {
+      // The home screen reads the actual error and snapshot state. Finishing
+      // the request alone doesn't guarantee receipt of the initial data.
+      if (a.state == JoinState.failed) {
+        AppSnackBar.show(
+          context,
+          AppLocalizations.of(context).joinErrorText(a.error ?? 'unknown'),
+        );
+      }
+      Navigator.pop(context, true);
     }
   }
 
-  Widget _card({required IconData icon, required String title, required List<Widget> children, Key? key}) => Card(
-    key: key,
-    child: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 8),
-              Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ...children,
-        ],
-      ),
-    ),
+  Widget _errorText(AppLocalizations l, String code) => Text(
+    l.joinErrorText(code),
+    key: const ValueKey('join_error'),
+    style: TextStyle(color: Theme.of(context).colorScheme.error),
+    textAlign: TextAlign.center,
   );
 
   Widget _scanCard(AppLocalizations l) {
     final t = _ticket;
-    final muted = Theme.of(context).textTheme.bodySmall;
-    return _card(
+    return Card(
       key: const ValueKey('join_scan_card'),
-      icon: Icons.qr_code_2,
-      title: l.joinScanTitle,
-      children: [
-        Center(
-          child: t == null
-              ? const SizedBox(width: 220, height: 220, child: Center(child: CircularProgressIndicator()))
-              : Semantics(
-                  label: l.joinScanSemantics,
-                  image: true,
-                  excludeSemantics: true,
-                  child: SyncQr(key: const ValueKey('join_ticket_qr'), data: t.text, size: 220),
-                ),
+      margin: EdgeInsets.zero,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Text(
+              l.joinScanTitle,
+              style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            SyncQrPanel(
+              qr: t == null
+                  ? const SizedBox.square(
+                      dimension: 220,
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : Semantics(
+                      label: l.joinScanSemantics,
+                      image: true,
+                      excludeSemantics: true,
+                      child: SyncQr(
+                        key: const ValueKey('join_ticket_qr'),
+                        data: t.text,
+                        size: _manual
+                            ? 180
+                            : MediaQuery.sizeOf(context).width >= 900
+                            ? 300
+                            : 220,
+                      ),
+                    ),
+              instructions: [
+                Text(l.joinScanSteps, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                Text(l.joinScanRenews, textAlign: TextAlign.center),
+                if (_ticketProblem != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _ticketProblem == 'qr_expired'
+                        ? l.joinScanRenews
+                        : l.joinErrorText(_ticketProblem!),
+                    key: const ValueKey('join_ticket_problem'),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ],
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _alternatives(AppLocalizations l, bool blocked) {
+    final disabled = blocked || _busy;
+    return ExpansionTile(
+      key: const ValueKey('join_alternatives'),
+      initiallyExpanded: _manual,
+      onExpansionChanged: (open) => setState(() => _manual = open),
+      title: Text(l.linkOtherMethods),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      childrenPadding: const EdgeInsets.symmetric(vertical: 12),
+      children: [
+        Card(
+          key: const ValueKey('join_code_card'),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l.joinCodeTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Text(l.joinCodeNote),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const ValueKey('join_short_code'),
+                  controller: _codeText,
+                  enabled: !disabled,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.center,
+                  textCapitalization: TextCapitalization.characters,
+                  autocorrect: false,
+                  inputFormatters: [UpperCaseTextFormatter()],
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(letterSpacing: 1),
+                  decoration: const InputDecoration(
+                    hintText: 'XXXX-XXXX-XX',
+                    hintTextDirection: TextDirection.ltr,
+                    border: OutlineInputBorder(),
+                  ),
+                  onSubmitted: (_) => _submit(_Method.code),
+                ),
+                if (_method == _Method.code && _error != null)
+                  _errorText(l, _error!),
+                const SizedBox(height: 12),
+                FilledButton(
+                  key: const ValueKey('join_code_continue'),
+                  onPressed: disabled ? null : () => _submit(_Method.code),
+                  child: Text(l.joinContinue),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(l.joinPasteTitle, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 12),
-        Text(l.joinScanSteps, textAlign: TextAlign.center),
-        const SizedBox(height: 4),
-        Text(l.joinScanRenews, textAlign: TextAlign.center, style: muted),
-        if (_ticketProblem != null) ...[
-          const SizedBox(height: 8),
-          Text(l.syncErrorText(_ticketProblem!), key: const ValueKey('join_ticket_problem'),
-              textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        ],
+        TextField(
+          key: const ValueKey('join_text'),
+          controller: _text,
+          enabled: !disabled,
+          minLines: 2,
+          maxLines: 3,
+          textDirection: TextDirection.ltr,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            labelText: l.joinField,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        if (_method == _Method.paste && _error != null) _errorText(l, _error!),
+        const SizedBox(height: 12),
+        FilledButton.tonal(
+          key: const ValueKey('join_continue'),
+          onPressed: disabled ? null : () => _submit(_Method.paste),
+          child: Text(l.joinContinue),
+        ),
       ],
     );
   }
 
-  Widget _codeCard(AppLocalizations l, bool blocked) => _card(
-    key: const ValueKey('join_code_card'),
-    icon: Icons.keyboard_outlined,
-    title: l.joinCodeTitle,
-    children: [
-      Text(l.joinCodeNote, style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height: 12),
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: TextField(
-          key: const ValueKey('join_short_code'),
-          controller: _codeText,
-          textAlign: TextAlign.center,
-          textCapitalization: TextCapitalization.characters,
-          maxLength: 14,
-          inputFormatters: [UpperCaseTextFormatter()],
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(letterSpacing: 2, fontWeight: FontWeight.bold),
-          decoration: const InputDecoration(hintText: 'XXXX-XXXX-XX', counterText: '', border: OutlineInputBorder()),
-          onSubmitted: (_) => _busy || blocked ? null : _goCode(),
-        ),
-      ),
-      const SizedBox(height: 12),
-      FilledButton(
-        key: const ValueKey('join_code_continue'),
-        onPressed: _busy || blocked ? null : _goCode,
-        child: Text(l.joinContinue),
-      ),
-    ],
-  );
-
-  Widget _code(String code) => Directionality(
-    textDirection: TextDirection.ltr,
-    child: Text(
-      code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code,
-      key: const ValueKey('join_code'),
-      style: Theme.of(context).textTheme.displaySmall?.copyWith(
-        fontWeight: FontWeight.bold,
-        letterSpacing: 4,
-      ),
-    ),
+  Widget _cancel(AppLocalizations l) => OutlinedButton(
+    key: const ValueKey('join_cancel'),
+    onPressed: _restart,
+    child: Text(l.joinCancel),
   );
 
   List<Widget> _content(AppLocalizations l) {
     final a = _attempt;
-    final block = SyncGate.current(ownerOn: true, paused: false);
     if (a == null) {
-      final blocked = block != SyncBlock.none && block != SyncBlock.paused;
+      final blocked = _blocked;
       return [
-        Text(l.joinStep1),
-        Text(l.joinStep2),
-        Text(l.joinStep3),
-        const SizedBox(height: 16),
         if (blocked) ...[
+          Text(l.joinStep1),
+          const SizedBox(height: 12),
           Text(
-            block == SyncBlock.licenceNeeded ? l.joinNeedsLicence : l.syncBlockText(block),
+            _block == SyncBlock.licenceNeeded
+                ? l.joinNeedsLicence
+                : l.syncBlockText(_block),
             key: const ValueKey('join_blocked'),
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
+        ] else if (_busy) ...[
+          const LinearProgressIndicator(),
           const SizedBox(height: 12),
-        ],
-        if (_error != null) ...[
-          Text(
-            l.syncErrorText(_error!),
-            key: const ValueKey('join_error'),
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
+          Text(l.joinSending, textAlign: TextAlign.center),
           const SizedBox(height: 12),
+          Center(child: _cancel(l)),
+        ] else
+          _scanCard(l),
+        if (_method == _Method.ticket && _error != null) _errorText(l, _error!),
+        if (!_busy) ...[
+          const SizedBox(height: 16),
+          _alternatives(l, blocked),
+          const SizedBox(height: 8),
+          Text(l.joinNeedsInternet, textAlign: TextAlign.center),
         ],
-        if (_busy) ...[const LinearProgressIndicator(), const SizedBox(height: 12)],
-        // The two ways side by side on a wide window, stacked when narrow.
-        LayoutBuilder(
-          builder: (context, c) => c.maxWidth >= 720
-              ? IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: blocked ? const SizedBox.shrink() : _scanCard(l)),
-                      const SizedBox(width: 16),
-                      Expanded(child: _codeCard(l, blocked)),
-                    ],
-                  ),
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!blocked) _scanCard(l),
-                    const SizedBox(height: 16),
-                    _codeCard(l, blocked),
-                  ],
-                ),
-        ),
-        const SizedBox(height: 16),
-        // Last resort: the long link text.
-        _card(
-          icon: Icons.content_paste,
-          title: l.joinPasteTitle,
-          children: [
-            TextField(
-              key: const ValueKey('join_text'),
-              controller: _text,
-              minLines: 2,
-              maxLines: 3,
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(labelText: l.joinField, border: const OutlineInputBorder()),
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: FilledButton.tonal(
-                key: const ValueKey('join_continue'),
-                onPressed: _busy || blocked ? null : _go,
-                child: Text(l.joinContinue),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(l.joinNeedsInternet, style: Theme.of(context).textTheme.bodySmall),
       ];
     }
     switch (a.state) {
@@ -374,28 +516,50 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
         return [
           const Center(child: CircularProgressIndicator()),
           const SizedBox(height: 16),
-          Text(l.joinWaiting, textAlign: TextAlign.center),
+          Text(
+            a.state == JoinState.sending ? l.joinSending : l.joinWaiting,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          Center(child: _cancel(l)),
         ];
       case JoinState.confirm:
         return [
-          Text(l.joinCompare, textAlign: TextAlign.center),
+          Text(
+            l.joinCompare,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 12),
-          Center(child: _code(a.code ?? '')),
-          const SizedBox(height: 12),
-          Text(l.joinReplaceNote, textAlign: TextAlign.center),
+          Center(
+            child: SyncVerificationCode(
+              key: const ValueKey('join_code'),
+              code: a.code ?? '',
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            l.joinReplaceNote,
+            key: const ValueKey('join_import_warning'),
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 16),
           Wrap(
             alignment: WrapAlignment.center,
             spacing: 12,
+            runSpacing: 8,
             children: [
               FilledButton(
                 key: const ValueKey('join_confirm'),
-                onPressed: () => _s.confirmJoin(a),
+                onPressed: a.code == null ? null : () => _confirm(a),
                 child: Text(l.joinConfirm),
               ),
               OutlinedButton(
                 key: const ValueKey('join_mismatch'),
-                onPressed: () => _s.abandonJoin(a),
+                onPressed: () {
+                  _mismatch = true;
+                  _s.abandonJoin(a);
+                },
                 child: Text(l.joinMismatch),
               ),
             ],
@@ -405,41 +569,76 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
         return [
           Text(l.syncImportingNote, textAlign: TextAlign.center),
           const SizedBox(height: 12),
-          const LinearProgressIndicator(),
+          ValueListenableBuilder<SyncStatus>(
+            valueListenable: _s.status,
+            builder: (context, s, _) =>
+                LinearProgressIndicator(value: s.progress),
+          ),
         ];
       case JoinState.done:
         return [Text(l.joinDone, textAlign: TextAlign.center)];
       case JoinState.failed:
         return [
-          Text(
-            l.syncErrorText(a.error ?? 'pairing_rejected'),
-            key: const ValueKey('join_error'),
-            textAlign: TextAlign.center,
+          _errorText(
+            l,
+            _mismatch ? 'code_mismatch' : a.error ?? 'pairing_rejected',
           ),
           const SizedBox(height: 12),
           FilledButton(
-            onPressed: () {
-              _attempt?.removeListener(_changed);
-              setState(() => _attempt = null);
-              unawaited(_startTicket());
-            },
+            key: const ValueKey('join_retry'),
+            onPressed: _restart,
             child: Text(l.retry),
           ),
         ];
     }
   }
 
+  Future<void> _confirm(JoinAttempt a) async {
+    if (a.state != JoinState.confirm) {
+      return;
+    }
+    try {
+      await _s.confirmJoin(a);
+    } on Object catch (e) {
+      if (mounted) {
+        final code = e is SyncException ? e.code : 'unknown';
+        if (_s.isLinked) {
+          AppSnackBar.show(
+            context,
+            AppLocalizations.of(context).joinErrorText(code),
+          );
+          Navigator.pop(context, true);
+        } else {
+          _restart();
+          setState(() {
+            _method = _Method.ticket;
+            _error = code;
+          });
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final importing = _attempt?.state == JoinState.joining;
     return ScreenAccessGate(
       screenType: JoinGroupScreen,
-      child: Scaffold(
-        appBar: AppBar(title: Text(l.joinTitle)),
-        body: ResponsiveCenter(
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: _content(l),
+      child: PopScope(
+        canPop: !importing,
+        child: SyncControls(
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(l.joinTitle),
+              automaticallyImplyLeading: !importing,
+            ),
+            body: SyncLinkBody(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _content(l),
+              ),
+            ),
           ),
         ),
       ),
@@ -447,9 +646,23 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
   }
 }
 
-/// Upper-cases what is typed (short codes are shown in capitals).
+/// Format a complete short code without truncating invalid input. Validation
+/// and character aliases continue to come from InviteDelivery.
 class UpperCaseTextFormatter extends TextInputFormatter {
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) =>
-      newValue.copyWith(text: newValue.text.toUpperCase());
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final upper = newValue.text.toUpperCase();
+    final code = InviteDelivery.normaliseCode(upper);
+    if (code == null) {
+      return newValue.copyWith(text: upper);
+    }
+    final grouped = InviteDelivery.formatCode(code);
+    return TextEditingValue(
+      text: grouped,
+      selection: TextSelection.collapsed(offset: grouped.length),
+    );
+  }
 }

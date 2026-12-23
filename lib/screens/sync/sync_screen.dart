@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import '../../desktop/widgets/blocks.dart';
 import 'package:waraqatak_sync/waraqatak_sync.dart' show SyncException;
 
+import '../../desktop/widgets/blocks.dart';
 import '../../localization/app_localizations.dart';
 import '../../localization/sync_strings.dart';
+import '../../services/app_ops_service.dart';
+import '../../services/license_service.dart';
 import '../../sync/sync_gate.dart';
 import '../../sync/sync_service.dart';
 import '../../utils/format_utils.dart';
@@ -14,7 +16,10 @@ import '../../widgets/access/screen_access_gate.dart';
 import '../../widgets/access/sensitive_action_gate.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/responsive.dart';
+import '../../widgets/sync_presentation.dart';
 import '../../widgets/sync_widgets.dart';
+import '../database_diagnostic_screen.dart';
+import '../license_screen.dart';
 import 'join_group_screen.dart';
 import 'link_device_screen.dart';
 import 'sync_diagnostics_screen.dart';
@@ -34,7 +39,10 @@ class SyncScreen extends StatefulWidget {
 
 class _SyncScreenState extends State<SyncScreen> {
   SyncService get _s => widget.service ?? SyncService.instance;
-  List<SyncDevice> _devices = const [];
+  List<SyncDevice>? _devices;
+  int _loadId = 0;
+  String? _setupError;
+  bool _checking = false;
   List<Map<String, Object?>> _log = const [];
   String? _safety;
   bool _busy = false;
@@ -53,14 +61,19 @@ class _SyncScreenState extends State<SyncScreen> {
   }
 
   Future<void> _load() async {
+    final id = ++_loadId;
     if (!_s.isLinked) {
-      if (mounted) setState(() => _devices = const []);
+      _devices = null;
+      _log = const [];
+      _safety = null;
       return;
     }
     final d = await _s.devices();
     final log = await _s.recentLog();
     final safety = await _s.safetyBackupPath();
-    if (!mounted) return;
+    if (!mounted || id != _loadId) {
+      return;
+    }
     setState(() {
       _devices = d;
       _log = log;
@@ -69,12 +82,19 @@ class _SyncScreenState extends State<SyncScreen> {
   }
 
   Future<void> _run(Future<void> Function() f) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    if (!mounted || _busy) {
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _setupError = null;
+    });
     try {
       await f();
     } on SyncException catch (e) {
-      if (mounted) {
+      if (mounted && !_s.isLinked) {
+        setState(() => _setupError = e.code);
+      } else if (mounted) {
         AppSnackBar.show(
           context,
           AppLocalizations.of(context).syncErrorText(e.code),
@@ -82,7 +102,9 @@ class _SyncScreenState extends State<SyncScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
       await _load();
     }
   }
@@ -92,20 +114,64 @@ class _SyncScreenState extends State<SyncScreen> {
     final ok = await SensitiveActionGate.confirmOrReauthenticate(
       context,
       title: l.syncStart,
-      message: '${l.syncStartNote}\n\n${l.syncPrivacy}',
+      message: l.syncStartNote,
       confirmLabel: l.syncStart,
       cancelLabel: l.cancel,
       requireOwner: true,
     );
-    if (!ok || !mounted) return;
+    if (!ok ||
+        !mounted ||
+        SyncGate.current(ownerOn: true, paused: false) != SyncBlock.none) {
+      return;
+    }
     await _run(() => _s.found());
-    if (mounted && _s.isLinked) await _openLink();
+    if (mounted && _s.isLinked) {
+      await _openLink();
+    }
   }
 
-  Future<void> _openLink() => Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => LinkDeviceScreen(service: _s)),
-  );
+  Future<void> _openLink() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => LinkDeviceScreen(service: _s)),
+    );
+    if (mounted) {
+      await _load();
+    }
+  }
+
+  Future<void> _check({required bool licence}) => _run(() async {
+    setState(() => _checking = true);
+    try {
+      if (licence) {
+        await LicenseService.instance.refreshServer();
+      } else {
+        await AppOpsService.instance.syncRemoteConfig(force: true);
+      }
+      await _s.refresh();
+    } finally {
+      if (mounted) {
+        setState(() => _checking = false);
+      }
+    }
+  });
+
+  Future<void> _openLicence() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => const LicenseScreen()),
+    );
+    if (mounted) {
+      await _run(_s.refresh);
+    }
+  }
+
+  void _report() {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => SyncDiagnosticsScreen(service: _s)),
+    );
+  }
 
   Future<void> _unlink(SyncDevice d) async {
     final l = AppLocalizations.of(context);
@@ -118,7 +184,9 @@ class _SyncScreenState extends State<SyncScreen> {
       isDestructive: true,
       requireOwner: true,
     );
-    if (ok) await _run(() => _s.unlink(d.id));
+    if (ok) {
+      await _run(() => _s.unlink(d.id));
+    }
   }
 
   Future<void> _leave() async {
@@ -132,7 +200,22 @@ class _SyncScreenState extends State<SyncScreen> {
       isDestructive: true,
       requireOwner: true,
     );
-    if (ok) await _run(_s.leave);
+    if (ok) {
+      await _run(() async {
+        // leave() records offline revocation as a warning and clears membership.
+        final since = DateTime.now().toUtc();
+        await _s.leave();
+        final log = await _s.recentLog();
+        if (mounted &&
+            log.any(
+              (row) =>
+                  row['code'] == 'leave_offline' &&
+                  DateTime.tryParse('${row['at']}')?.isBefore(since) == false,
+            )) {
+          AppSnackBar.show(context, l.syncErrorText('leave_offline'));
+        }
+      });
+    }
   }
 
   Future<void> _rollback() async {
@@ -146,346 +229,505 @@ class _SyncScreenState extends State<SyncScreen> {
       isDestructive: true,
       requireOwner: true,
     );
-    if (ok) await _run(_s.rollbackToSafetyBackup);
+    if (ok) {
+      await _run(_s.rollbackToSafetyBackup);
+    }
   }
 
-  Widget _statusCard(AppLocalizations l, SyncStatus s) {
-    final scheme = Theme.of(context).colorScheme;
-    final (icon, text) = SyncStatusChip.describe(l, s.link);
-    final blockText = l.syncBlockText(s.block);
+  Widget _action(
+    String key,
+    String label,
+    IconData icon,
+    VoidCallback? onPressed, {
+    bool primary = true,
+  }) {
+    final action = _busy ? null : onPressed;
+    if (primary) {
+      return FilledButton.icon(
+        key: ValueKey(key),
+        onPressed: action,
+        icon: Icon(icon),
+        label: Text(label),
+      );
+    }
+    return OutlinedButton.icon(
+      key: ValueKey(key),
+      onPressed: action,
+      icon: Icon(icon),
+      label: Text(label),
+    );
+  }
+
+  Widget _review(AppLocalizations l, SyncStatus s, {required bool primary}) {
+    void open() {
+      Navigator.push<void>(
+        context,
+        MaterialPageRoute(builder: (_) => SyncConflictsScreen(service: _s)),
+      );
+    }
+
+    final label = Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      children: [Text(l.syncConflicts), Text('${s.conflicts}')],
+    );
+    const key = ValueKey('sync_conflicts_tile');
+    return primary
+        ? FilledButton(key: key, onPressed: open, child: label)
+        : OutlinedButton(key: key, onPressed: open, child: label);
+  }
+
+  Widget _recovery(AppLocalizations l, SyncAction action, bool linked) =>
+      switch (action) {
+        SyncAction.retry => _action(
+          'sync_flags_retry',
+          l.retry,
+          Icons.refresh,
+          () => _check(licence: false),
+        ),
+        SyncAction.licence => _action(
+          'sync_open_licence',
+          l.syncOpenLicence,
+          Icons.key,
+          _openLicence,
+        ),
+        SyncAction.checkLicence => _action(
+          'sync_check_licence',
+          l.syncCheckLicence,
+          Icons.key,
+          () => _check(licence: true),
+        ),
+        SyncAction.health => _action(
+          'sync_open_health',
+          l.syncOpenHealth,
+          Icons.health_and_safety_outlined,
+          () {
+            Navigator.push<void>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const DatabaseDiagnosticScreen(),
+              ),
+            );
+          },
+        ),
+        SyncAction.help => _action(
+          'sync_lan_help',
+          l.firewallTitle,
+          Icons.wifi,
+          () => showFirewallHelp(context),
+        ),
+        SyncAction.report => _action(
+          linked ? 'sync_diagnostics_tile' : 'sync_diagnostics_button',
+          l.diagEntry,
+          Icons.description_outlined,
+          _report,
+        ),
+        _ => const SizedBox.shrink(),
+      };
+
+  Widget _linkedActions(AppLocalizations l, SyncStatus s, SyncPresentation p) {
+    final action = p.action;
+    final running = p.state == SyncState.syncing;
+    final enabled =
+        !running && s.block == SyncBlock.none && p.state != SyncState.paused;
+    final sync = _action(
+      'sync_now',
+      running ? l.syncStatusSyncing : l.syncNow,
+      Icons.sync,
+      enabled ? () => _run(_s.syncNow) : null,
+      primary: running || action == SyncAction.sync,
+    );
+    return Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        if (action == SyncAction.resume)
+          _action(
+            'sync_pause',
+            l.syncResume,
+            Icons.play_arrow,
+            () => _run(_s.resume),
+          )
+        else if (action == SyncAction.link)
+          _action('sync_link', l.linkDevice, Icons.add_link, _openLink)
+        else if (action == SyncAction.review)
+          _review(l, s, primary: true)
+        else if (action != SyncAction.sync && action != SyncAction.none)
+          _recovery(l, action, true),
+        sync,
+        if (s.conflicts > 0 && action != SyncAction.review)
+          _review(l, s, primary: false),
+      ],
+    );
+  }
+
+  Widget _setupActions(
+    AppLocalizations l,
+    SyncBlock block,
+    SyncPresentation p,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (p.action != SyncAction.setup && p.action != SyncAction.none) ...[
+        _recovery(l, p.action, false),
+        const SizedBox(height: 16),
+      ],
+      Text(l.syncIntro, style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 12),
+      _action(
+        'sync_start',
+        l.syncStart,
+        Icons.computer_outlined,
+        block == SyncBlock.none ? _start : null,
+        primary: p.action == SyncAction.setup || p.action == SyncAction.none,
+      ),
+      const SizedBox(height: 8),
+      _action('sync_join', l.importFromPhone, Icons.install_mobile, () {
+        Navigator.push<bool>(
+          context,
+          MaterialPageRoute(builder: (_) => JoinGroupScreen(service: _s)),
+        );
+      }, primary: false),
+      const SizedBox(height: 12),
+      Text(l.syncReplaceSummary),
+    ],
+  );
+
+  Widget _statusCard(
+    AppLocalizations l,
+    SyncStatus s,
+    SyncPresentation p,
+    SyncBlock block,
+  ) {
+    final theme = Theme.of(context);
+    final color = p.state.color(context);
+    final transport = switch (s.link) {
+      SyncLink.local => l.syncStatusLocal,
+      SyncLink.internet => l.syncStatusInternet,
+      _ => null,
+    };
     return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      color: theme.colorScheme.surfaceContainerLow,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                Icon(icon, size: 32),
+                Icon(p.state.icon, color: color),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    text.isEmpty ? blockText : text,
+                    p.title,
                     key: const ValueKey('sync_status_text'),
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              s.lastSync == null
-                  ? l.syncNever
-                  : l.syncLastAt(FormatUtils.formatDateTime(s.lastSync)),
-            ),
-            if (s.block != SyncBlock.none && text.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(blockText),
-            ],
-            if (s.link == SyncLink.offline) ...[
-              const SizedBox(height: 8),
-              Text(l.syncWaitingPhone),
-            ],
-            if (s.error != null) ...[
+            if (s.linked) ...[
               const SizedBox(height: 8),
               Text(
-                l.syncErrorText(s.error!),
+                s.lastSync == null
+                    ? l.syncNever
+                    : l.syncLastAt(FormatUtils.formatDateTime(s.lastSync)),
+              ),
+              if (transport != null)
+                Text(transport, style: theme.textTheme.bodyMedium),
+            ],
+            if (p.detail != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                p.detail!,
+                key: block == SyncBlock.none
+                    ? null
+                    : const ValueKey('sync_block_text'),
+              ),
+            ],
+            if (p.issue != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                l.syncErrorText(p.issue!),
                 key: const ValueKey('sync_error_text'),
-                style: TextStyle(color: scheme.error),
+                style: TextStyle(
+                  color: p.state == SyncState.attention ? color : null,
+                ),
               ),
             ],
             if (s.needsSnapshot) ...[
-              const SizedBox(height: 8),
-              Text(l.syncRestoreBanner, style: TextStyle(color: scheme.error)),
-            ],
-            if (s.firstSync) ...[
               const SizedBox(height: 12),
-              Text(s.needsSnapshot ? l.syncImportingNote : l.syncFirstProgress),
-              const SizedBox(height: 8),
+              Text(
+                l.syncRestoreBanner,
+                key: const ValueKey('sync_restore_notice'),
+                style: TextStyle(color: SyncState.attention.color(context)),
+              ),
+            ],
+            if (s.firstSync || _busy || p.state == SyncState.syncing) ...[
+              const SizedBox(height: 12),
+              if (_checking)
+                Text(
+                  l.syncCheckingSettings,
+                  key: const ValueKey('sync_checking'),
+                ),
               LinearProgressIndicator(value: s.progress),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<Widget> _notLinked(AppLocalizations l, SyncStatus s) {
-    final block = SyncGate.current(ownerOn: true, paused: false);
-    final canStart = block == SyncBlock.none;
-    return [
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l.syncIntro, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 12),
-              Text(l.syncStartNote),
-              if (!canStart) ...[
-                const SizedBox(height: 12),
-                Text(
-                  l.syncBlockText(block),
-                  key: const ValueKey('sync_block_text'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              if (s.firstSync) ...[
-                const SizedBox(height: 12),
-                Text(l.syncFirstProgress),
-                LinearProgressIndicator(value: s.progress),
-              ],
+            if (!s.firstSync) ...[
               const SizedBox(height: 16),
-              FilledButton.icon(
-                key: const ValueKey('sync_start'),
-                onPressed: _busy || !canStart ? null : _start,
-                icon: const Icon(Icons.phonelink_ring),
-                label: Text(l.syncStart),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                key: const ValueKey('sync_join'),
-                onPressed: _busy
-                    ? null
-                    : () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => JoinGroupScreen(service: _s),
-                        ),
-                      ),
-                icon: const Icon(Icons.install_mobile),
-                label: Text(l.importFromPhone),
-              ),
+              if (s.linked)
+                _linkedActions(l, s, p)
+              else
+                _setupActions(l, block, p),
             ],
-          ),
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _linked(AppLocalizations l, SyncStatus s) {
-    final paused = s.block == SyncBlock.paused;
-    final all = <Widget>[
-      _statusCard(l, s),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          FilledButton.icon(
-            key: const ValueKey('sync_now'),
-            onPressed: _busy || s.block != SyncBlock.none
-                ? null
-                : () => _run(_s.syncNow),
-            icon: const Icon(Icons.sync),
-            label: Text(l.syncNow),
-          ),
-          if (s.admin)
-            OutlinedButton.icon(
-              key: const ValueKey('sync_link'),
-              onPressed: _busy || s.block != SyncBlock.none ? null : _openLink,
-              icon: const Icon(Icons.qr_code_2),
-              label: Text(l.linkDevice),
-            ),
-          OutlinedButton.icon(
-            key: const ValueKey('sync_pause'),
-            onPressed: _busy ? null : () => _run(paused ? _s.resume : _s.pause),
-            icon: Icon(paused ? Icons.play_arrow : Icons.pause),
-            label: Text(paused ? l.syncResume : l.syncPause),
-          ),
-        ],
-      ),
-      const SizedBox(height: 16),
-      DesktopCard(
-        key: const ValueKey('sync_devices_table'),
-        title: l.linkedDevices,
-        child: Column(
-          children: [
-            for (final d in _devices)
-              Container(
-                key: ValueKey('sync_device_${d.id}'),
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      d.platform == SyncService.platform
-                          ? Icons.computer
-                          : Icons.phone_android,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        d.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        platformLabel(l, d.platform),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Expanded(
-                      flex: 3,
-                      child: Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: [
-                          if (d.me)
-                            StatusChip(
-                              label: l.thisDevice,
-                              tone: ChipTone.info,
-                            ),
-                          if (d.admin)
-                            StatusChip(
-                              label: l.adminBadge,
-                              tone: ChipTone.success,
-                            ),
-                          if (d.revoked)
-                            StatusChip(
-                              label: l.deviceRemoved,
-                              tone: ChipTone.danger,
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (s.admin && !d.me && !d.revoked)
-                      TextButton(
-                        onPressed: _busy ? null : () => _unlink(d),
-                        child: Text(l.unlinkDevice),
-                      ),
-                  ],
-                ),
-              ),
           ],
         ),
       ),
-      ListTile(
-        key: const ValueKey('sync_conflicts_tile'),
-        leading: Badge(
-          isLabelVisible: s.conflicts > 0,
-          label: Text('${s.conflicts}'),
-          child: const Icon(Icons.call_split),
-        ),
-        title: Text(l.syncConflicts),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => SyncConflictsScreen(service: _s)),
-        ),
-      ),
-      ExpansionTile(
-        key: const ValueKey('sync_log_table'),
-        leading: const Icon(Icons.history),
-        title: Text(l.syncLog),
-        children: [
-          for (final r in _log.take(30))
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 150,
-                    child: Text(
-                      FormatUtils.formatDateTime(
-                        DateTime.tryParse('${r['at']}')?.toLocal(),
-                      ),
-                      textDirection: TextDirection.ltr,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                  Expanded(child: Text(l.syncErrorText('${r['code']}'))),
-                ],
-              ),
-            ),
-        ],
-      ),
-      ListTile(
-        leading: const Icon(Icons.shield_outlined),
-        title: Text(l.firewallTitle),
-        onTap: () => showFirewallHelp(context),
-      ),
-      ListTile(
-        leading: const Icon(Icons.lock_outline),
-        title: Text(l.syncPrivacy),
-      ),
-      if (_safety != null)
-        ListTile(
-          key: const ValueKey('sync_rollback'),
-          leading: const Icon(Icons.restore),
-          title: Text(l.rollbackTitle),
-          subtitle: Text(l.rollbackExplain),
-          onTap: _busy ? null : _rollback,
-        ),
-      ListTile(
-        key: const ValueKey('sync_leave'),
-        leading: const Icon(Icons.link_off),
-        title: Text(l.leaveGroup),
-        subtitle: Text(l.leaveExplain),
-        onTap: _busy ? null : _leave,
-      ),
-      ListTile(
-        key: const ValueKey('sync_diagnostics_tile'),
-        leading: const Icon(Icons.bug_report_outlined),
-        title: Text(l.diagEntry),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => SyncDiagnosticsScreen(service: _s)),
-        ),
-      ),
-    ];
-    // UX-2: status, actions and devices on the start side; conflicts, log,
-    // firewall help and leave on the end side when the window is wide.
-    final split = all.indexWhere(
-      (w) => w.key == const ValueKey('sync_conflicts_tile'),
     );
-    return [
-      LayoutBuilder(
-        builder: (context, box) {
-          if (box.maxWidth < 900 || split < 0) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: all,
-            );
-          }
-          return Row(
+  }
+
+  Widget _device(AppLocalizations l, SyncStatus s, SyncDevice d) => Padding(
+    key: ValueKey('sync_device_${d.id}'),
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          d.platform == SyncService.platform
+              ? Icons.computer
+              : Icons.smartphone,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: all.sublist(0, split),
-                ),
+              Text(d.name, style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                [
+                  platformLabel(l, d.platform),
+                  if (d.me) l.thisDevice,
+                  if (d.admin) l.adminBadge,
+                  if (d.revoked) l.deviceRemoved,
+                ].join(' · '),
               ),
-              const SizedBox(width: 24),
-              Expanded(
-                flex: 2,
-                child: DesktopCard(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: all.sublist(split),
-                  ),
+              if (s.admin && !d.me && !d.revoked)
+                TextButton(
+                  key: ValueKey('sync_unlink_${d.id}'),
+                  onPressed: _busy || s.firstSync ? null : () => _unlink(d),
+                  child: Text(l.unlinkDevice),
                 ),
-              ),
             ],
-          );
-        },
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _deviceRegion(AppLocalizations l, SyncStatus s, SyncPresentation p) {
+    final roster = _devices ?? const <SyncDevice>[];
+    final revoked = roster.where((d) => d.revoked);
+    return DesktopCard(
+      key: const ValueKey('sync_devices_table'),
+      padding: const EdgeInsets.all(20),
+      title: l.linkedDevices,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final d in roster.where((d) => !d.revoked)) _device(l, s, d),
+          if (p.action != SyncAction.link &&
+              SyncPresentation.canAddPhone(s, _devices))
+            _action(
+              'sync_link',
+              l.linkDevice,
+              Icons.add_link,
+              s.block == SyncBlock.none &&
+                      !s.firstSync &&
+                      p.state != SyncState.paused
+                  ? _openLink
+                  : null,
+              primary: false,
+            ),
+          if (revoked.isNotEmpty)
+            ExpansionTile(
+              key: const ValueKey('sync_revoked_devices'),
+              title: Text(l.syncPreviousDevices),
+              children: [for (final d in revoked) _device(l, s, d)],
+            ),
+        ],
       ),
-    ];
+    );
+  }
+
+  Widget _history(AppLocalizations l) => ExpansionTile(
+    key: const ValueKey('sync_log_table'),
+    title: Text(l.syncLog),
+    leading: const Icon(Icons.history),
+    children: [
+      if (_log.isEmpty)
+        ListTile(
+          key: const ValueKey('sync_history_empty'),
+          title: Text(l.syncHistoryEmpty),
+        ),
+      for (final row in _log.take(30))
+        ExpansionTile(
+          title: Text(l.syncLogLine('${row['level']}', '${row['code']}')),
+          subtitle: Text(
+            FormatUtils.formatDateTime(
+              DateTime.tryParse('${row['at']}')?.toLocal(),
+            ),
+            textDirection: TextDirection.ltr,
+          ),
+          children: [
+            SelectableText('${row['code']}', textDirection: TextDirection.ltr),
+          ],
+        ),
+    ],
+  );
+
+  Widget _disclosure(String key, String title, String body) => ExpansionTile(
+    key: ValueKey(key),
+    title: Text(title),
+    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    children: [Text(body)],
+  );
+
+  Widget _more(AppLocalizations l, SyncStatus s, SyncPresentation p) =>
+      ExpansionTile(
+        key: const ValueKey('sync_more'),
+        title: Text(l.syncMoreOptions),
+        children: [
+          if (s.linked) ...[
+            if (p.action != SyncAction.resume)
+              ListTile(
+                key: const ValueKey('sync_pause'),
+                leading: const Icon(Icons.pause),
+                title: Text(l.syncPause),
+                onTap: _busy || s.firstSync || s.block != SyncBlock.none
+                    ? null
+                    : () => _run(_s.pause),
+              ),
+            if (p.state == SyncState.paused &&
+                s.error != null &&
+                p.issue != s.error)
+              _disclosure(
+                'sync_error_details',
+                l.syncViewDetails,
+                l.syncErrorText(s.error!),
+              ),
+            _history(l),
+          ],
+          if (p.action != SyncAction.help)
+            ListTile(
+              key: const ValueKey('sync_lan_help'),
+              leading: const Icon(Icons.wifi),
+              title: Text(l.firewallTitle),
+              onTap: () => showFirewallHelp(context),
+            ),
+          _disclosure('sync_privacy', l.syncPrivacyTitle, l.syncPrivacy),
+          if (s.linked)
+            _disclosure('sync_limits', l.syncLimitsTitle, l.syncLimits),
+          if (p.action != SyncAction.report)
+            if (s.linked)
+              ListTile(
+                key: const ValueKey('sync_diagnostics_tile'),
+                leading: const Icon(Icons.description_outlined),
+                title: Text(l.diagEntry),
+                onTap: _report,
+              )
+            else
+              TextButton.icon(
+                key: const ValueKey('sync_diagnostics_button'),
+                onPressed: _report,
+                icon: const Icon(Icons.description_outlined),
+                label: Text(l.diagEntry),
+              ),
+        ],
+      );
+
+  Widget _danger(AppLocalizations l, SyncStatus s) {
+    final error = Theme.of(context).colorScheme.error;
+    return ExpansionTile(
+      key: const ValueKey('sync_danger'),
+      title: Text(l.syncDangerTitle),
+      children: [
+        ListTile(
+          key: const ValueKey('sync_leave'),
+          leading: Icon(Icons.link_off, color: error),
+          title: Text(l.leaveGroup),
+          subtitle: Text(l.leaveExplain),
+          onTap: _busy || s.firstSync ? null : _leave,
+        ),
+        if (_safety?.isNotEmpty == true)
+          ListTile(
+            key: const ValueKey('sync_rollback'),
+            leading: Icon(Icons.restore, color: error),
+            title: Text(l.rollbackTitle),
+            subtitle: Text(l.rollbackExplain),
+            onTap: _busy || s.firstSync ? null : _rollback,
+          ),
+      ],
+    );
+  }
+
+  Widget _home(AppLocalizations l, SyncStatus s) {
+    final block = s.linked
+        ? s.block
+        : SyncGate.current(ownerOn: true, paused: false);
+    final p = SyncPresentation.resolve(
+      l,
+      s,
+      setupBlock: block,
+      setupError: _setupError,
+      missingSettings: AppOpsService.instance.getString('sync_enabled') == null,
+    );
+    final status = _statusCard(l, s, p, block);
+    return ResponsiveCenter(
+      maxWidth: s.linked ? 1200 : 680,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (s.linked)
+              LayoutBuilder(
+                builder: (context, box) {
+                  final devices = _deviceRegion(l, s, p);
+                  const gap = SizedBox(width: 24, height: 24);
+                  if (box.maxWidth < 900) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [status, gap, devices],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 3, child: status),
+                      gap,
+                      Expanded(flex: 2, child: devices),
+                    ],
+                  );
+                },
+              )
+            else
+              status,
+            if (!s.firstSync) ...[
+              const SizedBox(height: 24),
+              if (!s.linked)
+                _disclosure('sync_limits', l.syncLimitsTitle, l.syncLimits),
+              _more(l, s, p),
+              if (s.linked) ...[const SizedBox(height: 24), _danger(l, s)],
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -493,34 +735,15 @@ class _SyncScreenState extends State<SyncScreen> {
     final l = AppLocalizations.of(context);
     return ScreenAccessGate(
       screenType: SyncScreen,
-      child: Scaffold(
-        appBar: AppBar(title: Text(l.syncTitle)),
-        body: ResponsiveCenter(
-          maxWidth: 1200,
-          child: ValueListenableBuilder<SyncStatus>(
+      child: SyncControls(
+        child: Scaffold(
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          appBar: AppBar(title: Text(l.syncTitle)),
+          body: ValueListenableBuilder<SyncStatus>(
             valueListenable: _s.status,
-            builder: (context, s, _) => ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (_busy) const LinearProgressIndicator(),
-                ...(s.linked ? _linked(l, s) : _notLinked(l, s)),
-                if (!s.linked) ...[
-                  const SizedBox(height: 12),
-                  Text(l.syncPrivacy, style: Theme.of(context).textTheme.bodySmall),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      key: const ValueKey('sync_diagnostics_button'),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => SyncDiagnosticsScreen(service: _s)),
-                      ),
-                      icon: const Icon(Icons.bug_report_outlined),
-                      label: Text(l.diagEntry),
-                    ),
-                  ),
-                ],
-              ],
+            builder: (context, s, _) => ValueListenableBuilder<int>(
+              valueListenable: AppOpsService.instance.configRevision,
+              builder: (context, revision, child) => _home(l, s),
             ),
           ),
         ),
@@ -552,7 +775,9 @@ class _SyncConflictsScreenState extends State<SyncConflictsScreen> {
 
   Future<void> _load() async {
     final items = await _s.openConflicts();
-    if (mounted) setState(() => _items = items);
+    if (mounted) {
+      setState(() => _items = items);
+    }
   }
 
   static Map<String, Object?> _detail(Map<String, Object?> c) {
@@ -576,9 +801,13 @@ class _SyncConflictsScreenState extends State<SyncConflictsScreen> {
     final loser = d['loser'];
     if (loser is Map && loser['f'] is Map) {
       final n = (loser['f'] as Map)['document_number'];
-      if (n != null) return '$n';
+      if (n != null) {
+        return '$n';
+      }
     }
-    if (d['value'] != null) return '${d['value']}';
+    if (d['value'] != null) {
+      return '${d['value']}';
+    }
     final id = '${c['row_id']}';
     return id.length > 6 ? id.substring(0, 6) : id;
   }
@@ -596,7 +825,9 @@ class _SyncConflictsScreenState extends State<SyncConflictsScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
       await _load();
     }
   }
@@ -644,6 +875,9 @@ class _SyncConflictsScreenState extends State<SyncConflictsScreen> {
                                 spacing: 8,
                                 children: [
                                   OutlinedButton(
+                                    key: ValueKey(
+                                      'conflict_keep_${c['conflict_id']}',
+                                    ),
                                     onPressed: _busy
                                         ? null
                                         : () => _act(
@@ -656,6 +890,9 @@ class _SyncConflictsScreenState extends State<SyncConflictsScreen> {
                                   if (c['kind'] == 'concurrent_edit' ||
                                       c['kind'] == 'edit_after_delete')
                                     FilledButton(
+                                      key: ValueKey(
+                                        'conflict_reapply_${c['conflict_id']}',
+                                      ),
                                       onPressed: _busy
                                           ? null
                                           : () => _act(
