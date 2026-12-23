@@ -14,6 +14,7 @@ import '../services/app_ops_service.dart';
 import '../services/backup_encryption_service.dart';
 import '../services/backup_service.dart';
 import '../services/cloud/cloud_clients.dart';
+import '../services/activation_service.dart';
 import '../services/license_service.dart';
 import 'lan_discovery.dart';
 import 'sqlite_sync_store.dart';
@@ -527,6 +528,13 @@ class SyncService {
     if (!relayAvailable) return null;
     final installation = await LicenseService.instance.readInstallationKey();
     if (installation == null) return null;
+    // The relay checks the licence through the licence service with
+    // X-Installation-Key AND X-Hardware-Fingerprint. This app activates its
+    // licence with the hardware fingerprint, and a licence bound to hardware
+    // only matches the same fingerprint: without the header every licensed PC
+    // got 402 licence_required (hello, devices/add, sessions), so a phone it
+    // approved was never registered and got unknown_device.
+    final fingerprint = await ActivationService.deviceFingerprint();
     final base = Uri.parse(
       '${AppCloudConfig.apiBaseUrl}/api/v1/projects/${AppCloudConfig.activeProject}'
       '/envs/${AppCloudConfig.activeEnvironment}/apps/${AppCloudConfig.activeApp}/',
@@ -537,7 +545,7 @@ class SyncService {
       identity: _engine!.identity,
       group: group,
       installationKey: installation,
-      client: _http(),
+      client: fingerprint == null ? _http() : SyncHeaderClient(_http(), {'X-Hardware-Fingerprint': fingerprint}),
     );
   }
 
@@ -1040,4 +1048,21 @@ class _PcPeerService extends EnginePeerService {
     if (r.accepted > 0) owner.dataRevision.value++;
     return r;
   }
+}
+
+/// Adds fixed headers to every request of the relay client (it builds its
+/// own headers and has no hook for extra ones).
+class SyncHeaderClient extends http.BaseClient {
+  SyncHeaderClient(this._inner, this.headers);
+  final http.Client _inner;
+  final Map<String, String> headers;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    headers.forEach((k, v) => request.headers.putIfAbsent(k, () => v));
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
 }
