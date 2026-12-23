@@ -1,3 +1,6 @@
+@Timeout(Duration(seconds: 90))
+library;
+
 // Sync diagnostics report: redacted by construction. Secrets and personal
 // data are fed into every path; none may appear in the report.
 import 'dart:io';
@@ -210,8 +213,9 @@ void main() {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
         (call) async {
-          if (call.method == 'Clipboard.setData')
+          if (call.method == 'Clipboard.setData') {
             copied.add((call.arguments as Map)['text'] as String);
+          }
           return null;
         },
       );
@@ -229,16 +233,35 @@ void main() {
       );
       // Real I/O (database, roster) and the 2 s version lookup: wait for the
       // report instead of a fixed number of rounds (slower ARM64 runners).
-      for (var i = 0; i < 80 && find.byKey(const ValueKey('diag_report')).evaluate().isEmpty; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      final disclosure = find.byKey(const ValueKey('diag_show_report'));
+      final report = find.byKey(const ValueKey('diag_report'));
+      for (var i = 0; i < 80 && disclosure.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(find.byKey(const ValueKey('diag_report')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('diag_copy')));
+      expect(disclosure, findsOneWidget);
+      expect(report, findsNothing);
+      await tester.tap(disclosure);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(report, findsOneWidget);
+      final displayed = tester
+          .widget<SelectableText>(
+            find.descendant(of: report, matching: find.byType(SelectableText)),
+          )
+          .data;
+      final copy = find.byKey(const ValueKey('diag_copy'));
+      await tester.ensureVisible(copy);
+      await tester.tap(copy);
       await tester.pump();
       expect(copied, hasLength(1));
+      expect(copied.single, displayed);
       expectClean(copied.single, also: [s.engine!.deviceId]);
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull);
     });
   });

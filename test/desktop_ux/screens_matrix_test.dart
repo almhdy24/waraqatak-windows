@@ -1,3 +1,6 @@
+@Timeout(Duration(seconds: 90))
+library;
+
 // UX-2/UX-3: every main screen at the sizes in [uxSizes] and text
 // scale 1.0 / 1.25 / 1.5 lays out without overflow or exceptions. With
 // DESKTOP_CAPTURE set, PNGs land in build/ux for the CI artifact.
@@ -15,6 +18,7 @@ import 'package:warqatek/screens/settings_screen.dart';
 import 'package:warqatek/screens/sync/sync_screen.dart';
 
 import 'support.dart';
+import 'sync_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,7 +43,9 @@ void main() {
         _noError(tester, '');
         expect(find.byKey(const ValueKey('side_nav')), findsOneWidget);
         expect(find.byKey(const ValueKey('desktop_dashboard')), findsOneWidget);
-        if (scale == 1.0) await capture(tester, 'dashboard-${sizeTag(size)}');
+        if (scale == 1.0) {
+          await capture(tester, 'dashboard-${sizeTag(size)}');
+        }
         for (final (i, id) in [
           'documents',
           'customers',
@@ -59,7 +65,9 @@ void main() {
           await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
           await settle(tester, 4);
           _noError(tester, '$id $tag');
-          if (scale == 1.0) await capture(tester, '$id-${sizeTag(size)}');
+          if (scale == 1.0) {
+            await capture(tester, '$id-${sizeTag(size)}');
+          }
         }
         // Command palette.
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -68,7 +76,9 @@ void main() {
         await settle(tester, 3);
         expect(find.byKey(const ValueKey('command_palette')), findsOneWidget);
         _noError(tester, '');
-        if (scale == 1.0) await capture(tester, 'palette-${sizeTag(size)}');
+        if (scale == 1.0) {
+          await capture(tester, 'palette-${sizeTag(size)}');
+        }
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await settle(tester, 2);
         // Shortcut sheet.
@@ -76,7 +86,9 @@ void main() {
         await settle(tester, 3);
         expect(find.byKey(const ValueKey('shortcut_sheet')), findsOneWidget);
         _noError(tester, '');
-        if (scale == 1.0) await capture(tester, 'shortcuts-${sizeTag(size)}');
+        if (scale == 1.0) {
+          await capture(tester, 'shortcuts-${sizeTag(size)}');
+        }
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await settle(tester, 2);
         // New menu.
@@ -92,7 +104,9 @@ void main() {
         expect(find.byType(InvoiceScreen), findsOneWidget);
         expect(find.byKey(const ValueKey('side_nav')), findsOneWidget);
         _noError(tester, '');
-        if (scale == 1.0) await capture(tester, 'invoice-${sizeTag(size)}');
+        if (scale == 1.0) {
+          await capture(tester, 'invoice-${sizeTag(size)}');
+        }
         await tester.pumpWidget(const SizedBox());
         await settle(tester, 2);
       });
@@ -104,10 +118,46 @@ void main() {
           ('report-center', const ReportCenter() as Widget),
           ('settings-page', const SettingsScreen()),
           ('sync-home', const SyncScreen()),
+          (
+            'sync-connected',
+            SyncScreen(
+              key: const ValueKey('connected'),
+              service: ConnectedSyncFixture(),
+            ),
+          ),
         ]) {
           await pumpUx(tester, screen, size: size, scale: scale);
           _noError(tester, '$name $tag');
-          if (scale == 1.0) await capture(tester, '$name-${sizeTag(size)}');
+          if (name == 'sync-connected') {
+            final status = find.byKey(const ValueKey('sync_status_text'));
+            final devices = find.byKey(const ValueKey('sync_devices_table'));
+            expect(
+              find.byKey(const ValueKey('sync_device_peer')),
+              findsOneWidget,
+            );
+            expect(
+              find.byKey(const ValueKey('sync_conflicts_tile')),
+              findsNothing,
+            );
+            expect(
+              tester
+                  .widget<FilledButton>(find.byKey(const ValueKey('sync_now')))
+                  .onPressed,
+              isNotNull,
+            );
+            final headline = tester.getRect(status);
+            final roster = tester.getRect(devices);
+            // The home scroll view reserves 16dp on each side.
+            if (size.width - 32 >= 900) {
+              expect(headline.left, greaterThan(roster.right));
+              expect(headline.top, inInclusiveRange(roster.top, roster.bottom));
+            } else {
+              expect(headline.bottom, lessThan(roster.top));
+            }
+          }
+          if (scale == 1.0) {
+            await capture(tester, '$name-${sizeTag(size)}');
+          }
         }
         await tester.pumpWidget(const SizedBox());
         await settle(tester, 2);

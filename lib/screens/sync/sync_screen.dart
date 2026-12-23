@@ -682,6 +682,7 @@ class _SyncScreenState extends State<SyncScreen> {
     final p = SyncPresentation.resolve(
       l,
       s,
+      devices: _devices,
       setupBlock: block,
       setupError: _setupError,
       missingSettings: AppOpsService.instance.getString('sync_enabled') == null,

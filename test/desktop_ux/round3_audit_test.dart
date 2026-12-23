@@ -1,3 +1,6 @@
+@Timeout(Duration(seconds: 90))
+library;
+
 // UX round 3, step 1: reproduce on small laptop windows. Records (does not
 // fail on) overflow, exceptions, clipped top-bar text and sidebar entries a
 // user cannot reach, at the effective sizes of a 1366x768 laptop at 100%,
@@ -19,6 +22,7 @@ import 'package:warqatek/screens/sync/sync_screen.dart';
 import 'package:warqatek/sync/sync_service.dart';
 
 import 'support.dart';
+import 'sync_fixture.dart';
 
 /// (logical size, device pixel ratio): 1366x768 at 150% / 125% / 100%,
 /// 1280x720, 1920x1080.
@@ -52,7 +56,9 @@ void _errors(WidgetTester tester, String where) {
     _note('$where: EXCEPTION $first');
   }
   final over = overflowing(tester);
-  if (over.isNotEmpty) _note('$where: OVERFLOW $over');
+  if (over.isNotEmpty) {
+    _note('$where: OVERFLOW $over');
+  }
 }
 
 /// Text that was cut (ellipsis or clipped) inside [root].
@@ -112,7 +118,9 @@ void main() {
       final hidden = <String>[];
       for (final id in ids) {
         final r = tester.getRect(find.byKey(ValueKey(id)));
-        if (r.bottom > navBox.bottom || r.top < navBox.top) hidden.add(id);
+        if (r.bottom > navBox.bottom || r.top < navBox.top) {
+          hidden.add(id);
+        }
       }
       _note(
         'sidebar $tag: ${ids.length} built, ${hidden.length} below the fold'
@@ -179,6 +187,13 @@ void main() {
         ('report-center', const ReportCenter() as Widget),
         ('settings-page', const SettingsScreen()),
         ('sync-home', const SyncScreen()),
+        (
+          'sync-connected',
+          SyncScreen(
+            key: const ValueKey('connected'),
+            service: ConnectedSyncFixture(),
+          ),
+        ),
       ]) {
         await pumpUx(tester, screen, size: size, dpr: dpr);
         _errors(tester, '$name $tag');
