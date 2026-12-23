@@ -156,9 +156,11 @@ Future<void> pumpUx(
   Widget home, {
   Size size = const Size(1366, 768),
   double scale = 1.0,
+  double dpr = 1.0,
 }) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
+  // [size] is logical; a laptop at 150% scaling has dpr 1.5.
+  tester.view.physicalSize = size * dpr;
+  tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.reset);
   // Each case starts from a fresh workspace (no remembered section).
   SharedPreferences.setMockInitialValues({

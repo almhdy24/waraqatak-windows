@@ -1,7 +1,7 @@
 name: Windows
 on:
   push:
-    branches: [feat/windows-cloud, feat/windows-desktop-ux, feat/windows-startup-licence, feat/windows-installer, feat/windows-sync, feat/windows-desktop-ux2, feat/windows-multiarch-perf, feat/windows-interop, feat/windows-release]
+    branches: [feat/windows-cloud, feat/windows-desktop-ux, feat/windows-startup-licence, feat/windows-installer, feat/windows-sync, feat/windows-desktop-ux2, feat/windows-multiarch-perf, feat/windows-interop, feat/windows-release, feat/windows-desktop-ux3]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -127,6 +127,7 @@ jobs:
         if: matrix.task == 'ux'
         env:
           DESKTOP_CAPTURE: 1
+          R3_PREFIX: before
         # Every main screen at 1000x640, 1366x768, 1920x1080 and text scale
         # 1.0/1.25/1.5; PNGs go to the desktop-captures-ux artifact.
         run: flutter test --no-pub --reporter expanded --concurrency=1 --timeout 15m test/desktop_ux
@@ -274,7 +275,9 @@ jobs:
         continue-on-error: true
         with:
           name: desktop-captures-${{ matrix.task }}-${{ matrix.arch }}-${{ matrix.os }}
-          path: build/ux/*.png
+          path: |
+            build/ux/*.png
+            build/ux/*.txt
           if-no-files-found: ignore
       - name: Capture wizard pages when a desktop is available
         if: matrix.task == 'build'
