@@ -91,7 +91,7 @@ void main() {
     expect(r, contains('Conflicts: 1'));
     expect(r, contains('sync_enabled=true'));
     expect(r, contains('Protocol: 1'));
-    expect(r, contains('1.0.0-rc.2'));
+    expect(r, contains('1.0.0-rc.3'));
   });
 
   test('at most the last 50 events', () {

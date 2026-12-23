@@ -414,13 +414,16 @@ class SyncService {
       }
     }
     // Every 15 s: local changes go out a few seconds after they were made;
-    // otherwise a relay session every 2 minutes (contract 7).
+    // otherwise a relay session every 2 minutes (contract 7), or on every
+    // tick while the shop is busy (_isActive).
+    // Opening the app counts as activity: fresh data first.
+    if (_timer == null) _markActive();
     var ticks = 0;
     _timer ??= Timer.periodic(const Duration(seconds: 15), (_) async {
       ticks++;
       final db = await _db();
       final dirty = ((await db.rawQuery('SELECT COUNT(*) AS n FROM sync_dirty')).first['n'] as num?)?.toInt() ?? 0;
-      if (dirty > 0 || ticks % 8 == 0) _background(syncNow(quiet: true));
+      if (dirty > 0 || _isActive || ticks % 8 == 0) _background(syncNow(quiet: true));
     });
   }
 
@@ -467,9 +470,20 @@ class SyncService {
     _background(syncNow());
   }
 
+  /// Faster checks while the shop is busy (owner report: changes from the
+  /// other device arrived late). For [activeWindow] after a local change,
+  /// received data, a manual sync or opening the app, a session runs on
+  /// every 15 s tick instead of every 2 minutes. Requests stay bounded: an
+  /// idle shop costs what it did before.
+  static const activeWindow = Duration(minutes: 10);
+  DateTime? _activeUntil;
+  void _markActive() => _activeUntil = DateTime.now().add(activeWindow);
+  bool get _isActive => _activeUntil != null && DateTime.now().isBefore(_activeUntil!);
+
   /// A few seconds after local writes (contract 2.2).
   void localChange() {
     if (!isLinked) return;
+    _markActive();
     _sealDebounce?.cancel();
     _sealDebounce = Timer(const Duration(seconds: 5), () => _background(syncNow(quiet: true)));
   }
@@ -592,7 +606,10 @@ class SyncService {
   Future<void> syncNow({bool quiet = false}) async {
     final e = _engine;
     if (e == null || !e.isMember || _session) return;
-    if (!quiet) unawaited(AppOpsService.instance.syncRemoteConfig(force: true));
+    if (!quiet) {
+      _markActive();
+      unawaited(AppOpsService.instance.syncRemoteConfig(force: true));
+    }
     await refresh();
     if (status.value.block != SyncBlock.none) return;
     _session = true;
@@ -610,7 +627,10 @@ class SyncService {
         final upload = await _get(_kUpload) == '1';
         final result = await SyncSession(e, RelayChannel(c), uploadSnapshot: upload).run();
         if (result.snapshotUploaded) await _put(_kUpload, null);
-        if (result.applied > 0 || result.snapshotImported) dataRevision.value++;
+        if (result.applied > 0 || result.snapshotImported) {
+          dataRevision.value++;
+          _markActive();
+        }
         _relayOk = DateTime.now();
         await _put(_kLastSync, DateTime.now().toIso8601String());
       } else {

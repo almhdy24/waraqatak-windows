@@ -92,7 +92,10 @@ extension SyncStrings on AppLocalizations {
     'pairing_rejected' => _p('لم يتم الربط. أعد المحاولة برمز جديد.', 'Linking did not complete. Try again with a new code.'),
     'transport' || 'rate_limited' || 'busy' => _p('لا يوجد اتصال الآن. سنعيد المحاولة تلقائياً ولن تفقد شيئاً.', 'No connection right now. We retry automatically and nothing is lost.'),
     'cursor_expired' || 'snapshot_unavailable' || 'snapshot_key_missing' => _p('مضت مدة طويلة على آخر مزامنة لهذا الجهاز. ننتظر نسخة حديثة من جهازك الآخر؛ افتح ورقتك عليه.', 'This device was away a long time. Waiting for a fresh copy from your other device; open Waraqatak there.'),
-    'group_quota' || 'too_large' => _p('مساحة المزامنة على الخادم ممتلئة. تواصل مع الدعم.', 'The sync space on the server is full. Contact support.'),
+    'group_quota' => _p('مساحة المزامنة على الخادم ممتلئة. تواصل مع الدعم.', 'The sync space on the server is full. Contact support.'),
+    // A record, a copy of the data or a request above a size limit: not a
+    // full server. Usually fixed by an update; nothing is lost.
+    'too_large' => _p('بعض البيانات أكبر من الحجم المسموح للمزامنة، فبقيت على هذا الجهاز ولم تُفقد. حدّث التطبيق على الجهازين ثم أعد المحاولة.', 'Some data is larger than sync allows, so it stayed on this device and nothing was lost. Update the app on both devices, then try again.'),
     'verify_failed' => _p('وجدنا اختلافاً بين الأجهزة. لم نطبّق هذه التغييرات، وبقيت بياناتك كما هي. تواصل مع الدعم.', 'A difference between devices was found. Nothing was changed. Contact support.'),
     'needs_snapshot' => _p('ننتظر بيانات المحل من جهازك الآخر بعد الاستعادة.', 'Waiting for the shop data from your other device after the restore.'),
     'paid_mismatch' => _p('في بعض الفواتير يختلف المبلغ المدفوع عن مجموع الدفعات المسجّلة. افتح «فحص قاعدة البيانات» وأصلحها ثم شغّل المزامنة.', 'Some invoices have a paid amount that does not match their payments. Repair them in Database check first.'),

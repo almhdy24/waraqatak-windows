@@ -1127,7 +1127,7 @@ packages:
       path: "packages/waraqatak_sync"
       relative: true
     source: path
-    version: "1.0.0-rc.2"
+    version: "1.0.0-rc.3"
   web:
     dependency: transitive
     description:
