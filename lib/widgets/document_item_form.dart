@@ -812,15 +812,30 @@ class _DocumentItemFormState extends State<DocumentItemForm>
               Expanded(
                 flex: 5,
                 child: _selectedProductId == null
-                    ? ProductAutocompleteField(
-                        label: l10n.productName,
-                        controller: _effectiveProductNameController,
-                        onProductSelected: _onProductSelected,
-                        onTextChanged: (_) => widget.onChanged?.call(),
-                        onCreateNamed:
-                            AccessGuard.can(PermissionRegistry.productsManage)
-                            ? _createNamedProduct
-                            : null,
+                    ? Row(
+                        children: [
+                          Expanded(
+                            child: ProductAutocompleteField(
+                              label: l10n.productName,
+                              controller: _effectiveProductNameController,
+                              onProductSelected: _onProductSelected,
+                              onTextChanged: (_) => widget.onChanged?.call(),
+                              onCreateNamed:
+                                  AccessGuard.can(
+                                    PermissionRegistry.productsManage,
+                                  )
+                                  ? _createNamedProduct
+                                  : null,
+                            ),
+                          ),
+                          // UX-3: the barcode action stays in row mode.
+                          IconButton(
+                            key: const ValueKey('line_scan_barcode'),
+                            icon: const Icon(Icons.qr_code_scanner, size: 18),
+                            tooltip: l10n.scanBarcode,
+                            onPressed: () => _scanAndLookup(context),
+                          ),
+                        ],
                       )
                     : InputDecorator(
                         decoration: deco(l10n.productName).copyWith(

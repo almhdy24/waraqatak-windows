@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../desktop/desktop_density.dart';
 import 'responsive.dart';
@@ -19,7 +20,15 @@ class MasterDetailLayout extends StatelessWidget {
     required this.masterBuilder,
     required this.detail,
     required this.placeholder,
+    this.onClose,
+    this.closeTooltip,
   });
+
+  /// Closes the detail (UX-3): a slim bar with a close button above the
+  /// pane, and Esc while focus is inside it. Leave null when the detail
+  /// has its own close action.
+  final VoidCallback? onClose;
+  final String? closeTooltip;
 
   static const double listWidth = 380;
 
@@ -31,23 +40,67 @@ class MasterDetailLayout extends StatelessWidget {
         if (!twoPane) return masterBuilder(context, false);
         // UX-3: on small desktop windows the list takes the full width
         // until something is selected (no empty "select an item" pane).
-        if (detail == null && DesktopDensity.compactOf(context)) {
-          return masterBuilder(context, true);
-        }
+        // The list keeps the same place in the tree either way, so its
+        // search field and scroll position survive the switch.
+        final listOnly = detail == null && DesktopDensity.compactOf(context);
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: detail == null ? constraints.maxWidth - 282 : listWidth,
+              width: listOnly
+                  ? constraints.maxWidth
+                  : detail == null
+                  ? constraints.maxWidth - 282
+                  : listWidth,
               child: masterBuilder(context, true),
             ),
-            const VerticalDivider(width: 1),
-            Expanded(
-              child: KeyedSubtree(
-                key: const ValueKey('master_detail_pane'),
-                child: detail ?? placeholder,
+            if (!listOnly) ...[
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: KeyedSubtree(
+                  key: const ValueKey('master_detail_pane'),
+                  child: detail == null || onClose == null
+                      ? (detail ?? placeholder)
+                      : CallbackShortcuts(
+                          bindings: {
+                            const SingleActivator(LogicalKeyboardKey.escape):
+                                onClose!,
+                          },
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Container(
+                                height: 36,
+                                alignment: AlignmentDirectional.centerEnd,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.outlineVariant,
+                                    ),
+                                  ),
+                                ),
+                                child: IconButton(
+                                  key: const ValueKey('master_detail_close'),
+                                  tooltip: closeTooltip == null
+                                      ? 'Esc'
+                                      : '$closeTooltip (Esc)',
+                                  iconSize: 18,
+                                  onPressed: onClose,
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                              ),
+                              Expanded(child: detail!),
+                            ],
+                          ),
+                        ),
+                ),
               ),
-            ),
+            ],
           ],
         );
       },

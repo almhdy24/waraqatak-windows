@@ -208,54 +208,61 @@ class _SideNavState extends State<SideNav> {
                         color: DesktopTokens.borderOf(context),
                       ),
                       Expanded(
-                        child: FocusTraversalGroup(
-                          child: Shortcuts(
-                            shortcuts: const {
-                              SingleActivator(LogicalKeyboardKey.arrowDown):
-                                  NextFocusIntent(),
-                              SingleActivator(LogicalKeyboardKey.arrowUp):
-                                  PreviousFocusIntent(),
-                            },
-                            child: ValueListenableBuilder<Set<String>>(
-                              valueListenable: SideNavPrefs.folded,
-                              builder: (context, folded, _) => Scrollbar(
-                                controller: _scroll,
-                                thumbVisibility: true,
-                                child: ListView(
-                                  key: const ValueKey('side_nav_list'),
+                        // Keep the scrollbar clear of the resize grip on the
+                        // same edge.
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            end: collapsed ? 0 : 6,
+                          ),
+                          child: FocusTraversalGroup(
+                            child: Shortcuts(
+                              shortcuts: const {
+                                SingleActivator(LogicalKeyboardKey.arrowDown):
+                                    NextFocusIntent(),
+                                SingleActivator(LogicalKeyboardKey.arrowUp):
+                                    PreviousFocusIntent(),
+                              },
+                              child: ValueListenableBuilder<Set<String>>(
+                                valueListenable: SideNavPrefs.folded,
+                                builder: (context, folded, _) => Scrollbar(
                                   controller: _scroll,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
-                                  ),
-                                  children: [
-                                    for (final s in widget.sections)
-                                      if (collapsed)
-                                        _RailSection(
-                                          section: s,
-                                          currentId: widget.currentId,
-                                          onSelect: widget.onSelect,
-                                        )
-                                      else ...[
-                                        if (s.label != null)
-                                          _SectionHeader(
+                                  thumbVisibility: true,
+                                  child: ListView(
+                                    key: const ValueKey('side_nav_list'),
+                                    controller: _scroll,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 4,
+                                    ),
+                                    children: [
+                                      for (final s in widget.sections)
+                                        if (collapsed)
+                                          _RailSection(
                                             section: s,
-                                            folded: folded.contains(s.id),
-                                            holdsCurrent: s.entries.any(
-                                              (e) => e.id == widget.currentId,
+                                            currentId: widget.currentId,
+                                            onSelect: widget.onSelect,
+                                          )
+                                        else ...[
+                                          if (s.label != null)
+                                            _SectionHeader(
+                                              section: s,
+                                              folded: folded.contains(s.id),
+                                              holdsCurrent: s.entries.any(
+                                                (e) => e.id == widget.currentId,
+                                              ),
                                             ),
-                                          ),
-                                        if (s.label == null ||
-                                            !folded.contains(s.id))
-                                          for (final e in s.entries)
-                                            _NavItem(
-                                              entry: e,
-                                              selected:
-                                                  e.id == widget.currentId,
-                                              collapsed: false,
-                                              onTap: () => widget.onSelect(e),
-                                            ),
-                                      ],
-                                  ],
+                                          if (s.label == null ||
+                                              !folded.contains(s.id))
+                                            for (final e in s.entries)
+                                              _NavItem(
+                                                entry: e,
+                                                selected:
+                                                    e.id == widget.currentId,
+                                                collapsed: false,
+                                                onTap: () => widget.onSelect(e),
+                                              ),
+                                        ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

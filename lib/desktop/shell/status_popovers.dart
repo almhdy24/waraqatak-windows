@@ -14,7 +14,7 @@ import '../widgets/blocks.dart';
 
 /// Top-bar status button (UX-3): an icon with an optional short label that
 /// never clips (icon only when narrow), opening a details popover.
-class _StatusButton extends StatelessWidget {
+class _StatusButton extends StatefulWidget {
   const _StatusButton({
     super.key,
     required this.icon,
@@ -31,13 +31,23 @@ class _StatusButton extends StatelessWidget {
   final String tooltip;
   final ChipTone tone;
   final bool showLabel;
+
+  /// The popover body; [menu] closes it (before navigating away).
   final Widget Function(BuildContext context, MenuController menu) panel;
   final String? badge;
 
   @override
+  State<_StatusButton> createState() => _StatusButtonState();
+}
+
+class _StatusButtonState extends State<_StatusButton> {
+  final _menu = MenuController();
+
+  @override
   Widget build(BuildContext context) {
-    final c = StatusChip.colorFor(context, tone);
+    final c = StatusChip.colorFor(context, widget.tone);
     return MenuAnchor(
+      controller: _menu,
       alignmentOffset: const Offset(0, 6),
       menuChildren: [
         Builder(
@@ -45,21 +55,21 @@ class _StatusButton extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 360, minWidth: 260),
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: panel(context, MenuController()),
+              child: widget.panel(context, _menu),
             ),
           ),
         ),
       ],
       builder: (context, menu, _) {
         final iconW = Badge(
-          isLabelVisible: badge != null,
-          label: Text(badge ?? ''),
-          child: Icon(icon, size: 18, color: c),
+          isLabelVisible: widget.badge != null,
+          label: Text(widget.badge ?? ''),
+          child: Icon(widget.icon, size: 18, color: c),
         );
         void toggle() => menu.isOpen ? menu.close() : menu.open();
         return Tooltip(
-          message: tooltip,
-          child: showLabel
+          message: widget.tooltip,
+          child: widget.showLabel
               ? OutlinedButton(
                   onPressed: toggle,
                   style: OutlinedButton.styleFrom(
@@ -75,7 +85,7 @@ class _StatusButton extends StatelessWidget {
                       const SizedBox(width: 6),
                       // One line, never clipped mid-word: the whole label or
                       // (by the caller) the icon alone.
-                      Text(label, maxLines: 1, softWrap: false),
+                      Text(widget.label, maxLines: 1, softWrap: false),
                     ],
                   ),
                 )
@@ -113,10 +123,15 @@ class SyncStatusButton extends StatelessWidget {
         icon: icon,
         label: warn ? l.syncNeedsAttentionShort : text,
         tooltip: detail,
-        tone: warn ? ChipTone.danger : ChipTone.success,
+        // Attention is red, paused or offline amber, working green.
+        tone: warn
+            ? ChipTone.danger
+            : (s.link == SyncLink.paused || s.link == SyncLink.offline)
+            ? ChipTone.warning
+            : ChipTone.success,
         showLabel: showLabel,
         badge: s.conflicts > 0 ? '${s.conflicts}' : null,
-        panel: (context, _) => Column(
+        panel: (context, menu) => Column(
           key: const ValueKey('sync_status_panel'),
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -151,7 +166,10 @@ class SyncStatusButton extends StatelessWidget {
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: FilledButton(
-                onPressed: () => onOpen(const SyncHomeRoute()),
+                onPressed: () {
+                  menu.close();
+                  onOpen(const SyncHomeRoute());
+                },
                 child: Text(l.syncCardOpen),
               ),
             ),
@@ -183,10 +201,19 @@ class _LicenceStatusButtonState extends State<LicenceStatusButton> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final service = LicenseService.instance;
+    // Any state that limits the app is a warning, even after a successful
+    // check (never a green "verified" for an expired or revoked licence).
     final problem =
         service.connectionFailure != null ||
         service.clockRollback ||
-        service.state == DesktopAccess.offlineExpired;
+        const {
+          DesktopAccess.offlineExpired,
+          DesktopAccess.expired,
+          DesktopAccess.revoked,
+          DesktopAccess.trialExpired,
+          DesktopAccess.unreachable,
+          DesktopAccess.clockError,
+        }.contains(service.state);
     final checked = service.lastCheck != null;
     // Nothing to report and nothing to check: stay out of the way.
     if (!problem && !checked) return const SizedBox.shrink();
@@ -197,7 +224,7 @@ class _LicenceStatusButtonState extends State<LicenceStatusButton> {
       tooltip: problem ? l.licenceNeedsCheck : l.licenseScreenTitle,
       tone: problem ? ChipTone.warning : ChipTone.success,
       showLabel: widget.showLabel && problem,
-      panel: (context, _) => Column(
+      panel: (context, menu) => Column(
         key: const ValueKey('licence_status_panel'),
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -216,7 +243,10 @@ class _LicenceStatusButtonState extends State<LicenceStatusButton> {
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: OutlinedButton(
-              onPressed: () => widget.onOpen(const LicenseScreen()),
+              onPressed: () {
+                menu.close();
+                widget.onOpen(const LicenseScreen());
+              },
               child: Text(l.licenseScreenTitle),
             ),
           ),

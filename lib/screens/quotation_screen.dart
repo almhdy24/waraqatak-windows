@@ -398,6 +398,15 @@ class _QuotationScreenState extends State<QuotationScreen> {
                 ),
               ),
         body: DocumentEditorLayout(
+          pinned: EditorTotalLine(
+            label: l10n.total,
+            amount: AppAmountText(
+              amount: totals.total,
+              currencySymbol: _business?.currencySymbol ?? '',
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
           formKey: _formKey,
           documentType: 'quotation',
           onSave: () {

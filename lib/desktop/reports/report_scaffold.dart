@@ -974,7 +974,22 @@ class ReportScaffoldState extends State<ReportScaffold> {
     // UX-3: on short windows (911x512) the chart gives way to the table.
     return LayoutBuilder(
       builder: (context, box) {
-        if (box.maxHeight < 360) return table;
+        if (box.maxHeight < 360) {
+          // The chart is on but does not fit: say so instead of a toggle
+          // that seems to do nothing.
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: NoticeBar(
+                  key: const ValueKey('report_chart_no_room'),
+                  message: l.rptChartNeedsRoom,
+                ),
+              ),
+              Expanded(child: table),
+            ],
+          );
+        }
         return Column(
           children: [
             SizedBox(

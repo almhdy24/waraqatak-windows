@@ -201,6 +201,10 @@ extension DesktopStrings on AppLocalizations {
       _p('المزامنة: تحتاج انتباهك', 'Sync: needs attention');
   String get licenceNeedsCheck =>
       _p('تعذّر التحقق من الترخيص', 'Licence not verified');
+  String get rptChartNeedsRoom => _p(
+    'الرسم البياني يحتاج نافذة أطول. كبّر النافذة أو أخفِ الرسم.',
+    'The chart needs a taller window. Enlarge the window or hide the chart.',
+  );
   String get densityTitle => _p('كثافة العرض', 'Display density');
   String get densityAuto =>
       _p('تلقائي حسب حجم النافذة', 'Automatic by window size');

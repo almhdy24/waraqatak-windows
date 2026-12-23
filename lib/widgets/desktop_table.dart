@@ -21,7 +21,12 @@ class DesktopTable<T> extends StatelessWidget {
     this.rowBadge,
     this.storageKey,
     this.numeric = const {},
+    this.onOpenInTab,
   });
+
+  /// Ctrl+click, middle-click and the row menu open the row in a new
+  /// workspace tab (UX-3).
+  final void Function(T row)? onOpenInTab;
   final List<T> rows;
   final List<String> labels;
   final List<(Object, String)> Function(T) values;
@@ -54,6 +59,7 @@ class DesktopTable<T> extends StatelessWidget {
         ),
     ],
     onOpen: (r) => actions(r).values.first(),
+    onOpenInTab: onOpenInTab,
     actions: actions,
     compact: compact,
     onSort: onSort,

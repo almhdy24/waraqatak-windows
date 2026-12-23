@@ -297,8 +297,10 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
                       ),
                     )
                   else ...[
+                    // Narrow: today's figures and the commands first, then
+                    // the recent documents.
+                    for (final c in aside) ...[c, SizedBox(height: gap)],
                     _recentCard(context, l),
-                    for (final c in aside) ...[SizedBox(height: gap), c],
                   ],
                   if (status.isNotEmpty) ...[
                     SizedBox(height: gap),

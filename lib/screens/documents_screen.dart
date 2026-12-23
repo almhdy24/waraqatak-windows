@@ -20,6 +20,7 @@ import '../widgets/master_detail_layout.dart';
 import '../widgets/new_document_sheet.dart';
 import '../widgets/status_badge.dart';
 import 'document_detail_screen.dart';
+import 'main_shell.dart';
 import '../widgets/responsive.dart';
 import 'orders_screen.dart';
 
@@ -467,6 +468,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     return DesktopTable<Document>(
       rows: docs,
       storageKey: 'documents',
+      onOpenInTab: MainShell.openViewTab == null
+          ? null
+          : (d) => MainShell.openViewTab!(
+              d.documentNumber,
+              Icons.description_outlined,
+              DocumentDetailScreen(documentId: d.id!),
+            ),
       numeric: const {3},
       rowBadge: (ctx, d) => SyncConflictMarks.badge(ctx, d.id),
       labels: [

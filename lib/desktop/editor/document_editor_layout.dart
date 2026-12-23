@@ -92,7 +92,12 @@ class DocumentEditorLayout extends StatefulWidget {
     required this.onSave,
     this.onAddLine,
     this.onPaste,
+    this.pinned,
   });
+
+  /// Always visible above the save buttons in two-pane mode (UX-3: the
+  /// grand total, so nobody saves without seeing the final amount).
+  final Widget? pinned;
 
   final GlobalKey<FormState> formKey;
 
@@ -319,6 +324,13 @@ class _DocumentEditorLayoutState extends State<DocumentEditorLayout> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
+                                  if (widget.pinned != null) ...[
+                                    KeyedSubtree(
+                                      key: const ValueKey('editor_pinned'),
+                                      child: widget.pinned!,
+                                    ),
+                                    const SizedBox(height: 8),
+                                  ],
                                   Wrap(
                                     alignment: WrapAlignment.end,
                                     spacing: 8,
@@ -423,4 +435,21 @@ class EditorLinesHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The grand total line pinned above the save buttons.
+class EditorTotalLine extends StatelessWidget {
+  const EditorTotalLine({super.key, required this.label, required this.amount});
+  final String label;
+  final Widget amount;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(label, style: Theme.of(context).textTheme.titleSmall),
+      ),
+      amount,
+    ],
+  );
 }

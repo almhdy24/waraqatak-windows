@@ -153,14 +153,27 @@ abstract final class DesktopTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: common(cs.onPrimary).copyWith(
           elevation: const WidgetStatePropertyAll(0),
-          backgroundColor: WidgetStatePropertyAll(cs.primary),
-          foregroundColor: WidgetStatePropertyAll(cs.onPrimary),
+          // Disabled buttons must look disabled (no fixed colours).
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (st) => st.contains(WidgetState.disabled)
+                ? cs.onSurface.withValues(alpha: 0.12)
+                : cs.primary,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (st) => st.contains(WidgetState.disabled)
+                ? cs.onSurface.withValues(alpha: 0.38)
+                : cs.onPrimary,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: common(cs.primary, border: BorderSide(color: cs.outline))
             .copyWith(
-              foregroundColor: WidgetStatePropertyAll(cs.primary),
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (st) => st.contains(WidgetState.disabled)
+                    ? cs.onSurface.withValues(alpha: 0.38)
+                    : cs.primary,
+              ),
               backgroundColor: WidgetStatePropertyAll(cs.surface),
             ),
       ),

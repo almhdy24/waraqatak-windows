@@ -558,6 +558,15 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                 ),
               ),
         body: DocumentEditorLayout(
+          pinned: EditorTotalLine(
+            label: l10n.total,
+            amount: AppAmountText(
+              amount: total,
+              currencySymbol: _business?.currencySymbol ?? '',
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
+          ),
           formKey: _formKey,
           documentType: 'invoice',
           onSave: () {

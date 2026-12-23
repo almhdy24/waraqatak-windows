@@ -442,6 +442,27 @@ class DesktopNavigationState extends State<DesktopNavigation> {
                   showLabel: statusLabel,
                 ),
               ],
+              // Narrow: the shift and the operator stay visible as icons.
+              if (!roomy && widget.shiftOpen)
+                Tooltip(
+                  message: l.shiftOpen,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Icon(
+                      Icons.lock_open_rounded,
+                      size: 18,
+                      color: StatusChip.colorFor(context, ChipTone.success),
+                    ),
+                  ),
+                ),
+              if (!roomy && user != null)
+                Tooltip(
+                  message: user.displayName,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    child: Icon(Icons.person_outline, size: 18),
+                  ),
+                ),
               if (roomy && widget.shiftOpen)
                 const Padding(
                   padding: EdgeInsetsDirectional.only(end: 4),

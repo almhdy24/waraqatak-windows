@@ -476,8 +476,12 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final rows = _rows;
     const checkW = 44.0;
+    // UX-3: a narrow column of its own for the hover row-menu button, so it
+    // never covers a value.
+    const menuW = 32.0;
     final fixed =
         (widget.selectable ? checkW : 0) +
+        menuW +
         _widths.skip(1).fold<double>(0, (s, w) => s + w);
     // The first column takes the free space; the table scrolls sideways only
     // when the columns cannot fit.
@@ -578,6 +582,7 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
                 ],
               ),
             ),
+          const SizedBox(width: menuW),
         ],
       ),
     );
@@ -601,6 +606,7 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
         onEnter: (_) => _hover.value = i,
         onExit: (_) {
           if (_hover.value == i) _hover.value = null;
+          _hoverColumn = null;
         },
         child: ValueListenableBuilder<int?>(
           valueListenable: _hover,
@@ -644,102 +650,103 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
               setState(() => _current = i);
               _menu(r, e.globalPosition, column: _hoverColumn);
             },
-            child: Stack(
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    if (widget.selectable)
-                      SizedBox(
-                        width: checkW,
-                        child: Checkbox(
-                          value: checked,
-                          onChanged: (_) => _toggle(r),
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.compact,
-                        ),
+                if (widget.selectable)
+                  MouseRegion(
+                    onEnter: (_) => _hoverColumn = null,
+                    child: SizedBox(
+                      width: checkW,
+                      child: Checkbox(
+                        value: checked,
+                        onChanged: (_) => _toggle(r),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
                       ),
-                    for (final (j, c) in widget.columns.indexed)
-                      MouseRegion(
-                        onEnter: (_) => _hoverColumn = j,
-                        child: SizedBox(
-                          width: widths[j],
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: Row(
-                              mainAxisAlignment: c.numeric
-                                  ? MainAxisAlignment.end
-                                  : MainAxisAlignment.start,
-                              children: [
-                                if (j == 0 && badge != null) ...[
-                                  badge,
-                                  const SizedBox(width: 6),
-                                ],
-                                Flexible(
-                                  child:
-                                      c.cell?.call(ctx, r) ??
-                                      Tooltip(
-                                        message: c.text(r),
-                                        waitDuration: const Duration(
-                                          milliseconds: 700,
-                                        ),
-                                        child: Text(
-                                          c.text(r),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: c.numeric
-                                              ? TextAlign.end
-                                              : TextAlign.start,
-                                          style: DesktopTokens.tableText(ctx),
-                                        ),
-                                      ),
-                                ),
-                              ],
+                    ),
+                  ),
+                for (final (j, c) in widget.columns.indexed)
+                  MouseRegion(
+                    onEnter: (_) => _hoverColumn = j,
+                    child: SizedBox(
+                      width: widths[j],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          mainAxisAlignment: c.numeric
+                              ? MainAxisAlignment.end
+                              : MainAxisAlignment.start,
+                          children: [
+                            if (j == 0 && badge != null) ...[
+                              badge,
+                              const SizedBox(width: 6),
+                            ],
+                            Flexible(
+                              child:
+                                  c.cell?.call(ctx, r) ??
+                                  Tooltip(
+                                    message: c.text(r),
+                                    waitDuration: const Duration(
+                                      milliseconds: 700,
+                                    ),
+                                    child: Text(
+                                      c.text(r),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: c.numeric
+                                          ? TextAlign.end
+                                          : TextAlign.start,
+                                      style: DesktopTokens.tableText(ctx),
+                                    ),
+                                  ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
-                  ],
-                ),
-                // Row actions revealed on hover (the same right-click menu).
-                PositionedDirectional(
-                  end: 4,
-                  top: 0,
-                  bottom: 0,
-                  child: ValueListenableBuilder<int?>(
-                    valueListenable: _hover,
-                    builder: (ctx, hovered, _) => hovered != i
-                        ? const SizedBox.shrink()
-                        : Center(
-                            child: IconButton(
-                              key: ValueKey('table_row_menu_$i'),
-                              tooltip: l.rowMenu,
-                              iconSize: 18,
-                              style: IconButton.styleFrom(
-                                minimumSize: const Size(26, 26),
-                                backgroundColor: cs.surface,
-                                side: BorderSide(
-                                  color: DesktopTokens.borderOf(ctx),
+                    ),
+                  ),
+                // Row actions revealed on hover (the same right-click
+                // menu), in their own column.
+                MouseRegion(
+                  onEnter: (_) => _hoverColumn = null,
+                  child: SizedBox(
+                    width: menuW,
+                    child: ValueListenableBuilder<int?>(
+                      valueListenable: _hover,
+                      builder: (ctx, hovered, _) => hovered != i
+                          ? const SizedBox.shrink()
+                          : Center(
+                              child: IconButton(
+                                key: ValueKey('table_row_menu_$i'),
+                                tooltip: l.rowMenu,
+                                iconSize: 18,
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(26, 26),
+                                  backgroundColor: cs.surface,
+                                  side: BorderSide(
+                                    color: DesktopTokens.borderOf(ctx),
+                                  ),
                                 ),
-                              ),
-                              onPressed: () {
-                                final b = ctx.findRenderObject() as RenderBox?;
-                                setState(() => _current = i);
-                                _menu(
-                                  r,
-                                  b == null
-                                      ? Offset.zero
-                                      : b.localToGlobal(
-                                          Offset(
-                                            b.size.width / 2,
-                                            b.size.height,
+                                onPressed: () {
+                                  final b =
+                                      ctx.findRenderObject() as RenderBox?;
+                                  setState(() => _current = i);
+                                  _menu(
+                                    r,
+                                    b == null
+                                        ? Offset.zero
+                                        : b.localToGlobal(
+                                            Offset(
+                                              b.size.width / 2,
+                                              b.size.height,
+                                            ),
                                           ),
-                                        ),
-                                );
-                              },
-                              icon: const Icon(Icons.more_horiz_rounded),
+                                  );
+                                },
+                                icon: const Icon(Icons.more_horiz_rounded),
+                              ),
                             ),
-                          ),
+                    ),
                   ),
                 ),
               ],

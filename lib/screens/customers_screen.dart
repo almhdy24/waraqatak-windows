@@ -276,6 +276,8 @@ class _CustomersScreenState extends State<CustomersScreen>
                   contact: _selected!,
                   onChanged: _load,
                 ),
+          onClose: () => setState(() => _selected = null),
+          closeTooltip: MaterialLocalizations.of(context).closeButtonTooltip,
           placeholder: AppEmptyState(
             icon: Icons.people_alt_outlined,
             title: l10n.selectContactToView,

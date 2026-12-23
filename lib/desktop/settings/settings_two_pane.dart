@@ -87,6 +87,9 @@ class _SettingsTwoPaneState extends State<SettingsTwoPane> {
   final _search = TextEditingController();
   int _selected = 0;
 
+  /// The user clicked a category while searching: show that one only.
+  bool _picked = false;
+
   @override
   void dispose() {
     _search.dispose();
@@ -110,7 +113,9 @@ class _SettingsTwoPaneState extends State<SettingsTwoPane> {
     final l = AppLocalizations.of(context);
     return LayoutBuilder(
       builder: (context, box) {
-        if (box.maxWidth < 900) {
+        // UX-3: two panes down to 760 px (911x512 windows keep search and
+        // categories).
+        if (box.maxWidth < 760) {
           return ResponsiveCenter(
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
@@ -140,7 +145,7 @@ class _SettingsTwoPaneState extends State<SettingsTwoPane> {
           // "All settings": the first group (profile, licence) and every
           // section, as the one-column list.
           body = widget.children;
-        } else if (q.isNotEmpty) {
+        } else if (q.isNotEmpty && !(_picked && selected > 0)) {
           body = [
             for (final i in matches) ...[
               SettingsSectionTitle(sections[i].title),
@@ -158,7 +163,7 @@ class _SettingsTwoPaneState extends State<SettingsTwoPane> {
           children: [
             Container(
               key: const ValueKey('settings_categories'),
-              width: 260,
+              width: box.maxWidth < 1000 ? 200 : 260,
               decoration: BoxDecoration(
                 border: BorderDirectional(
                   end: BorderSide(color: DesktopTokens.borderOf(context)),
@@ -172,7 +177,7 @@ class _SettingsTwoPaneState extends State<SettingsTwoPane> {
                     child: TextField(
                       key: const ValueKey('settings_search'),
                       controller: _search,
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (_) => setState(() => _picked = false),
                       decoration: InputDecoration(
                         hintText: l.settingsSearch,
                         prefixIcon: const Icon(Icons.search_rounded),
@@ -195,7 +200,10 @@ class _SettingsTwoPaneState extends State<SettingsTwoPane> {
                               child: InkWell(
                                 key: ValueKey('settings_cat_$i'),
                                 borderRadius: DesktopTokens.br,
-                                onTap: () => setState(() => _selected = i),
+                                onTap: () => setState(() {
+                                  _selected = i;
+                                  _picked = true;
+                                }),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
