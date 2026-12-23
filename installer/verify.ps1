@@ -56,6 +56,9 @@ function Remove-TestInstallation([bool]$Erase) {
   foreach ($link in $links) { if (Test-Path $link) { throw 'Shortcut left behind' } }
   if ((Get-ItemProperty -Path $runKey -ErrorAction SilentlyContinue).Waraqatak) { throw 'Startup value left behind' }
   if ($Erase) {
+    # The data tree is removed at usPostUninstall, after the program folder,
+    # by the uninstaller copy running from a temp folder: wait for it too.
+    for ($j=0; $j -lt 40 -and (Test-Path $data); $j++) { Start-Sleep -Milliseconds 500 }
     if (Test-Path $data) { throw 'Explicit cleanup failed' }
   } elseif ((Get-Content $marker) -ne 'preserve') { throw 'User data lost' }
 }

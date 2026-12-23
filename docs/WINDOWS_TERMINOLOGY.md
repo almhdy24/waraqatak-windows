@@ -472,6 +472,7 @@ Changed: the shortcut sheet line for F1 reads «مركز المساعدة» (`he
 | `navHideSection` | إخفاء عناصر القسم | Hide section items |
 | `syncNeedsAttentionShort` | المزامنة: تحتاج انتباهك | Sync: needs attention |
 | `licenceNeedsCheck` | تعذّر التحقق من الترخيص | Licence not verified |
+| `rptChartNeedsRoom` | الرسم البياني يحتاج نافذة أطول. كبّر النافذة أو أخفِ الرسم. | The chart needs a taller window. Enlarge the window or hide the chart. |
 | `densityTitle` | كثافة العرض | Display density |
 | `densityAuto` | تلقائي حسب حجم النافذة | Automatic by window size |
 | `densityComfortableMode` | مريحة | Comfortable |

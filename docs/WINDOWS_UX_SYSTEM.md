@@ -202,3 +202,22 @@ There are no translucent, blurred or gradient surfaces. `test/desktop_ux/round3_
 - Work areas under 1280x760 logical always start maximized.
 - `WM_DPICHANGED` and `WM_DISPLAYCHANGE` re-clamp the window.
 - Unit tests in `windows/runner/test/window_placement_test.cpp` run in CI (x64 build jobs).
+
+### Round 3 follow-ups (after the deep review)
+
+- **Document editors** (invoice, purchase, quotation):
+  - Two panes from 900 px. On small windows the lines stay table rows, using narrower quantity, price and total columns (72, 100 and 96 px) and 12 px padding.
+  - The grand total is pinned above Save.
+  - The date is one row: a date button plus «اليوم» / «أمس».
+  - The barcode scan button sits beside the product field in row mode.
+- **Lists with a detail pane:**
+  - On compact windows the list takes the full width until an item is selected. The list keeps its place in the widget tree, so its search text and scroll position survive.
+  - The customer detail has a close bar and closes with Esc.
+  - Documents open in a new tab with Ctrl+click, middle-click or «فتح في تبويب جديد».
+- **Tables:** the hover row-menu button has a 32 px column of its own.
+- **Settings:** two panes (search and categories) from 760 px. While searching, a clicked category is shown alone.
+- **Reports:** on windows too short for the chart, a notice («الرسم البياني يحتاج نافذة أطول…») replaces it and the table keeps the height.
+- **Status colours in the top bar:**
+  - Sync: red when it needs attention, amber when paused or offline, green when working.
+  - Licence: amber for any state that limits the app.
+- **Disabled buttons** use the Material disabled colours.
