@@ -82,7 +82,7 @@ class _ConnectionCheckPageState extends State<ConnectionCheckPage> {
       }
     }
     try {
-      add(l.versionTitle,'${AppConstants.appVersion} / 2.4.0');
+      add(l.versionTitle,'${AppConstants.appVersion} / 2.4.1');
       await step(l.prefixTitle,() async {
         final hash = await ActivationService.deviceFingerprint();
         if (hash == null || hash.length < 8) throw const CloudFailure(CloudIssue.storage);
