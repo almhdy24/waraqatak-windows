@@ -21,7 +21,7 @@ Future<Map<String, Object?>> totals() async {
   Future<Object?> one(String sql) async =>
       (await db.rawQuery(sql)).first.values.first;
   return {
-    'business': await one('SELECT name FROM business LIMIT 1'),
+    'business': await one('SELECT name FROM businesses LIMIT 1'),
     'documents': await one('SELECT COUNT(*) FROM documents'),
     'contacts': await one('SELECT COUNT(*) FROM contacts'),
     'products': await one('SELECT COUNT(*) FROM products'),
