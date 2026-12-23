@@ -498,3 +498,28 @@ Moved, not reworded:
 | `displayReset` | استعادة الإعدادات الافتراضية | Restore defaults |
 | `keyZoomIn` | تكبير الواجهة أو تصغيرها | Larger or smaller interface |
 | `keyZoomReset` | حجم الواجهة الافتراضي | Default interface size |
+
+## Language review (December 2026)
+
+These strings changed after an Arabic language review (Codex, xhigh). The English is unchanged.
+
+| Key | Before | After |
+|---|---|---|
+| `syncStatusAttention`, `syncNeedsAttentionShort` | المزامنة تحتاج انتباهك | المزامنة تحتاج إلى متابعة |
+| `syncStatusSyncing` | جارٍ المزامنة… | المزامنة جارية… |
+| `syncFirstProgress` | …حتى ينتهي؛ يمكنك متابعة العمل بعدها. | …حتى يكتمل التجهيز، ثم تابع عملك. |
+| `syncBlockText(serviceOff)` | تعمل كالمعتاد… ولن تفقد شيئاً | يمكنك مواصلة العمل… كالمعتاد، وبياناتك محفوظة |
+| `syncBlockText(licenceNeeded)` | المزامنة تحتاج ترخيصاً فعّالاً أو تجربة سارية. | تتطلب المزامنة ترخيصاً سارياً أو فترة تجريبية سارية. |
+| `syncErrorText(sync_disabled)` | …متوقفة من الخدمة الآن | أوقفت الخدمة المزامنة عبر الإنترنت مؤقتاً |
+| `syncErrorText(cursor_expired…)` | هذا الجهاز كان بعيداً لفترة طويلة | مضت مدة طويلة على آخر مزامنة لهذا الجهاز |
+| `syncErrorText(verify_failed)` | أوقفنا التطبيق على هذه الدفعة ولم يتغير شيء | لم نطبّق هذه التغييرات، وبقيت بياناتك كما هي |
+| `syncErrorText(paid_mismatch)` | بعض الفواتير مدفوعها لا يطابق سجل الدفعات | في بعض الفواتير يختلف المبلغ المدفوع عن مجموع الدفعات المسجّلة |
+| `syncErrorText(no_safety_backup)` | …محفوظة من قبل المزامنة | …حُفظت قبل بدء المزامنة |
+| `linkExpiresIn` | ينتهي الرمز خلال N ثانية | يبقى على انتهاء الرمز: N ث |
+| `joinReplaceNote` | …ثم نستبدلها ببيانات المحل من الهاتف | …ثم تحلّ بيانات المحل الواردة من الهاتف محلّ البيانات الحالية على الكمبيوتر |
+| `conflictKeep` | إبقاء الحالية | إبقاء النسخة الحالية |
+| `rollbackTitle` | العودة إلى النسخة قبل المزامنة | استعادة النسخة الاحتياطية السابقة للمزامنة |
+| `firewallSteps` | هل تسمح لـ ورقتك… / إذا ضغطت | هل تسمح لتطبيق ورقتك… / إذا نقرت |
+| `rptChartNeedsRoom` | الرسم البياني يحتاج نافذة أطول… | زِد ارتفاع النافذة لعرض الرسم البياني، أو أخفِ الرسم. |
+| `densityAuto` | تلقائي حسب حجم النافذة | تلقائية حسب حجم النافذة |
+| `densityHint` | المضغوطة تعرض… | يعرض الوضع المضغوط… |

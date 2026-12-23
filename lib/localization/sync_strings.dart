@@ -33,7 +33,7 @@ extension SyncStrings on AppLocalizations {
     'Your data travels encrypted between your own devices. The Elmahdi Cloud server passes the encrypted messages on and cannot read them. Passwords, the licence key and printer settings are never sent.',
   );
   String get syncFirstProgress => _p(
-    'نجهّز بياناتك للمزامنة لأول مرة. اترك البرنامج مفتوحاً حتى ينتهي؛ يمكنك متابعة العمل بعدها.',
+    'نجهّز بياناتك للمزامنة لأول مرة. اترك البرنامج مفتوحاً حتى يكتمل التجهيز، ثم تابع عملك.',
     'Preparing your data for the first sync. Keep the app open until it finishes; you can continue working afterwards.',
   );
   String get syncImportingNote => _p(
@@ -46,8 +46,8 @@ extension SyncStrings on AppLocalizations {
   String get syncStatusInternet => _p('متصل عبر الإنترنت', 'Connected over the internet');
   String get syncStatusOffline => _p('غير متصل الآن', 'Offline');
   String get syncStatusPaused => _p('المزامنة متوقفة مؤقتاً', 'Sync paused');
-  String get syncStatusSyncing => _p('جارٍ المزامنة…', 'Syncing…');
-  String get syncStatusAttention => _p('المزامنة تحتاج انتباهك', 'Sync needs attention');
+  String get syncStatusSyncing => _p('المزامنة جارية…', 'Syncing…');
+  String get syncStatusAttention => _p('المزامنة تحتاج إلى متابعة', 'Sync needs attention');
   String get syncNever => _p('لم تتم مزامنة بعد', 'Not synced yet');
   String syncLastAt(String when) => _p('آخر مزامنة: $when', 'Last sync: $when');
   String get syncWaitingPhone => _p(
@@ -59,7 +59,7 @@ extension SyncStrings on AppLocalizations {
     SyncBlock.none => '',
     SyncBlock.ownerOff => _p('المزامنة غير مفعّلة على هذا الكمبيوتر.', 'Sync is not turned on for this PC.'),
     SyncBlock.serviceOff => _p(
-      'أوقفت الخدمة المزامنة مؤقتاً. تعمل كالمعتاد على هذا الكمبيوتر ولن تفقد شيئاً، وستُستأنف المزامنة تلقائياً.',
+      'أوقفت الخدمة المزامنة مؤقتاً. يمكنك مواصلة العمل على هذا الكمبيوتر كالمعتاد، وبياناتك محفوظة، وستُستأنف المزامنة تلقائياً.',
       'The service has paused sync. Keep working as usual, nothing is lost, and sync resumes by itself.',
     ),
     SyncBlock.updateRequired => _p(
@@ -67,7 +67,7 @@ extension SyncStrings on AppLocalizations {
       'Update Waraqatak to the latest version to sync again. Your data is safe.',
     ),
     SyncBlock.licenceNeeded => _p(
-      'المزامنة تحتاج ترخيصاً فعّالاً أو تجربة سارية.',
+      'تتطلب المزامنة ترخيصاً سارياً أو فترة تجريبية سارية.',
       'Sync needs an active licence or trial.',
     ),
     SyncBlock.licenceNeedsInternet => _p(
@@ -81,8 +81,8 @@ extension SyncStrings on AppLocalizations {
   String syncErrorText(String code) => switch (code) {
     'clock_skew' => _p('تاريخ أو وقت الكمبيوتر غير صحيح. صحّح التاريخ والوقت والمنطقة الزمنية ثم أعد المحاولة.', 'The PC date or time is wrong. Fix date, time and time zone, then retry.'),
     'protocol_mismatch' || 'schema_mismatch' => _p('أحد الجهازين يحتاج تحديث ورقتك إلى آخر إصدار.', 'One of the devices needs the latest Waraqatak update.'),
-    'sync_disabled' || 'relay_disabled' => _p('المزامنة عبر الإنترنت متوقفة من الخدمة الآن. المزامنة عبر الواي فاي تعمل إن كانت متاحة.', 'Internet sync is paused by the service. Wi-Fi sync still works when available.'),
-    'licence_required' || 'hello_required' => _p('تعذّر التحقق من الترخيص. اتصل بالإنترنت وتأكد أن ترخيصك ساري ثم أعد المحاولة.', 'The licence could not be confirmed. Connect to the internet, check your licence, then retry.'),
+    'sync_disabled' || 'relay_disabled' => _p('أوقفت الخدمة المزامنة عبر الإنترنت مؤقتاً. المزامنة عبر الواي فاي تعمل إن كانت متاحة.', 'Internet sync is paused by the service. Wi-Fi sync still works when available.'),
+    'licence_required' || 'hello_required' => _p('تعذّر التحقق من الترخيص. اتصل بالإنترنت وتأكّد من أن ترخيصك ساري المفعول، ثم أعد المحاولة.', 'The licence could not be confirmed. Connect to the internet, check your licence, then retry.'),
     'device_revoked' => _p('أُلغي ربط هذا الجهاز. بياناتك باقية عليه، ويمكنك ربطه من جديد.', 'This device was unlinked. Its data stays here and you can link it again.'),
     'unknown_device' => _p('الخادم لا يعرف هذا الجهاز بعد. افتح ورقتك على الهاتف الذي ربطته ليكمل التسجيل.', 'The server does not know this device yet. Open Waraqatak on the linking phone to finish.'),
     'device_cap' => _p('وصلت للحد الأقصى: كمبيوتر واحد وثلاثة هواتف. ألغِ ربط جهاز قديم أولاً.', 'Device limit reached: one PC and three mobile devices. Unlink an old device first.'),
@@ -91,15 +91,15 @@ extension SyncStrings on AppLocalizations {
     'qr_invalid' => _p('نص الربط غير صحيح. انسخه من الهاتف كاملاً كما هو.', 'The link text is not valid. Copy it completely from the phone.'),
     'pairing_rejected' => _p('لم يتم الربط. أعد المحاولة برمز جديد.', 'Linking did not complete. Try again with a new code.'),
     'transport' || 'rate_limited' || 'busy' => _p('لا يوجد اتصال الآن. سنعيد المحاولة تلقائياً ولن تفقد شيئاً.', 'No connection right now. We retry automatically and nothing is lost.'),
-    'cursor_expired' || 'snapshot_unavailable' || 'snapshot_key_missing' => _p('هذا الجهاز كان بعيداً لفترة طويلة. ننتظر نسخة حديثة من جهازك الآخر؛ افتح ورقتك عليه.', 'This device was away a long time. Waiting for a fresh copy from your other device; open Waraqatak there.'),
+    'cursor_expired' || 'snapshot_unavailable' || 'snapshot_key_missing' => _p('مضت مدة طويلة على آخر مزامنة لهذا الجهاز. ننتظر نسخة حديثة من جهازك الآخر؛ افتح ورقتك عليه.', 'This device was away a long time. Waiting for a fresh copy from your other device; open Waraqatak there.'),
     'group_quota' || 'too_large' => _p('مساحة المزامنة على الخادم ممتلئة. تواصل مع الدعم.', 'The sync space on the server is full. Contact support.'),
-    'verify_failed' => _p('وجدنا اختلافاً بين الأجهزة. أوقفنا التطبيق على هذه الدفعة ولم يتغير شيء. تواصل مع الدعم.', 'A difference between devices was found. Nothing was changed. Contact support.'),
+    'verify_failed' => _p('وجدنا اختلافاً بين الأجهزة. لم نطبّق هذه التغييرات، وبقيت بياناتك كما هي. تواصل مع الدعم.', 'A difference between devices was found. Nothing was changed. Contact support.'),
     'needs_snapshot' => _p('ننتظر بيانات المحل من جهازك الآخر بعد الاستعادة.', 'Waiting for the shop data from your other device after the restore.'),
-    'paid_mismatch' => _p('بعض الفواتير مدفوعها لا يطابق سجل الدفعات. افتح «فحص قاعدة البيانات» وأصلحها ثم شغّل المزامنة.', 'Some invoices have a paid amount that does not match their payments. Repair them in Database check first.'),
+    'paid_mismatch' => _p('في بعض الفواتير يختلف المبلغ المدفوع عن مجموع الدفعات المسجّلة. افتح «فحص قاعدة البيانات» وأصلحها ثم شغّل المزامنة.', 'Some invoices have a paid amount that does not match their payments. Repair them in Database check first.'),
     'lan_bind_failed' => _p('تعذّر فتح منفذ الشبكة المحلية. افتح «مساعدة جدار الحماية» أو استخدم المزامنة عبر الإنترنت.', 'The local network port could not be opened. Open the firewall help or use internet sync.'),
     'leave_offline' => _p('ألغيت المزامنة على هذا الكمبيوتر دون اتصال. سيُبلَّغ الجهاز الآخر عند الاتصال.', 'Sync was turned off on this PC while offline. The other device is told when online.'),
     'seal_before_restore' => _p('حُفظت تغييراتك غير المرسلة قبل الاستعادة لتُرسل لاحقاً.', 'Your unsent changes were kept before the restore and will be sent later.'),
-    'no_safety_backup' => _p('لا توجد نسخة احتياطية محفوظة من قبل المزامنة.', 'No backup from before sync is available.'),
+    'no_safety_backup' => _p('لا توجد نسخة احتياطية حُفظت قبل بدء المزامنة.', 'No backup from before sync is available.'),
     'secret_storage' => _p('تعذّر حفظ مفاتيح الأمان في ويندوز. أعد تشغيل الكمبيوتر ثم حاول مرة أخرى.', 'Windows could not store the security keys. Restart the PC and try again.'),
     _ => _p('تعذّرت المزامنة الآن. سنعيد المحاولة تلقائياً، وبياناتك محفوظة.', 'Sync failed for now. We retry automatically and your data is safe.'),
   };
@@ -108,7 +108,7 @@ extension SyncStrings on AppLocalizations {
   String get linkStep1 => _p('١. على الهاتف افتح ورقتك ← الإعدادات ← ربط جهاز.', '1. On the phone open Waraqatak, Settings, Link a device.');
   String get linkStep2 => _p('٢. امسح هذا الرمز بالهاتف.', '2. Scan this code with the phone.');
   String get linkStep3 => _p('٣. تأكد أن الرقم المكوّن من ٦ خانات هو نفسه على الجهازين ثم انقر «موافقة».', '3. Check both screens show the same 6 digits, then press Approve.');
-  String linkExpiresIn(int seconds) => _p('ينتهي الرمز خلال $seconds ثانية', 'Code expires in $seconds s');
+  String linkExpiresIn(int seconds) => _p('يبقى على انتهاء الرمز: $seconds ث', 'Code expires in $seconds s');
   String get linkNewCode => _p('رمز جديد', 'New code');
   String get linkCodeExpired => _p('انتهت صلاحية الرمز.', 'The code expired.');
   String get linkWaitingScan => _p('في انتظار مسح الرمز…', 'Waiting for the scan…');
@@ -140,7 +140,7 @@ extension SyncStrings on AppLocalizations {
   String get joinConfirm => _p('نعم، الرقم نفسه', 'Yes, same number');
   String get joinMismatch => _p('لا، الرقم مختلف', 'No, different number');
   String get joinReplaceNote => _p(
-    'سنحفظ نسخة احتياطية من بيانات هذا الكمبيوتر، ثم نستبدلها ببيانات المحل من الهاتف.',
+    'سنحفظ نسخة احتياطية من بيانات الكمبيوتر أولاً، ثم تحلّ بيانات المحل الواردة من الهاتف محلّ البيانات الحالية على الكمبيوتر.',
     'We back up this PC first, then replace its data with the shop data from the phone.',
   );
   String get joinDone => _p('تم الربط واستلام البيانات.', 'Linked and data received.');
@@ -176,7 +176,7 @@ extension SyncStrings on AppLocalizations {
     'The same document was edited on two devices before they synced. Both versions are kept: the newest is shown, the other is here. Amounts are never merged automatically.',
   );
   String conflictDocument(String number) => _p('المستند $number', 'Document $number');
-  String get conflictKeep => _p('إبقاء الحالية', 'Keep current');
+  String get conflictKeep => _p('إبقاء النسخة الحالية', 'Keep current');
   String get conflictReapply => _p('اعتماد النسخة الأخرى كتعديل جديد', 'Re-apply the other copy as a new edit');
   String get conflictKindEdit => _p('عُدّل على جهازين', 'Edited on two devices');
   String get conflictKindAfterDelete => _p('عُدّل بعد حذفه', 'Edited after it was deleted');
@@ -185,15 +185,15 @@ extension SyncStrings on AppLocalizations {
   String get conflictKindOther => _p('تغيير لم يُطبّق', 'Change not applied');
 
   // ---------------------------------------------------- safety, firewall
-  String get rollbackTitle => _p('العودة إلى النسخة قبل المزامنة', 'Go back to the copy before sync');
+  String get rollbackTitle => _p('استعادة النسخة الاحتياطية السابقة للمزامنة', 'Go back to the copy before sync');
   String get rollbackExplain => _p(
     'يخرج هذا الكمبيوتر من المزامنة ويستعيد النسخة الاحتياطية المحفوظة قبل أول مزامنة. التغييرات التي وصلت من الأجهزة الأخرى تبقى عليها.',
     'This PC leaves sync and restores the backup saved before the first sync. Changes from other devices stay on them.',
   );
   String get firewallTitle => _p('إذا لم يجد الهاتف الكمبيوتر', 'If the phone cannot find the PC');
   String get firewallSteps => _p(
-    'عند أول تشغيل للمزامنة يسأل ويندوز: «هل تسمح لـ ورقتك بالوصول إلى الشبكة؟». اختر «شبكات خاصة» وانقر «السماح بالوصول». '
-        'إذا ضغطت «إلغاء» بالخطأ: افتح «جدار حماية Windows Defender» ← «السماح لتطبيق عبر جدار الحماية» ← فعّل «ورقتك» في عمود «خاص». '
+    'عند أول تشغيل للمزامنة يسأل ويندوز: «هل تسمح لتطبيق ورقتك بالوصول إلى الشبكة؟». اختر «شبكات خاصة» وانقر «السماح بالوصول». '
+        'إذا نقرت «إلغاء» بالخطأ: افتح «جدار حماية Windows Defender» ← «السماح لتطبيق عبر جدار الحماية» ← فعّل «ورقتك» في عمود «خاص». '
         'تأكد أن الهاتف والكمبيوتر على نفس شبكة الواي فاي، وأن شبكة الكمبيوتر مضبوطة كـ«خاصة». إن لم ينجح ذلك ستعمل المزامنة عبر الإنترنت.',
     'The first time, Windows asks whether Waraqatak may access the network. Choose "Private networks" and press "Allow access". '
         'If you pressed Cancel: open Windows Defender Firewall, "Allow an app through firewall", and tick Waraqatak under "Private". '

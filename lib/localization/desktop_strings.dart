@@ -198,11 +198,11 @@ extension DesktopStrings on AppLocalizations {
   String get navShowSection => _p('إظهار عناصر القسم', 'Show section items');
   String get navHideSection => _p('إخفاء عناصر القسم', 'Hide section items');
   String get syncNeedsAttentionShort =>
-      _p('المزامنة: تحتاج انتباهك', 'Sync: needs attention');
+      _p('المزامنة تحتاج إلى متابعة', 'Sync: needs attention');
   String get licenceNeedsCheck =>
       _p('تعذّر التحقق من الترخيص', 'Licence not verified');
   String get rptChartNeedsRoom => _p(
-    'الرسم البياني يحتاج نافذة أطول. كبّر النافذة أو أخفِ الرسم.',
+    'زِد ارتفاع النافذة لعرض الرسم البياني، أو أخفِ الرسم.',
     'The chart needs a taller window. Enlarge the window or hide the chart.',
   );
   String get displayTitle => _p('العرض', 'Display');
@@ -232,11 +232,11 @@ extension DesktopStrings on AppLocalizations {
       _p('حجم الواجهة الافتراضي', 'Default interface size');
   String get densityTitle => _p('كثافة العرض', 'Display density');
   String get densityAuto =>
-      _p('تلقائي حسب حجم النافذة', 'Automatic by window size');
+      _p('تلقائية حسب حجم النافذة', 'Automatic by window size');
   String get densityComfortableMode => _p('مريحة', 'Comfortable');
   String get densityCompactMode => _p('مضغوطة', 'Compact');
   String get densityHint => _p(
-    'المضغوطة تعرض صفوفاً وعناصر أكثر على الشاشات الصغيرة.',
+    'يعرض الوضع المضغوط صفوفاً وعناصر أكثر على الشاشات الصغيرة.',
     'Compact fits more rows and items on small screens.',
   );
 }
