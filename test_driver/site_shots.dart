@@ -12,6 +12,7 @@
 // (target lib/main.dart) never compiles it, and it refuses to start in a
 // release or profile build. test/guards/site_screenshots_guard_test.dart
 // proves lib/ never imports it and never turns the Pro override on.
+import 'package:warqatek/desktop/desktop_theme.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -25,7 +26,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart' show sqfliteFfiInit, databaseFactoryFfi;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart'
+    show sqfliteFfiInit, databaseFactoryFfi;
 import 'package:warqatek/core/theme_mode_scope.dart';
 import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/localization/app_localizations.dart';
@@ -94,15 +96,24 @@ Future<String> _handle(String m) async {
       case 'restoredb':
         // arg: {"name": "...db", "base64": "...", "ids": {...}}
         final m = (jsonDecode(arg) as Map).cast<String, dynamic>();
-        await _openDatabase(m['name'] as String, base64Decode(m['base64'] as String));
+        await _openDatabase(
+          m['name'] as String,
+          base64Decode(m['base64'] as String),
+        );
         DemoShop.enablePro();
         await AnalyticsService.instance.markFirstRunNoticeShown();
         await _shop!.attach((m['ids'] as Map).cast<String, dynamic>());
         // The Android seed turned multi-user on (staff screen), so a fresh start is
         // locked: sign in as the demo owner, as the shop owner would.
         if (SessionManager.instance.isMultiUserEnabled) {
-          final owner = await AuthService.instance.authenticateWithPassword('owner', 'Demo-Owner-2026');
-          SessionManager.instance.setSession(owner, await PermissionService.instance.getEffectivePermissions(owner));
+          final owner = await AuthService.instance.authenticateWithPassword(
+            'owner',
+            'Demo-Owner-2026',
+          );
+          SessionManager.instance.setSession(
+            owner,
+            await PermissionService.instance.getEffectivePermissions(owner),
+          );
         }
         return 'ok ${_shop!.products.length} products';
       case 'init':
@@ -116,7 +127,10 @@ Future<String> _handle(String m) async {
       case 'day':
         return 'ok ${await _shop!.seedDay(int.parse(arg))} events';
       case 'verify':
-        return jsonEncode({'mismatches': await _shop!.verify(_expected!), 'ids': _shop!.ids()});
+        return jsonEncode({
+          'mismatches': await _shop!.verify(_expected!),
+          'ids': _shop!.ids(),
+        });
       case 'staff':
         await _staff();
         return 'ok';
@@ -124,21 +138,28 @@ Future<String> _handle(String m) async {
         // The seeded database itself, so the Windows build can open the same shop.
         await DatabaseHelper.instance.closeDatabase();
         final dir = await getDatabasesPath();
-        final f = Directory(dir).listSync().whereType<File>().firstWhere((f) => f.path.endsWith('.db'));
+        final f = Directory(dir).listSync().whereType<File>().firstWhere(
+          (f) => f.path.endsWith('.db'),
+        );
         final bytes = f.readAsBytesSync();
         await DatabaseHelper.instance.database;
-        return jsonEncode({'name': p.basename(f.path), 'base64': base64Encode(bytes)});
+        return jsonEncode({
+          'name': p.basename(f.path),
+          'base64': base64Encode(bytes),
+        });
       case 'show':
         final w = await _build(arg);
         // Not awaited: the future completes only when the route is popped.
-        unawaited(SessionManager.navigatorKey.currentState!.pushAndRemoveUntil(
-          PageRouteBuilder<void>(
-            pageBuilder: (_, __, ___) => w,
-            transitionDuration: Duration.zero,
-            reverseTransitionDuration: Duration.zero,
+        unawaited(
+          SessionManager.navigatorKey.currentState!.pushAndRemoveUntil(
+            PageRouteBuilder<void>(
+              pageBuilder: (_, __, ___) => w,
+              transitionDuration: Duration.zero,
+              reverseTransitionDuration: Duration.zero,
+            ),
+            (_) => false,
           ),
-          (_) => false,
-        ));
+        );
         await Future<void>.delayed(const Duration(milliseconds: 2500));
         return 'ok';
       default:
@@ -187,8 +208,15 @@ Future<void> _staff() async {
   final db = await DatabaseHelper.instance.database;
   final s = (_shop!.json['staff'] as List).cast<Map<String, dynamic>>().first;
   // Demo credentials for a fictional shop on a throwaway emulator.
-  await AuthService.instance.setPassword(AccessDao.ownerUserId, 'Demo-Owner-2026', executor: db);
-  await RecoveryService.instance.saveRecoveryCode('DEMO-0000-0000-0000', executor: db);
+  await AuthService.instance.setPassword(
+    AccessDao.ownerUserId,
+    'Demo-Owner-2026',
+    executor: db,
+  );
+  await RecoveryService.instance.saveRecoveryCode(
+    'DEMO-0000-0000-0000',
+    executor: db,
+  );
   await SessionManager.instance.setMultiUserEnabled(true);
   await AccessAdminService.instance.createUser(
     username: s['username'] as String,
@@ -207,7 +235,9 @@ int _doc(String ref) => (_shop!.ids()['docs'] as Map)[ref] as int;
 DateRangeFilter _period() {
   final pr = (_expected!['period'] as Map).cast<String, dynamic>();
   return DateRangeFilter.custom(
-      DateTime.parse(pr['from'] as String), DateTime.parse(pr['to'] as String));
+    DateTime.parse(pr['from'] as String),
+    DateTime.parse(pr['to'] as String),
+  );
 }
 
 Future<void> _lastTab(int i) async {
@@ -238,11 +268,23 @@ Future<Widget> _build(String name) async {
     case 'report_center':
       return const ReportCenter();
     case 'trial_balance':
-      return ReportPage(spec: desktopReports(AppLocalizations('ar')).firstWhere((r) => r.id == 'trial_balance'));
+      return ReportPage(
+        spec: desktopReports(
+          AppLocalizations('ar'),
+        ).firstWhere((r) => r.id == 'trial_balance'),
+      );
     case 'sales_by_item':
-      return ReportPage(spec: desktopReports(AppLocalizations('ar')).firstWhere((r) => r.id == 'sales_by_product'));
+      return ReportPage(
+        spec: desktopReports(
+          AppLocalizations('ar'),
+        ).firstWhere((r) => r.id == 'sales_by_product'),
+      );
     case 'aging':
-      return ReportPage(spec: desktopReports(AppLocalizations('ar')).firstWhere((r) => r.id == 'aging_customers'));
+      return ReportPage(
+        spec: desktopReports(
+          AppLocalizations('ar'),
+        ).firstWhere((r) => r.id == 'aging_customers'),
+      );
     case 'sync':
       return const SyncScreen();
     case 'sync_diagnostics':
@@ -259,7 +301,9 @@ Future<Widget> _build(String name) async {
       final bytes = await PdfService.generateDocumentPdf(
         doc: doc,
         business: (await db.getFirstBusiness())!,
-        contact: doc.contactId == null ? null : await db.getContactById(doc.contactId!),
+        contact: doc.contactId == null
+            ? null
+            : await db.getContactById(doc.contactId!),
         items: await db.getDocumentItems(id),
         l10n: AppLocalizations('ar'),
         paperSize: PaperSize.a4,
@@ -310,25 +354,28 @@ class _ShotHost extends StatelessWidget {
           themeMode: ThemeMode.light,
           onChangeThemeMode: (_) async {},
           child: MaterialApp(
-              navigatorKey: SessionManager.navigatorKey,
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.lightTheme,
-              darkTheme: AppTheme.darkTheme,
-              themeMode: ThemeMode.light,
-              locale: const Locale('ar'),
-              supportedLocales: const [Locale('ar'), Locale('en')],
-              localizationsDelegates: const [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              // Same insets as the app's own builder (lib/main.dart _SystemInsets).
-              builder: (context, child) => ColoredBox(
+            navigatorKey: SessionManager.navigatorKey,
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeMode.light,
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar'), Locale('en')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            // The app's own desktop frame (lib/main.dart builder): density,
+            // desktop theme, clamped text scale, desktop scrolling.
+            builder: (context, child) => DesktopFrame(
+              child: ColoredBox(
                 color: Theme.of(context).colorScheme.surface,
                 child: SafeArea(top: false, child: child!),
               ),
-              home: const ColoredBox(color: Colors.white),
             ),
+            home: const ColoredBox(color: Colors.white),
+          ),
         ),
       ),
     );
