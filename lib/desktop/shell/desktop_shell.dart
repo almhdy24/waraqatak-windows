@@ -8,7 +8,7 @@ import '../../services/access/session_manager.dart';
 import '../../services/app_ops_service.dart';
 import '../../widgets/new_document_sheet.dart';
 import '../../widgets/pro_upgrade_sheet.dart';
-import '../../widgets/sync_widgets.dart';
+import '../desktop_density.dart';
 import '../desktop_tokens.dart';
 import '../widgets/blocks.dart';
 import '../widgets/page_header.dart';
@@ -19,6 +19,7 @@ import 'command_palette.dart';
 import 'nav_model.dart';
 import 'shortcut_sheet.dart';
 import 'side_nav.dart';
+import 'status_popovers.dart';
 
 /// Counts the windows open in the content area.
 class ContentDepthObserver extends NavigatorObserver with ChangeNotifier {
@@ -146,6 +147,17 @@ class DesktopNavigation extends StatefulWidget {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_prefKey, collapsed.value!);
+    } catch (_) {
+      // Not remembered this time.
+    }
+  }
+
+  /// Back to the automatic rail below 1100 px (forgets the pinned state).
+  static Future<void> resetAuto() async {
+    collapsed.value = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_prefKey);
     } catch (_) {
       // Not remembered this time.
     }
@@ -310,6 +322,7 @@ class DesktopNavigationState extends State<DesktopNavigation> {
                 collapsed: collapsed,
                 onSelect: _entry,
                 onToggle: DesktopNavigation.toggleCollapsed,
+                onAuto: DesktopNavigation.resetAuto,
                 footer: BackupFooter(
                   collapsed: collapsed,
                   openSettings: () => widget.onSelect(ShellTab.settings),
@@ -344,8 +357,8 @@ class DesktopNavigationState extends State<DesktopNavigation> {
     final cs = Theme.of(context).colorScheme;
     return Container(
       key: const ValueKey('top_bar'),
-      height: DesktopTokens.topBar,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      height: DensityMetrics.of(context).topBar,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: cs.surface,
         border: Border(
@@ -355,8 +368,13 @@ class DesktopNavigationState extends State<DesktopNavigation> {
       child: LayoutBuilder(
         builder: (context, box) {
           final w = box.maxWidth;
+          // UX-3: labels with shortcut hints while they fit, icons with
+          // tooltips when narrow. Nothing is clipped mid-word.
           final roomy = w >= 900;
           final tight = w < 640;
+          final invoiceLabel = w >= 760;
+          final saleLabel = w >= 860;
+          final statusLabel = w >= 1040;
           final session = SessionManager.instance;
           final user = session.isMultiUserEnabled ? session.currentUser : null;
           return Row(
@@ -364,7 +382,7 @@ class DesktopNavigationState extends State<DesktopNavigation> {
               Flexible(
                 flex: 3,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
+                  constraints: const BoxConstraints(maxWidth: 360),
                   child: tight
                       ? IconButton(
                           tooltip: withShortcut(l.searchOrJump, 'Ctrl+K'),
@@ -379,12 +397,15 @@ class DesktopNavigationState extends State<DesktopNavigation> {
                 _newButton(context, l, showHint: roomy, iconOnly: tight),
               if (widget.onInvoice != null) ...[
                 const SizedBox(width: 4),
-                roomy
-                    ? TextButton.icon(
-                        key: const ValueKey('top_new_invoice'),
-                        onPressed: widget.onInvoice,
-                        icon: const Icon(Icons.receipt_long),
-                        label: Text('${l.invoice}  F2'),
+                invoiceLabel
+                    ? Tooltip(
+                        message: withShortcut(l.createInvoice, 'F2'),
+                        child: TextButton.icon(
+                          key: const ValueKey('top_new_invoice'),
+                          onPressed: widget.onInvoice,
+                          icon: const Icon(Icons.receipt_long),
+                          label: _LabelWithKey(l.invoice, 'F2'),
+                        ),
                       )
                     : IconButton(
                         key: const ValueKey('top_new_invoice'),
@@ -394,14 +415,33 @@ class DesktopNavigationState extends State<DesktopNavigation> {
                       ),
               ],
               if (widget.onSale != null)
-                IconButton(
-                  tooltip: withShortcut(l.posQuickSale, 'F4'),
-                  onPressed: widget.onSale,
-                  icon: const Icon(Icons.point_of_sale),
-                ),
+                saleLabel
+                    ? Tooltip(
+                        message: withShortcut(l.posQuickSale, 'F4'),
+                        child: TextButton.icon(
+                          key: const ValueKey('top_quick_sale'),
+                          onPressed: widget.onSale,
+                          icon: const Icon(Icons.point_of_sale),
+                          label: _LabelWithKey(l.posQuickSale, 'F4'),
+                        ),
+                      )
+                    : IconButton(
+                        key: const ValueKey('top_quick_sale'),
+                        tooltip: withShortcut(l.posQuickSale, 'F4'),
+                        onPressed: widget.onSale,
+                        icon: const Icon(Icons.point_of_sale),
+                      ),
               const Spacer(),
-              if (widget.onOpen != null)
-                Flexible(child: SyncStatusChip(onOpen: widget.onOpen!)),
+              if (widget.onOpen != null) ...[
+                SyncStatusButton(
+                  onOpen: widget.onOpen!,
+                  showLabel: statusLabel,
+                ),
+                LicenceStatusButton(
+                  onOpen: widget.onOpen!,
+                  showLabel: statusLabel,
+                ),
+              ],
               if (roomy && widget.shiftOpen)
                 const Padding(
                   padding: EdgeInsetsDirectional.only(end: 4),
@@ -412,9 +452,12 @@ class DesktopNavigationState extends State<DesktopNavigation> {
                   padding: const EdgeInsetsDirectional.only(end: 4),
                   child: Tooltip(
                     message: user.displayName,
-                    child: StatusChip(
-                      label: user.displayName,
-                      icon: Icons.person_outline,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 140),
+                      child: StatusChip(
+                        label: user.displayName,
+                        icon: Icons.person_outline,
+                      ),
                     ),
                   ),
                 ),
@@ -506,6 +549,23 @@ class DesktopNavigationState extends State<DesktopNavigation> {
   }
 }
 
+/// A button label with its shortcut, for example «فاتورة  F2».
+class _LabelWithKey extends StatelessWidget {
+  const _LabelWithKey(this.label, this.keys);
+  final String label;
+  final String keys;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(label, maxLines: 1, softWrap: false),
+      const SizedBox(width: 6),
+      ShortcutHint(keys),
+    ],
+  );
+}
+
 class _SearchBox extends StatelessWidget {
   const _SearchBox({required this.onTap});
   final VoidCallback onTap;
@@ -528,7 +588,7 @@ class _SearchBox extends StatelessWidget {
           borderRadius: DesktopTokens.br,
           onTap: onTap,
           child: SizedBox(
-            height: 36,
+            height: DensityMetrics.of(context).control,
             child: Row(
               children: [
                 const SizedBox(width: 10),

@@ -1,11 +1,13 @@
 #include "win32_window.h"
 
 #include <algorithm>
+#include <vector>
 
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
 #include "resource.h"
+#include "window_placement.h"
 
 namespace {
 
@@ -32,6 +34,30 @@ constexpr const wchar_t kGetPreferredBrightnessRegValue[] = L"AppsUseLightTheme"
 static int g_active_window_count = 0;
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
+
+// Work areas of the connected monitors, primary first (UX-3).
+std::vector<placement::Box> MonitorWorkAreas() {
+  std::vector<placement::Box> works;
+  EnumDisplayMonitors(
+      nullptr, nullptr,
+      [](HMONITOR monitor, HDC, LPRECT, LPARAM data) -> BOOL {
+        MONITORINFO info{};
+        info.cbSize = sizeof(info);
+        if (GetMonitorInfoW(monitor, &info)) {
+          auto list = reinterpret_cast<std::vector<placement::Box>*>(data);
+          const placement::Box box{info.rcWork.left, info.rcWork.top,
+                                   info.rcWork.right, info.rcWork.bottom};
+          if (info.dwFlags & MONITORINFOF_PRIMARY) {
+            list->insert(list->begin(), box);
+          } else {
+            list->push_back(box);
+          }
+        }
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&works));
+  return works;
+}
 
 // Scale helper to convert logical scaler values to physical using passed in
 // scale factor
@@ -137,7 +163,8 @@ bool Win32Window::Create(const std::wstring& title,
   if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
                    L"WindowPosition", RRF_RT_REG_BINARY, nullptr, &saved,
                    &position_length) == ERROR_SUCCESS &&
-      position_length == sizeof(saved) && MonitorFromPoint(saved, MONITOR_DEFAULTTONULL)) {
+      position_length == sizeof(saved)) {
+    // Even on a monitor that is gone: placement below moves it back.
     target_point = saved;
   }
   HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
@@ -156,23 +183,30 @@ bool Win32Window::Create(const std::wstring& title,
       restored.width > 16384 || restored.height > 16384) {
     restored = size;
   }
-  MONITORINFO info{};
-  info.cbSize = sizeof(info);
   int width = Scale(restored.width, scale_factor);
   int height = Scale(restored.height, scale_factor);
-  if (GetMonitorInfoW(monitor, &info)) {
-    // First run on a small screen (for example 1366x768 at 125% or 150%):
-    // start maximized instead of a window that does not fit.
-    const int work_w = info.rcWork.right - info.rcWork.left;
-    const int work_h = info.rcWork.bottom - info.rcWork.top;
-    if (!has_saved_size && (work_w < Scale(1280, scale_factor) ||
-                            work_h < Scale(760, scale_factor))) {
+  // UX-3: place the window on the monitor it overlaps most (or the nearest
+  // one when its monitor is gone) and keep it inside that work area.
+  {
+    const std::vector<placement::Box> works = MonitorWorkAreas();
+    const placement::Box wanted{target_point.x, target_point.y,
+                                target_point.x + width,
+                                target_point.y + height};
+    const placement::Box placed = placement::Place(
+        wanted, works, Scale(static_cast<int>(placement::kMinWidth), scale_factor),
+        Scale(static_cast<int>(placement::kMinHeight), scale_factor));
+    const int index = placement::PickWorkArea(placed, works);
+    if (index >= 0 &&
+        placement::StartMaximized(works[static_cast<size_t>(index)],
+                                  scale_factor)) {
+      // Small screens (1366x768 at 100-150%) always start maximized.
       start_maximized_ = true;
+      force_maximized_ = true;
     }
-    width = std::min(width, static_cast<int>(info.rcWork.right - info.rcWork.left));
-    height = std::min(height, static_cast<int>(info.rcWork.bottom - info.rcWork.top));
-    target_point.x = std::max(info.rcWork.left, std::min(target_point.x, info.rcWork.right - width));
-    target_point.y = std::max(info.rcWork.top, std::min(target_point.y, info.rcWork.bottom - height));
+    target_point.x = static_cast<LONG>(placed.left);
+    target_point.y = static_cast<LONG>(placed.top);
+    width = static_cast<int>(placed.width());
+    height = static_cast<int>(placed.height());
   }
 
   HWND window = CreateWindow(
@@ -195,7 +229,8 @@ bool Win32Window::Show() {
   DWORD length = sizeof(maximized);
   if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Elmahdi Dev\\Waraqatak",
                    L"WindowMaximized", RRF_RT_REG_DWORD, nullptr, &maximized,
-                   &length) == ERROR_SUCCESS) {
+                   &length) == ERROR_SUCCESS &&
+      !force_maximized_) {
     start_maximized_ = maximized == 1;
   }
   return ShowWindow(window_handle_,
@@ -238,13 +273,44 @@ Win32Window::MessageHandler(HWND hwnd,
 
     case WM_DPICHANGED: {
       auto newRectSize = reinterpret_cast<RECT*>(lparam);
-      LONG newWidth = newRectSize->right - newRectSize->left;
-      LONG newHeight = newRectSize->bottom - newRectSize->top;
-
-      SetWindowPos(hwnd, nullptr, newRectSize->left, newRectSize->top, newWidth,
-                   newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+      // UX-3: the suggested rectangle can be larger than the new monitor's
+      // work area (moving to a 150% laptop); keep it inside.
+      const placement::Box suggested{newRectSize->left, newRectSize->top,
+                                     newRectSize->right, newRectSize->bottom};
+      const double scale = HIWORD(wparam) / 96.0;
+      const placement::Box placed = placement::Place(
+          suggested, MonitorWorkAreas(), Scale(static_cast<int>(placement::kMinWidth), scale),
+          Scale(static_cast<int>(placement::kMinHeight), scale));
+      SetWindowPos(hwnd, nullptr, static_cast<int>(placed.left),
+                   static_cast<int>(placed.top),
+                   static_cast<int>(placed.width()),
+                   static_cast<int>(placed.height()),
+                   SWP_NOZORDER | SWP_NOACTIVATE);
 
       return 0;
+    }
+    case WM_DISPLAYCHANGE: {
+      // A monitor was removed or its resolution changed: bring a restored
+      // window back inside the visible work area.
+      RECT rect{};
+      if (!IsZoomed(hwnd) && !IsIconic(hwnd) && GetWindowRect(hwnd, &rect)) {
+        const double scale = GetDpiForWindow(hwnd) / 96.0;
+        const placement::Box current{rect.left, rect.top, rect.right,
+                                     rect.bottom};
+        const placement::Box placed = placement::Place(
+            current, MonitorWorkAreas(), Scale(static_cast<int>(placement::kMinWidth), scale),
+            Scale(static_cast<int>(placement::kMinHeight), scale));
+        if (placed.left != current.left || placed.top != current.top ||
+            placed.right != current.right ||
+            placed.bottom != current.bottom) {
+          SetWindowPos(hwnd, nullptr, static_cast<int>(placed.left),
+                       static_cast<int>(placed.top),
+                       static_cast<int>(placed.width()),
+                       static_cast<int>(placed.height()),
+                       SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+      }
+      break;
     }
     case WM_SIZE: {
       RECT rect = GetClientArea();

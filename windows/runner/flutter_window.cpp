@@ -1,4 +1,5 @@
 #include "flutter_window.h"
+#include "window_placement.h"
 
 #include <algorithm>
 #include <optional>
@@ -145,11 +146,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_GETMINMAXINFO: {
       auto info = reinterpret_cast<MINMAXINFO*>(lparam);
       const int dpi = static_cast<int>(GetDpiForWindow(hwnd));
-      // UX-2: about 1000x640 logical, but never larger than the monitor's
-      // work area (1366x768 at 150% is only about 911x512 logical).
+      // UX-3: 900x560 logical, but never larger than the monitor's work
+      // area (1366x768 at 150% is only about 911x512 logical).
       const int scale_dpi = dpi > 0 ? dpi : 96;
-      int min_w = MulDiv(1000, scale_dpi, 96);
-      int min_h = MulDiv(640, scale_dpi, 96);
+      int min_w = MulDiv(static_cast<int>(placement::kMinWidth), scale_dpi, 96);
+      int min_h =
+          MulDiv(static_cast<int>(placement::kMinHeight), scale_dpi, 96);
       MONITORINFO monitor{};
       monitor.cbSize = sizeof(monitor);
       if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),

@@ -1,4 +1,4 @@
-// UX-2: every main screen at 1000x640, 1366x768 and 1920x1080 and text
+// UX-2/UX-3: every main screen at the sizes in [uxSizes] and text
 // scale 1.0 / 1.25 / 1.5 lays out without overflow or exceptions. With
 // DESKTOP_CAPTURE set, PNGs land in build/ux for the CI artifact.
 import 'package:flutter/material.dart';

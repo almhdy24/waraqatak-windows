@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../desktop_density.dart';
 import '../desktop_tokens.dart';
 
 /// Page title row: optional breadcrumb above a 22 px title, actions at the
@@ -24,12 +25,14 @@ class PageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = DesktopTokens.mutedOf(context);
+    final compact = DesktopDensity.compactOf(context);
+    final side = DensityMetrics.of(context).pad;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        DesktopTokens.s6,
-        DesktopTokens.s4,
-        DesktopTokens.s6,
-        DesktopTokens.s3,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        side,
+        compact ? DesktopTokens.s2 : DesktopTokens.s4,
+        side,
+        compact ? DesktopTokens.s2 : DesktopTokens.s3,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -55,7 +58,7 @@ class PageHeader extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: DesktopTokens.pageTitleSize,
+                    fontSize: compact ? 18 : DesktopTokens.pageTitleSize,
                   ),
                 ),
                 if (subtitle != null)
@@ -93,21 +96,25 @@ class Toolbar extends StatelessWidget {
     super.key,
     this.leading = const [],
     this.trailing = const [],
-    this.padding = const EdgeInsetsDirectional.fromSTEB(
-      DesktopTokens.s6,
-      0,
-      DesktopTokens.s6,
-      DesktopTokens.s3,
-    ),
+    this.padding,
   });
 
   final List<Widget> leading;
   final List<Widget> trailing;
-  final EdgeInsetsGeometry padding;
+
+  /// Defaults to the page side padding of the current density.
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: padding,
+    padding:
+        padding ??
+        EdgeInsetsDirectional.fromSTEB(
+          DensityMetrics.of(context).pad,
+          0,
+          DensityMetrics.of(context).pad,
+          DesktopTokens.s2,
+        ),
     child: Row(
       children: [
         Expanded(

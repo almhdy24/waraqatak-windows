@@ -118,7 +118,7 @@ class _BackupFooterState extends State<BackupFooter> {
               BackupNow.run(context, openSettings: widget.openSettings);
           if (widget.collapsed) {
             return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: IconButton(
                 key: const ValueKey('backup_now'),
                 tooltip: '${l.backupNow}\n$when',
@@ -128,7 +128,7 @@ class _BackupFooterState extends State<BackupFooter> {
             );
           }
           return Padding(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(4),
             child: Tooltip(
               message: withShortcut(l.backupNow, null),
               child: TextButton(
@@ -137,8 +137,8 @@ class _BackupFooterState extends State<BackupFooter> {
                 style: TextButton.styleFrom(
                   alignment: AlignmentDirectional.centerStart,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+                    horizontal: 10,
+                    vertical: 4,
                   ),
                 ),
                 child: Row(

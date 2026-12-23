@@ -2,6 +2,7 @@ import 'dart:async';
 import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import '../desktop/dashboard/desktop_dashboard.dart';
+import 'main_shell.dart';
 import 'package:intl/intl.dart';
 
 import '../database/database_helper.dart';
@@ -415,38 +416,61 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return Scaffold(
         body: DesktopDashboard(
           title: _business!.name,
+          // UX-3: only notices a shop owner can act on. The technical
+          // licence and connection lines live in the top-bar licence
+          // popover and in Settings > Licence.
           banners: [
             if (_buildSubscriptionBanner(l10n) case final banner?) banner,
-            if (_entitlement != null &&
-                (LicenseService.instance.lastCheck != null ||
-                    LicenseService.instance.connectionFailure != null))
-              VerificationActions(
-                reload: () async {
-                  await _refreshEntitlement();
-                },
-              ),
           ],
-          periodBar: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _dateChip(l10n.today, DateRangePreset.today, l10n),
-              _dateChip(l10n.last7Days, DateRangePreset.last7Days, l10n),
-              _dateChip(l10n.thisMonth, DateRangePreset.thisMonth, l10n),
-              FilterChip(
-                label: Text(
-                  _dateRange.preset == DateRangePreset.custom
-                      ? _dateRange.label(l10n)
-                      : l10n.customRange,
-                ),
-                selected: _dateRange.preset == DateRangePreset.custom,
-                onSelected: (_) => _pickCustomRange(),
-              ),
-            ],
-          ),
-          metrics: _can(PermissionRegistry.dashboardViewTotals)
-              ? metricCards
-              : const [],
+          periodBar: _desktopPeriodBar(l10n),
+          metrics: [
+            DashboardFigure(
+              label: l10n.salesPeriod,
+              value: '${_numFmt.format(sales)} $currencySymbol',
+              icon: Icons.trending_up_rounded,
+              color: AppStatusColors.fg(context, AppStatus.success),
+            ),
+            DashboardFigure(
+              label: l10n.purchasesPeriod,
+              value: '${_numFmt.format(purchases)} $currencySymbol',
+              icon: Icons.shopping_cart_outlined,
+              color: AppStatusColors.fg(context, AppStatus.warning),
+            ),
+            DashboardFigure(
+              label: l10n.paymentsIn,
+              value: '${_numFmt.format(paymentsIn)} $currencySymbol',
+              icon: Icons.call_received_rounded,
+              color: cs.tertiary,
+            ),
+            DashboardFigure(
+              label: l10n.paymentsOut,
+              value: '${_numFmt.format(paymentsOut)} $currencySymbol',
+              icon: Icons.call_made_rounded,
+              color: cs.error,
+            ),
+          ],
+          balances: [
+            DashboardFigure(
+              key: const ValueKey('home_receivable_card'),
+              label: l10n.receivable,
+              value: '${_numFmt.format(customerOutstanding)} $currencySymbol',
+              icon: Icons.person_outlined,
+              color: customerOutstanding > 0
+                  ? AppStatusColors.fg(context, AppStatus.success)
+                  : AppStatusColors.fg(context, AppStatus.neutral),
+              note: l10n.allTimeBalance,
+            ),
+            DashboardFigure(
+              key: const ValueKey('home_payable_card'),
+              label: l10n.payable,
+              value: '${_numFmt.format(supplierPayable)} $currencySymbol',
+              icon: Icons.store_outlined,
+              color: supplierPayable > 0
+                  ? AppStatusColors.fg(context, AppStatus.warning)
+                  : AppStatusColors.fg(context, AppStatus.neutral),
+              note: l10n.allTimeBalance,
+            ),
+          ],
           recent: _recentDocuments,
           currencyCode: _business!.currencyCode,
           currencySymbol: currencySymbol,
@@ -462,6 +486,13 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           openScreen: _openScreen,
           onOpenDocument: (doc) =>
               _openScreen(DocumentDetailScreen(documentId: doc.id!)),
+          onOpenDocumentInTab: MainShell.openViewTab == null
+              ? null
+              : (doc) => MainShell.openViewTab!(
+                  doc.documentNumber,
+                  Icons.description_outlined,
+                  DocumentDetailScreen(documentId: doc.id!),
+                ),
           onViewAll: _viewAllDocuments,
           onOpenInventory: () => _openProGated(
             Feature.inventory,
@@ -1021,6 +1052,76 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ],
         ],
       ),
+    );
+  }
+
+  /// UX-3: the period as a compact segmented control plus a custom-range
+  /// button, in the page toolbar (not big chips).
+  Widget _desktopPeriodBar(AppLocalizations l10n) {
+    const presets = [
+      DateRangePreset.today,
+      DateRangePreset.last7Days,
+      DateRangePreset.thisMonth,
+    ];
+    final custom = _dateRange.preset == DateRangePreset.custom;
+    return Row(
+      key: const ValueKey('dashboard_period'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: SegmentedButton<DateRangePreset>(
+            showSelectedIcon: false,
+            emptySelectionAllowed: true,
+            segments: [
+              ButtonSegment(
+                value: DateRangePreset.today,
+                label: Text(l10n.today, maxLines: 1),
+              ),
+              ButtonSegment(
+                value: DateRangePreset.last7Days,
+                label: Text(l10n.last7Days, maxLines: 1),
+              ),
+              ButtonSegment(
+                value: DateRangePreset.thisMonth,
+                label: Text(l10n.thisMonth, maxLines: 1),
+              ),
+            ],
+            selected: {
+              if (presets.contains(_dateRange.preset)) _dateRange.preset,
+            },
+            onSelectionChanged: (v) {
+              if (v.isEmpty) return;
+              final next = switch (v.first) {
+                DateRangePreset.today => DateRangeFilter.today(),
+                DateRangePreset.last7Days => DateRangeFilter.last7Days(),
+                _ => DateRangeFilter.thisMonth(),
+              };
+              setState(() => _dateRange = next);
+              _load();
+            },
+          ),
+        ),
+        const SizedBox(width: 6),
+        Tooltip(
+          message: l10n.customRange,
+          child: OutlinedButton.icon(
+            key: const ValueKey('dashboard_custom_range'),
+            onPressed: _pickCustomRange,
+            style: custom
+                ? OutlinedButton.styleFrom(
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.10),
+                  )
+                : null,
+            icon: const Icon(Icons.date_range_outlined, size: 18),
+            label: Text(
+              custom ? _dateRange.label(l10n) : l10n.customRange,
+              maxLines: 1,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

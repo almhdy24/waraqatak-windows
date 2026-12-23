@@ -94,6 +94,8 @@ class Win32Window {
 
   // Show maximized: remembered state, or a first run on a small screen.
   bool start_maximized_ = false;
+  // Small work area: maximized regardless of the remembered state.
+  bool force_maximized_ = false;
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;

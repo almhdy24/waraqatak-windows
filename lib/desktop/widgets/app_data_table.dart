@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../localization/app_localizations.dart';
 import '../../localization/desktop_strings.dart';
 import '../../services/csv_service.dart';
+import '../desktop_density.dart';
 import '../desktop_tokens.dart';
 import 'toast.dart';
 
@@ -96,7 +97,12 @@ class AppDataTable<T> extends StatefulWidget {
     this.storageKey,
     this.emptyBuilder,
     this.showFooter = true,
+    this.onOpenInTab,
   });
+
+  /// Ctrl+click or middle-click: open the row in a new workspace tab.
+  /// Falls back to [onOpen] when null.
+  final void Function(T row)? onOpenInTab;
 
   final List<T> rows;
   final List<TableColumnSpec<T>> columns;
@@ -141,6 +147,9 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
   final _hScroll = ScrollController();
   final _focus = FocusNode(debugLabel: 'AppDataTable');
   final _hover = ValueNotifier<int?>(null);
+
+  /// Column under the mouse, for "copy value" in the row menu.
+  int? _hoverColumn;
   final Set<Object> _selected = {};
   late List<double> _widths;
   int? _column;
@@ -263,10 +272,15 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
     }
   }
 
-  double get _rowHeight =>
-      TableDensityController.instance.value == TableDensity.compact
-      ? DesktopTokens.rowCompact
-      : DesktopTokens.rowComfortable;
+  /// Table row height: the table's own density inside the window density
+  /// (UX-3: 28-32 px rows on small laptop windows).
+  double get _rowHeight {
+    final small = DesktopDensity.compactOf(context);
+    final tight = TableDensityController.instance.value == TableDensity.compact;
+    return small
+        ? (tight ? 28 : 32)
+        : (tight ? DesktopTokens.rowCompact : DesktopTokens.rowComfortable);
+  }
 
   void _open(T row) => widget.onOpen?.call(row);
 
@@ -323,7 +337,7 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
     }
   }
 
-  Future<void> _menu(T row, Offset global) async {
+  Future<void> _menu(T row, Offset global, {int? column}) async {
     final l = AppLocalizations.of(context);
     final actions = widget.actions?.call(row) ?? const {};
     final overlay =
@@ -339,11 +353,28 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
         for (final name in actions.keys)
           PopupMenuItem<String>(value: name, child: Text(name)),
         if (actions.isNotEmpty) const PopupMenuDivider(),
+        if (widget.onOpenInTab != null)
+          PopupMenuItem<String>(
+            value: '\u0000tab',
+            child: Text(l.openInNewTab),
+          ),
+        if (column != null && column < widget.columns.length)
+          PopupMenuItem<String>(
+            value: '\u0000cell',
+            child: Text(l.copyValueOf(widget.columns[column].label)),
+          ),
         PopupMenuItem<String>(value: '\u0000copy', child: Text(l.copyRows)),
       ],
     );
     if (!mounted || picked == null) return;
-    if (picked == '\u0000copy') {
+    if (picked == '\u0000tab') {
+      widget.onOpenInTab?.call(row);
+    } else if (picked == '\u0000cell') {
+      await Clipboard.setData(
+        ClipboardData(text: widget.columns[column!].text(row)),
+      );
+      if (mounted) DesktopToast.show(context, l.valueCopied);
+    } else if (picked == '\u0000copy') {
       final sel = _selectedRows;
       await _copy(
         sel.isEmpty || !_selected.contains(_keyOf(row)) ? [row] : sel,
@@ -458,7 +489,7 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
     final rowH = _rowHeight;
 
     Widget header() => Container(
-      height: DesktopTokens.headerRow,
+      height: DensityMetrics.of(context).header,
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         border: Border(
@@ -564,6 +595,9 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
       final active = widget.isActive?.call(r) == true;
       final badge = widget.rowBadge?.call(ctx, r);
       return MouseRegion(
+        cursor: widget.onOpen == null
+            ? MouseCursor.defer
+            : SystemMouseCursors.click,
         onEnter: (_) => _hover.value = i,
         onExit: (_) {
           if (_hover.value == i) _hover.value = null;
@@ -595,61 +629,119 @@ class AppDataTableState<T> extends State<AppDataTable<T>> {
             onTap: () {
               _focus.requestFocus();
               setState(() => _current = i);
-              _open(r);
+              final ctrl = HardwareKeyboard.instance.isControlPressed;
+              if (ctrl && widget.onOpenInTab != null) {
+                widget.onOpenInTab!(r);
+              } else {
+                _open(r);
+              }
+            },
+            onTertiaryTapUp: (_) {
+              setState(() => _current = i);
+              (widget.onOpenInTab ?? _open)(r);
             },
             onSecondaryTapUp: (e) {
               setState(() => _current = i);
-              _menu(r, e.globalPosition);
+              _menu(r, e.globalPosition, column: _hoverColumn);
             },
-            child: Row(
+            child: Stack(
               children: [
-                if (widget.selectable)
-                  SizedBox(
-                    width: checkW,
-                    child: Checkbox(
-                      value: checked,
-                      onChanged: (_) => _toggle(r),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                for (final (j, c) in widget.columns.indexed)
-                  SizedBox(
-                    width: widths[j],
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Row(
-                        mainAxisAlignment: c.numeric
-                            ? MainAxisAlignment.end
-                            : MainAxisAlignment.start,
-                        children: [
-                          if (j == 0 && badge != null) ...[
-                            badge,
-                            const SizedBox(width: 6),
-                          ],
-                          Flexible(
-                            child:
-                                c.cell?.call(ctx, r) ??
-                                Tooltip(
-                                  message: c.text(r),
-                                  waitDuration: const Duration(
-                                    milliseconds: 700,
-                                  ),
-                                  child: Text(
-                                    c.text(r),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: c.numeric
-                                        ? TextAlign.end
-                                        : TextAlign.start,
-                                    style: DesktopTokens.tableText(ctx),
-                                  ),
-                                ),
-                          ),
-                        ],
+                Row(
+                  children: [
+                    if (widget.selectable)
+                      SizedBox(
+                        width: checkW,
+                        child: Checkbox(
+                          value: checked,
+                          onChanged: (_) => _toggle(r),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
                       ),
-                    ),
+                    for (final (j, c) in widget.columns.indexed)
+                      MouseRegion(
+                        onEnter: (_) => _hoverColumn = j,
+                        child: SizedBox(
+                          width: widths[j],
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: Row(
+                              mainAxisAlignment: c.numeric
+                                  ? MainAxisAlignment.end
+                                  : MainAxisAlignment.start,
+                              children: [
+                                if (j == 0 && badge != null) ...[
+                                  badge,
+                                  const SizedBox(width: 6),
+                                ],
+                                Flexible(
+                                  child:
+                                      c.cell?.call(ctx, r) ??
+                                      Tooltip(
+                                        message: c.text(r),
+                                        waitDuration: const Duration(
+                                          milliseconds: 700,
+                                        ),
+                                        child: Text(
+                                          c.text(r),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: c.numeric
+                                              ? TextAlign.end
+                                              : TextAlign.start,
+                                          style: DesktopTokens.tableText(ctx),
+                                        ),
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                // Row actions revealed on hover (the same right-click menu).
+                PositionedDirectional(
+                  end: 4,
+                  top: 0,
+                  bottom: 0,
+                  child: ValueListenableBuilder<int?>(
+                    valueListenable: _hover,
+                    builder: (ctx, hovered, _) => hovered != i
+                        ? const SizedBox.shrink()
+                        : Center(
+                            child: IconButton(
+                              key: ValueKey('table_row_menu_$i'),
+                              tooltip: l.rowMenu,
+                              iconSize: 18,
+                              style: IconButton.styleFrom(
+                                minimumSize: const Size(26, 26),
+                                backgroundColor: cs.surface,
+                                side: BorderSide(
+                                  color: DesktopTokens.borderOf(ctx),
+                                ),
+                              ),
+                              onPressed: () {
+                                final b = ctx.findRenderObject() as RenderBox?;
+                                setState(() => _current = i);
+                                _menu(
+                                  r,
+                                  b == null
+                                      ? Offset.zero
+                                      : b.localToGlobal(
+                                          Offset(
+                                            b.size.width / 2,
+                                            b.size.height,
+                                          ),
+                                        ),
+                                );
+                              },
+                              icon: const Icon(Icons.more_horiz_rounded),
+                            ),
+                          ),
                   ),
+                ),
               ],
             ),
           ),

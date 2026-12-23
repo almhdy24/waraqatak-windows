@@ -48,6 +48,12 @@ class MainShell extends StatefulWidget {
     globalRefreshNotifier.value++;
   }
 
+  /// Opens an existing document in a new workspace tab (Ctrl+click,
+  /// middle-click, "open in a new tab"). Null outside the PC shell. These
+  /// tabs are not restored on the next start.
+  static Future<void> Function(String title, IconData icon, Widget screen)?
+  openViewTab;
+
   @override
   State<MainShell> createState() => _MainShellState();
 }
@@ -148,6 +154,8 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    MainShell.openViewTab = (title, icon, screen) =>
+        _openTab('view', title, icon, screen);
     MainShell.globalRefreshNotifier.addListener(_handleGlobalRefresh);
     // Changes from linked devices were applied: reload the open lists.
     SyncService.instance.dataRevision.addListener(_handleGlobalRefresh);
@@ -295,6 +303,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    MainShell.openViewTab = null;
     _shellFocus.dispose();
     for (final node in _searchNodes) {
       node.dispose();

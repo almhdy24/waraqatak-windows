@@ -16,6 +16,7 @@ import '../../services/csv_service.dart';
 import '../../utils/format_utils.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/desktop_pdf_preview.dart';
+import '../desktop_density.dart';
 import '../desktop_tokens.dart';
 import '../widgets/blocks.dart';
 import '../widgets/page_header.dart';
@@ -1092,7 +1093,7 @@ class ReportScaffoldState extends State<ReportScaffold> {
     }
 
     final header = Container(
-      height: DesktopTokens.headerRow,
+      height: DensityMetrics.of(context).header,
       color: cs.surfaceContainerLow,
       child: Row(
         children: [
@@ -1231,7 +1232,7 @@ class ReportScaffoldState extends State<ReportScaffold> {
     final totals = _totals;
     final footer = Container(
       key: const ValueKey('report_grand_total'),
-      height: DesktopTokens.headerRow,
+      height: DensityMetrics.of(context).header,
       decoration: BoxDecoration(
         color: cs.surfaceContainerHigh,
         border: Border(top: BorderSide(color: DesktopTokens.borderOf(context))),

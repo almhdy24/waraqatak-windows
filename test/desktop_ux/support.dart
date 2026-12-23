@@ -18,10 +18,18 @@ import 'package:warqatek/models/product.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/access/user_session_scope.dart';
 import 'package:warqatek/services/document_service.dart';
+import 'package:warqatek/desktop/desktop_theme.dart';
 import 'package:warqatek/theme.dart';
 
-/// Window sizes and text scales every main screen must survive (UX-2).
-const uxSizes = [Size(1000, 640), Size(1366, 768), Size(1920, 1080)];
+/// Window sizes and text scales every main screen must survive (UX-2,
+/// extended in UX-3 to 1366x768 at 150% and 125%: 911x512, 1092x614).
+const uxSizes = [
+  Size(911, 512),
+  Size(1092, 614),
+  Size(1280, 720),
+  Size(1366, 768),
+  Size(1920, 1080),
+];
 const uxScales = [1.0, 1.25, 1.5];
 
 /// Generated, anonymised fixture: customers, items, invoices across dates.
@@ -116,6 +124,7 @@ Future<void> loadUxFonts() async {
   _fontsLoaded = true;
   final arabic = FontLoader('Tajawal')
     ..addFont(rootBundle.load('assets/fonts/Tajawal-Regular.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/Tajawal-Medium.ttf'))
     ..addFont(rootBundle.load('assets/fonts/Tajawal-Bold.ttf'));
   await arabic.load();
   final root = Platform.environment['FLUTTER_ROOT'];
@@ -187,9 +196,11 @@ Future<void> pumpUx(
           ).copyWith(textScaler: TextScaler.linear(scale)),
           child: RepaintBoundary(
             key: const ValueKey('capture_root'),
-            child: UserSessionScope(
-              notifier: SessionManager.instance,
-              child: child!,
+            child: DesktopFrame(
+              child: UserSessionScope(
+                notifier: SessionManager.instance,
+                child: child!,
+              ),
             ),
           ),
         ),

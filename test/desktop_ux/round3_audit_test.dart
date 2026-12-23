@@ -57,10 +57,9 @@ void _errors(WidgetTester tester, String where) {
 
 /// Text that was cut (ellipsis or clipped) inside [root].
 void _clipped(WidgetTester tester, Finder root, String where) {
-  for (final r in tester
-      .renderObjectList<RenderParagraph>(
-        find.descendant(of: root, matching: find.byType(RichText)),
-      )) {
+  for (final r in tester.renderObjectList<RenderParagraph>(
+    find.descendant(of: root, matching: find.byType(RichText)),
+  )) {
     if (r.didExceedMaxLines) {
       _note('$where: CLIPPED «${r.text.toPlainText()}»');
     }
@@ -81,9 +80,9 @@ void main() {
     await SyncService.instance.debugReset();
     await fx.close();
     final dir = Directory('build/ux')..createSync(recursive: true);
-    File('${dir.path}/r3-audit-$_prefix.txt').writeAsStringSync(
-      '${_log.join('\n')}\n',
-    );
+    File(
+      '${dir.path}/r3-audit-$_prefix.txt',
+    ).writeAsStringSync('${_log.join('\n')}\n');
   });
 
   for (final (size, dpr) in r3Cases) {
@@ -102,7 +101,8 @@ void main() {
           find.descendant(
             of: nav,
             matching: find.byWidgetPredicate(
-              (w) => w.key is ValueKey<String> &&
+              (w) =>
+                  w.key is ValueKey<String> &&
                   (w.key! as ValueKey<String>).value.startsWith('nav_'),
             ),
           ),

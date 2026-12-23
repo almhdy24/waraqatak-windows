@@ -1,4 +1,6 @@
 import 'dart:io';
+import '../desktop/desktop_density.dart';
+import '../localization/desktop_strings.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
@@ -876,6 +878,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         selected: {themeScope?.themeMode ?? ThemeMode.light},
                         onSelectionChanged: (s) =>
                             themeScope?.onChangeThemeMode(s.first),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  // UX-3: display density (per PC, like the theme).
+                  ListTile(
+                    key: const ValueKey('settings_density'),
+                    leading: const Icon(Icons.density_medium_rounded),
+                    title: Text(l10n.densityTitle),
+                    subtitle: Text(l10n.densityHint),
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      16,
+                      0,
+                      16,
+                      16,
+                    ),
+                    child: ValueListenableBuilder<DensityMode>(
+                      valueListenable: DesktopDensity.mode,
+                      builder: (context, mode, _) => SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<DensityMode>(
+                          showSelectedIcon: false,
+                          segments: [
+                            for (final (m, label) in [
+                              (DensityMode.auto, l10n.densityAuto),
+                              (
+                                DensityMode.comfortable,
+                                l10n.densityComfortableMode,
+                              ),
+                              (DensityMode.compact, l10n.densityCompactMode),
+                            ])
+                              ButtonSegment(
+                                value: m,
+                                label: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(label),
+                                ),
+                              ),
+                          ],
+                          selected: {mode},
+                          onSelectionChanged: (v) =>
+                              DesktopDensity.set(v.first),
+                        ),
                       ),
                     ),
                   ),

@@ -127,10 +127,16 @@ jobs:
         if: matrix.task == 'ux'
         env:
           DESKTOP_CAPTURE: 1
-          R3_PREFIX: before
-        # Every main screen at 1000x640, 1366x768, 1920x1080 and text scale
-        # 1.0/1.25/1.5; PNGs go to the desktop-captures-ux artifact.
-        run: flutter test --no-pub --reporter expanded --concurrency=1 --timeout 15m test/desktop_ux
+          R3_PREFIX: after
+        # Every main screen at 911x512, 1092x614, 1280x720, 1366x768 and
+        # 1920x1080 and text scale 1.0/1.25/1.5; round-3 audit at device
+        # pixel ratios 1.5/1.25/1.0; PNGs and the audit text go to the
+        # desktop-captures-ux artifact (with the committed "before" shots).
+        run: |
+          New-Item -ItemType Directory -Force build/ux | Out-Null
+          Copy-Item docs/ux-round3/before/*.png build/ux/ -Force
+          flutter test --no-pub --reporter expanded --concurrency=1 --timeout 30m test/desktop_ux
+          exit $LASTEXITCODE
       - name: Performance benchmark (100,000 documents, 500,000 lines)
         if: matrix.task == 'bench'
         timeout-minutes: 55
@@ -155,6 +161,15 @@ jobs:
           }
           if (!$batch) { throw 'Empty test partition' }
           flutter test --no-pub --reporter expanded --concurrency=3 --timeout 3m @batch
+      - name: Window placement unit tests (C++, synthetic monitor layouts)
+        if: matrix.task == 'build' && matrix.arch == 'x64'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSPATH=%%i"
+          call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          if not exist build\placement mkdir build\placement
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX /Fo:build\placement\ /Fe:build\placement\window_placement_test.exe windows\runner\test\window_placement_test.cpp || exit /b 1
+          build\placement\window_placement_test.exe || exit /b 1
       - name: Release build (AOT, symbols split out)
         if: matrix.task == 'build'
         # Icons and fonts are tree-shaken by default in release mode; the

@@ -165,8 +165,12 @@ extension DesktopStrings on AppLocalizations {
     'This document has changes that are not saved and will be lost.',
   );
   String get tabCloseConfirm => _p('إغلاق دون حفظ', 'Close without saving');
-  String get keysCashier => _p('البيع السريع (وضع الكاشير)', 'Quick sale (cashier mode)');
-  String get keyQtyPlusMinus => _p('زيادة أو إنقاص كمية آخر صنف', 'Raise or lower the last item quantity');
+  String get keysCashier =>
+      _p('البيع السريع (وضع الكاشير)', 'Quick sale (cashier mode)');
+  String get keyQtyPlusMinus => _p(
+    'زيادة أو إنقاص كمية آخر صنف',
+    'Raise or lower the last item quantity',
+  );
   String get keyCustomer => _p('اختيار العميل', 'Choose the customer');
   String get keyReceived => _p('المبلغ المستلم', 'Amount received');
   String get keyCompleteSale => _p('إتمام البيع', 'Complete the sale');
@@ -184,4 +188,26 @@ extension DesktopStrings on AppLocalizations {
   String get dropFileHere => _p('أفلت الملف هنا', 'Drop the file here');
   String get details => _p('التفاصيل', 'Details');
   String get closePanel => _p('إغلاق اللوحة', 'Close panel');
+
+  // ------------------------------------------------------- UX-3 additions
+  String get openInNewTab => _p('فتح في تبويب جديد', 'Open in a new tab');
+  String copyValueOf(String what) => _p('نسخ «$what»', 'Copy "$what"');
+  String get valueCopied => _p('تم النسخ.', 'Copied.');
+  String get navAutoWidth =>
+      _p('تلقائي حسب عرض النافذة', 'Automatic by window width');
+  String get navShowSection => _p('إظهار عناصر القسم', 'Show section items');
+  String get navHideSection => _p('إخفاء عناصر القسم', 'Hide section items');
+  String get syncNeedsAttentionShort =>
+      _p('المزامنة: تحتاج انتباهك', 'Sync: needs attention');
+  String get licenceNeedsCheck =>
+      _p('تعذّر التحقق من الترخيص', 'Licence not verified');
+  String get densityTitle => _p('كثافة العرض', 'Display density');
+  String get densityAuto =>
+      _p('تلقائي حسب حجم النافذة', 'Automatic by window size');
+  String get densityComfortableMode => _p('مريحة', 'Comfortable');
+  String get densityCompactMode => _p('مضغوطة', 'Compact');
+  String get densityHint => _p(
+    'المضغوطة تعرض صفوفاً وعناصر أكثر على الشاشات الصغيرة.',
+    'Compact fits more rows and items on small screens.',
+  );
 }

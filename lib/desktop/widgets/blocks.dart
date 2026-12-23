@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../localization/app_localizations.dart';
+import '../desktop_density.dart';
 import '../desktop_tokens.dart';
 
 /// Lays form fields out in two or three columns on regular and wide windows,
@@ -51,14 +52,24 @@ class DesktopCard extends StatelessWidget {
   const DesktopCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(DesktopTokens.s4),
+    this.padding,
     this.onTap,
     this.title,
     this.action,
+    this.onSecondaryTapDown,
+    this.expand = false,
   });
 
   final Widget child;
-  final EdgeInsetsGeometry padding;
+
+  /// Defaults to the card padding of the current density.
+  final EdgeInsetsGeometry? padding;
+
+  /// Right-click (context menu) on the whole card.
+  final GestureTapDownCallback? onSecondaryTapDown;
+
+  /// Fills the height it is given (cards in one grid row share a height).
+  final bool expand;
   final VoidCallback? onTap;
   final String? title;
   final Widget? action;
@@ -66,13 +77,14 @@ class DesktopCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final m = DensityMetrics.of(context);
     final body = Padding(
-      padding: padding,
+      padding: padding ?? EdgeInsets.all(m.cardPad),
       child: title == null
           ? child
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
+              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
               children: [
                 Row(
                   children: [
@@ -87,15 +99,15 @@ class DesktopCard extends StatelessWidget {
                     ?action,
                   ],
                 ),
-                const SizedBox(height: DesktopTokens.s3),
-                child,
+                SizedBox(height: m.gutter == 12 ? 8 : 12),
+                if (expand) Expanded(child: child) else child,
               ],
             ),
     );
-    return Material(
+    final card = Material(
       color: cs.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: DesktopTokens.brLarge,
+        borderRadius: DesktopTokens.br,
         side: BorderSide(color: DesktopTokens.borderOf(context)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -103,10 +115,14 @@ class DesktopCard extends StatelessWidget {
           ? body
           : InkWell(
               onTap: onTap,
+              mouseCursor: SystemMouseCursors.click,
+              splashFactory: NoSplash.splashFactory,
               hoverColor: DesktopTokens.hoverOf(context),
               child: body,
             ),
     );
+    if (onSecondaryTapDown == null) return card;
+    return GestureDetector(onSecondaryTapDown: onSecondaryTapDown, child: card);
   }
 }
 
@@ -120,8 +136,12 @@ class StatCard extends StatelessWidget {
     this.color,
     this.note,
     this.onTap,
+    this.expand = false,
+    this.onSecondaryTapDown,
   });
 
+  final bool expand;
+  final GestureTapDownCallback? onSecondaryTapDown;
   final String label;
   final String value;
   final IconData? icon;
@@ -133,19 +153,23 @@ class StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tint = color ?? theme.colorScheme.primary;
+    final compact = DesktopDensity.compactOf(context);
+    final box = compact ? 32.0 : 40.0;
     return DesktopCard(
       onTap: onTap,
+      expand: expand,
+      onSecondaryTapDown: onSecondaryTapDown,
       child: Row(
         children: [
           if (icon != null) ...[
             Container(
-              width: 40,
-              height: 40,
+              width: box,
+              height: box,
               decoration: BoxDecoration(
                 color: tint.withValues(alpha: 0.1),
                 borderRadius: DesktopTokens.br,
               ),
-              child: Icon(icon, color: tint, size: 22),
+              child: Icon(icon, color: tint, size: compact ? 18 : 22),
             ),
             const SizedBox(width: DesktopTokens.s3),
           ],
@@ -169,7 +193,9 @@ class StatCard extends StatelessWidget {
                   child: Text(
                     value,
                     maxLines: 1,
-                    style: theme.textTheme.titleLarge?.copyWith(fontSize: 20),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: compact ? 17 : 20,
+                    ),
                   ),
                 ),
                 if (note != null)
@@ -211,7 +237,7 @@ class StatusChip extends StatelessWidget {
         dark ? const Color(0xFF6FC3B8) : const Color(0xFF0F766E),
       ChipTone.warning =>
         dark ? const Color(0xFFFBBF24) : const Color(0xFF92400E),
-      ChipTone.danger => cs.error,
+      ChipTone.danger => dark ? cs.error : const Color(0xFFB91C1C),
       ChipTone.info => dark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
       ChipTone.neutral => cs.onSurfaceVariant,
     };
@@ -224,8 +250,8 @@ class StatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: c.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: c.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: c.withValues(alpha: 0.45)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -374,6 +400,68 @@ class _SkeletonState extends State<Skeleton>
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// One-line notice (UX-3): always says what it means and offers what to do.
+/// Renders nothing when [message] is empty, so a banner is never blank.
+class NoticeBar extends StatelessWidget {
+  const NoticeBar({
+    super.key,
+    required this.message,
+    this.icon = Icons.info_outline,
+    this.tone = ChipTone.info,
+    this.actionLabel,
+    this.onAction,
+    this.onDismiss,
+    this.dismissTooltip,
+  });
+
+  final String message;
+  final IconData icon;
+  final ChipTone tone;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final VoidCallback? onDismiss;
+  final String? dismissTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    if (message.trim().isEmpty) return const SizedBox.shrink();
+    final c = StatusChip.colorFor(context, tone);
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(c.withValues(alpha: 0.07), cs.surface),
+        borderRadius: DesktopTokens.br,
+        border: Border.all(color: c.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: c),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: cs.onSurface, fontSize: 13),
+            ),
+          ),
+          if (actionLabel != null && onAction != null)
+            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+          if (onDismiss != null)
+            IconButton(
+              tooltip: dismissTooltip,
+              iconSize: 18,
+              onPressed: onDismiss,
+              icon: const Icon(Icons.close_rounded),
+            ),
+        ],
       ),
     );
   }

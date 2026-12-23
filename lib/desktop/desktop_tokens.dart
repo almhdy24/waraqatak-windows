@@ -63,7 +63,7 @@ abstract final class DesktopTokens {
   static const double maxForm = 920;
 
   /// Minimum window the runner enforces (clamped to the monitor work area).
-  static const Size minWindow = Size(1000, 640);
+  static const Size minWindow = Size(900, 560);
 
   static WindowClass classFor(double width) => width >= wideFrom
       ? WindowClass.wide
