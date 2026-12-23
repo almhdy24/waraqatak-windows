@@ -1,0 +1,34 @@
+name: Demo backup
+# Builds the demo shop backup (.waraq) with the app's own code and restores it
+# once to check the totals. Runs on pushes to the tooling branch whose commit
+# message contains [demo-backup]. Fictional data only.
+on:
+  push:
+    branches: [tooling/site-shots-beta2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backup:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[demo-backup]')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - name: Offline config placeholder (no credentials, as in windows.yml)
+        run: python -B tool/windows_config.py fixture
+      - run: flutter pub get
+      - name: Build and verify the demo backup
+        env:
+          DEMO_BACKUP_OUT: build/demo_backup/waraqatak-demo-alsafwa.waraq
+        run: flutter test --no-pub --reporter expanded tool/demo_backup/demo_backup_test.dart
+      - uses: actions/upload-artifact@v4
+        with:
+          name: waraqatak-demo-backup
+          path: build/demo_backup/*
+          if-no-files-found: error
