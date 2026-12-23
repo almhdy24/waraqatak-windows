@@ -190,6 +190,15 @@ class _JoinService extends Fake implements SyncService {
   }
 }
 
+/// The verification digits carry their own screen-reader label (checked on
+/// the widget: a parent may merge semantics into one combined label).
+Finder digitsLabelled(String digits, String label) => find.ancestor(
+  of: find.text(digits),
+  matching: find.byWidgetPredicate(
+    (w) => w is Semantics && w.properties.label == label,
+  ),
+);
+
 Future<void> openTicket(WidgetTester tester, _JoinService service) async {
   await tester.pumpWidget(
     app(
@@ -632,9 +641,6 @@ void main() {
   testWidgets(
     'link a device: approve before asking to compare the six digits',
     (tester) async {
-      // find.bySemanticsLabel needs the semantics tree.
-      final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
       await tester.runAsync(() => s.found(name: 'PC'));
       expect(s.isLinked, isTrue);
       await tester.pumpWidget(app(const LinkDeviceScreen()));
@@ -687,7 +693,7 @@ void main() {
         tester.widget<Text>(find.text(digits)).textDirection,
         TextDirection.ltr,
       );
-      expect(find.bySemanticsLabel(label), findsOneWidget);
+      expect(digitsLabelled(digits, label), findsOneWidget);
       expect(find.byKey(const ValueKey('link_approve')), findsOneWidget);
       // Approve through the service in real time (the button calls the same
       // method); database work must not start inside the fake test clock.
@@ -703,7 +709,7 @@ void main() {
       expect(find.text(l.linkApprovedCheck), findsOneWidget);
       expect(keyed('link_code'), findsOneWidget);
       expect(find.text(digits), findsOneWidget);
-      expect(find.bySemanticsLabel(label), findsOneWidget);
+      expect(digitsLabelled(digits, label), findsOneWidget);
       await select(tester, keyed('link_unlink_now'));
       expect(find.text(l.unlinkExplain), findsOneWidget);
       await select(tester, find.text(l.cancel));
@@ -863,6 +869,9 @@ void main() {
         expect(service.abandoned, 0);
         service.status.value = connected.copyWith(needsSnapshot: true);
         service.attempt.transition(JoinState.done);
+        // Close after the next frame, then the route's closing animation;
+        // the screen leaves the tree on the frame after it ends.
+        await advance(tester);
         await advance(tester);
         expect(find.byType(JoinGroupScreen), findsNothing);
         expect(find.text('Open'), findsOneWidget);
