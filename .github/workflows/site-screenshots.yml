@@ -7,7 +7,7 @@ name: Site screenshots (Windows)
 on:
   workflow_dispatch:
   push:
-    branches: [tooling/site-screenshots, tooling/site-screenshots-170]
+    branches: [tooling/site-screenshots, tooling/site-screenshots-170, tooling/site-shots-beta2]
 
 permissions:
   contents: read
