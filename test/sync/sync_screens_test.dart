@@ -882,10 +882,12 @@ void main() {
         expect(service.abandoned, 0);
         service.status.value = connected.copyWith(needsSnapshot: true);
         service.attempt.transition(JoinState.done);
-        // Close after the next frame, then the route's closing animation;
-        // the screen leaves the tree on the frame after it ends.
-        await advance(tester);
-        await advance(tester);
+        // Close after the next frame, then the route's closing animation
+        // (up to 800 ms with the default transition); the screen leaves the
+        // tree on the frame after it ends. Bounded: 3 s at most.
+        for (var i = 0; i < 30 && find.byType(JoinGroupScreen).evaluate().isNotEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
         expect(find.byType(JoinGroupScreen), findsNothing);
         expect(find.text('Open'), findsOneWidget);
         expect(find.text(l.joinComplete), findsNothing);
