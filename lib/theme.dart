@@ -78,6 +78,8 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
       fontFamily: fontFamily,
+      // Another family (Windows font) falls back to the bundled Tajawal.
+      fontFamilyFallback: fontFamily == 'Tajawal' ? null : const ['Tajawal'],
       visualDensity: VisualDensity.standard,
       textTheme: TextTheme(
         displayLarge: TextStyle(fontFamily: fontFamily, height: 1.3, color: textColor),

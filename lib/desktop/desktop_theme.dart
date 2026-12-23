@@ -61,37 +61,35 @@ abstract final class DesktopTheme {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
     );
-    final textTheme = base.textTheme.copyWith(
-      titleLarge: base.textTheme.titleLarge?.copyWith(
-        fontSize: compact ? 18 : 20,
-      ),
-      titleMedium: base.textTheme.titleMedium?.copyWith(
-        fontSize: compact ? 15 : 16,
-      ),
-      titleSmall: base.textTheme.titleSmall?.copyWith(
-        fontSize: compact ? 13.5 : 14,
-      ),
-      bodyLarge: base.textTheme.bodyLarge?.copyWith(
+    final themed = fontFamily == 'Tajawal'
+        ? base.textTheme
+        : base.textTheme.apply(
+            fontFamily: fontFamily,
+            fontFamilyFallback: const ['Tajawal'],
+          );
+    final textTheme = themed.copyWith(
+      titleLarge: themed.titleLarge?.copyWith(fontSize: compact ? 18 : 20),
+      titleMedium: themed.titleMedium?.copyWith(fontSize: compact ? 15 : 16),
+      titleSmall: themed.titleSmall?.copyWith(fontSize: compact ? 13.5 : 14),
+      bodyLarge: themed.bodyLarge?.copyWith(
         fontSize: compact ? 14 : 15,
         fontWeight: FontWeight.w500,
         color: text,
       ),
-      bodyMedium: base.textTheme.bodyMedium?.copyWith(
+      bodyMedium: themed.bodyMedium?.copyWith(
         fontSize: m.body,
         fontWeight: FontWeight.w500,
         height: 1.4,
         color: text,
       ),
-      bodySmall: base.textTheme.bodySmall?.copyWith(
+      bodySmall: themed.bodySmall?.copyWith(
         fontSize: 12,
         fontWeight: FontWeight.w500,
         color: cs.onSurfaceVariant,
       ),
-      labelLarge: base.textTheme.labelLarge?.copyWith(
-        fontSize: compact ? 13 : 14,
-      ),
-      labelMedium: base.textTheme.labelMedium?.copyWith(fontSize: 12),
-      labelSmall: base.textTheme.labelSmall?.copyWith(
+      labelLarge: themed.labelLarge?.copyWith(fontSize: compact ? 13 : 14),
+      labelMedium: themed.labelMedium?.copyWith(fontSize: 12),
+      labelSmall: themed.labelSmall?.copyWith(
         fontSize: 11.5,
         fontWeight: FontWeight.w500,
         color: cs.onSurfaceVariant,
@@ -121,6 +119,7 @@ abstract final class DesktopTheme {
     final pad = EdgeInsets.symmetric(horizontal: compact ? 12 : 16);
     final labelStyle = TextStyle(
       fontFamily: fontFamily,
+      fontFamilyFallback: fontFamily == 'Tajawal' ? null : const ['Tajawal'],
       fontSize: compact ? 13 : 14,
       fontWeight: FontWeight.w700,
       height: 1.2,

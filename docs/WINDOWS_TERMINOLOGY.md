@@ -482,3 +482,19 @@ Changed: the shortcut sheet line for F1 reads «مركز المساعدة» (`he
 Moved, not reworded:
 - The licence verification lines (`lastVerified`, `checkNow`, `connectionCheck`, `cachedAccess`, `cachedExpired`) are no longer on the home page. They appear in the top-bar licence popover and in Settings › «التفعيل والترخيص».
 - The sync status in the top bar is a button that opens a details popover. It shows either the whole label or the icon alone, never a clipped label.
+
+## Display settings
+
+| Key | Arabic | English |
+|---|---|---|
+| `displayUiSize` | حجم الواجهة | Interface size |
+| `displayUiSizeHint` | يكبّر أو يصغّر كل شيء في النافذة. الاختصارات: Ctrl+= و Ctrl+- و Ctrl+0. | Makes everything in the window larger or smaller. Shortcuts: Ctrl+=, Ctrl+- and Ctrl+0. |
+| `displayTextSize` | حجم الخط | Text size |
+| `displayTextSmall` / `Normal` / `Large` / `Larger` | صغير / عادي / كبير / كبير جداً | Small / Normal / Large / Larger |
+| `displayFont` | نوع الخط | Font |
+| `displayFontTajawal` | تجوّل (الافتراضي) | Tajawal (default) |
+| `displayFontSystem` | خط ويندوز (Segoe UI) | Windows font (Segoe UI) |
+| `displayPreview` | معاينة: فاتورة INV-00042 بمبلغ 12,500.00 | Preview: invoice INV-00042, 12,500.00 |
+| `displayReset` | استعادة الإعدادات الافتراضية | Restore defaults |
+| `keyZoomIn` | تكبير الواجهة أو تصغيرها | Larger or smaller interface |
+| `keyZoomReset` | حجم الواجهة الافتراضي | Default interface size |

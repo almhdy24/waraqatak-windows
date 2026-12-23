@@ -221,3 +221,20 @@ There are no translucent, blurred or gradient surfaces. `test/desktop_ux/round3_
   - Sync: red when it needs attention, amber when paused or offline, green when working.
   - Licence: amber for any state that limits the app.
 - **Disabled buttons** use the Material disabled colours.
+
+### Display settings (`lib/desktop/display_settings.dart`)
+
+Settings › Appearance › Display. These are remembered per PC.
+
+| Setting | Values | Effect |
+|---|---|---|
+| «حجم الواجهة» (interface size) | 90%, 100%, 110%, 125%, 150% | The app is laid out at window size ÷ zoom and scaled to fill the window, like browser zoom. Density follows the zoomed size, so 150% on a 1366x768 window lays out as 911x512 compact. Shortcuts: Ctrl+= or Ctrl+Num+ (larger), Ctrl+- or Ctrl+Num- (smaller), Ctrl+0 (100%). |
+| «حجم الخط» (text size) | 90%, 100%, 115%, 130% | Multiplies the Windows text scale after the density clamp. |
+| «نوع الخط» (font) | Tajawal (default), Windows font (Segoe UI) | Rebuilds the theme with the chosen family. |
+
+«استعادة الإعدادات الافتراضية» resets all three. `test/desktop_ux/display_settings_test.dart` covers:
+- the zoom geometry and density;
+- the keyboard steps;
+- the text and font choices;
+- the main screens at 150% with 130% text, at 125% with 115% text, and at 90% with 90% text;
+- the settings section.

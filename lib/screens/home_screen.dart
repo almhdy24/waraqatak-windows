@@ -1103,15 +1103,24 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             segments: [
               ButtonSegment(
                 value: DateRangePreset.today,
-                label: Text(l10n.today, maxLines: 1),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(l10n.today, maxLines: 1),
+                ),
               ),
               ButtonSegment(
                 value: DateRangePreset.last7Days,
-                label: Text(l10n.last7Days, maxLines: 1),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(l10n.last7Days, maxLines: 1),
+                ),
               ),
               ButtonSegment(
                 value: DateRangePreset.thisMonth,
-                label: Text(l10n.thisMonth, maxLines: 1),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(l10n.thisMonth, maxLines: 1),
+                ),
               ),
             ],
             selected: {
