@@ -141,7 +141,7 @@ extension SyncStrings on AppLocalizations {
     '2. On the phone press "Scan the PC code" and scan the code shown here, or type here the short code shown on the phone.',
   );
   String get joinStep3 => _p('٣. وافق على الهاتف، ثم تأكد أن الرقم نفسه على الجهازين.', '3. Approve on the phone, then check both show the same number.');
-  String get joinScanTitle => _p('امسح هذا الرمز بهاتفك', 'Scan this code with your phone');
+  String get joinScanTitle => _p('امسح هذا الرمز بالهاتف', 'Scan this code with the phone');
   String get joinScanSteps => _p('على الهاتف: «ربط كمبيوتر بهذا الهاتف» ← «مسح رمز الكمبيوتر».', 'On the phone: "Link a PC to this phone", then "Scan the PC code".');
   String get joinScanRenews => _p('يتجدد الرمز تلقائياً ولا يحتوي على أي من بياناتك. ننتقل للخطوة التالية بمجرد أن يمسحه الهاتف.', 'The code renews by itself and holds none of your data. We move on as soon as the phone scans it.');
   String get joinScanSemantics => _p('رمز يمسحه الهاتف لإرسال الربط إلى هذا الكمبيوتر.', 'Code the phone scans to send the link to this PC.');

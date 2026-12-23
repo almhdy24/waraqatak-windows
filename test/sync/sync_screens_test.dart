@@ -231,9 +231,12 @@ void main() {
     await tester.pump();
     expect(find.text(l.joinStep1), findsOneWidget);
     expect(find.byKey(const ValueKey('join_blocked')), findsOneWidget);
+    // The screen is a lazy list: scroll to the paste way at the bottom.
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('join_continue')), 300, scrollable: find.byType(Scrollable).first);
     final go = tester.widget<FilledButton>(find.byKey(const ValueKey('join_continue')));
     expect(go.onPressed, isNull);
     // The short code box is there; while blocked no scan code is shown.
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('join_short_code')), -300, scrollable: find.byType(Scrollable).first);
     expect(find.byKey(const ValueKey('join_short_code')), findsOneWidget);
     expect(find.byKey(const ValueKey('join_ticket_qr')), findsNothing);
     final codeGo = tester.widget<FilledButton>(find.byKey(const ValueKey('join_code_continue')));
