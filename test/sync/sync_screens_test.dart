@@ -298,7 +298,12 @@ void main() {
     expect(keyed('sync_beta_note'), findsOneWidget);
     expect(find.text(l.syncBetaNote), findsOneWidget);
     for (final t in [l.syncBetaBadge, l.syncBetaNote]) {
-      expect(RegExp('اضغط|اسحب|المس|هاتفك').hasMatch(t), isFalse, reason: t);
+      // Whole words only: «المس» (touch) is a prefix of other words.
+      expect(
+        RegExp(r'(^|[\s،.:])(اضغط|اسحب|المس|هاتفك)([\s،.:]|$)').hasMatch(t),
+        isFalse,
+        reason: t,
+      );
     }
   });
 

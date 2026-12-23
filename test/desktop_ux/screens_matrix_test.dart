@@ -230,8 +230,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('confirm_dialog_ok')));
     await settle(tester, 3);
     expect(await exit, isTrue);
+    // Whole words only: «المس» (touch) is inside «المستندات» (documents).
     expect(
-      RegExp('اضغط|اسحب|المس|هاتفك').hasMatch(ar.exitUnsavedMessage('x')),
+      RegExp(r'(^|[\s،.:])(اضغط|اسحب|المس|هاتفك)([\s،.:]|$)')
+          .hasMatch(ar.exitUnsavedMessage('x')),
       isFalse,
     );
     _noError(tester, 'exit');
