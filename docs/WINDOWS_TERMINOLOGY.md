@@ -457,3 +457,27 @@ Changed: the shortcut sheet line for F1 reads «مركز المساعدة» (`he
 | `syncErrorText(leave_offline)` | ألغيت المزامنة على هذا الكمبيوتر دون اتصال. سيُبلَّغ الجهاز الآخر عند الاتصال. | Sync was turned off on this PC while offline. The other device is told when online. |
 | `syncErrorText(seal_before_restore)` | حُفظت تغييراتك غير المرسلة قبل الاستعادة لتُرسل لاحقاً. | Your unsent changes were kept before the restore and will be sent later. |
 | Remove-line shortcut (changed) | Ctrl+Shift+Delete | Ctrl+Shift+Delete (Ctrl+Delete deletes a word in text fields) |
+
+## UX round 3 (density, sidebar, mouse)
+
+`lib/localization/desktop_strings.dart`. These follow the same rules as before: desktop words («انقر», never touch gestures).
+
+| Key | Arabic | English |
+|---|---|---|
+| `openInNewTab` | فتح في تبويب جديد | Open in a new tab |
+| `copyValueOf(x)` | نسخ «x» | Copy "x" |
+| `valueCopied` | تم النسخ. | Copied. |
+| `navAutoWidth` | تلقائي حسب عرض النافذة | Automatic by window width |
+| `navShowSection` | إظهار عناصر القسم | Show section items |
+| `navHideSection` | إخفاء عناصر القسم | Hide section items |
+| `syncNeedsAttentionShort` | المزامنة: تحتاج انتباهك | Sync: needs attention |
+| `licenceNeedsCheck` | تعذّر التحقق من الترخيص | Licence not verified |
+| `densityTitle` | كثافة العرض | Display density |
+| `densityAuto` | تلقائي حسب حجم النافذة | Automatic by window size |
+| `densityComfortableMode` | مريحة | Comfortable |
+| `densityCompactMode` | مضغوطة | Compact |
+| `densityHint` | المضغوطة تعرض صفوفاً وعناصر أكثر على الشاشات الصغيرة. | Compact fits more rows and items on small screens. |
+
+Moved, not reworded:
+- The licence verification lines (`lastVerified`, `checkNow`, `connectionCheck`, `cachedAccess`, `cachedExpired`) are no longer on the home page. They appear in the top-bar licence popover and in Settings › «التفعيل والترخيص».
+- The sync status in the top bar is a button that opens a details popover. It shows either the whole label or the icon alone, never a clipped label.

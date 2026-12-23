@@ -163,107 +163,125 @@ class _SideNavState extends State<SideNav> {
               end: BorderSide(color: DesktopTokens.borderOf(context)),
             ),
           ),
-          child: Stack(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          // The content is laid out at the target width and clipped while
+          // the container animates, so nothing overflows mid-animation.
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: AlignmentDirectional.centerStart,
+              minWidth: width,
+              maxWidth: width,
+              child: Stack(
                 children: [
-                  GestureDetector(
-                    key: const ValueKey('side_nav_header'),
-                    onDoubleTap: widget.onToggle,
-                    onSecondaryTapUp: (d) => _headerMenu(d.globalPosition),
-                    child: SizedBox(
-                      height: m.topBar,
-                      child: Row(
-                        children: [
-                          SizedBox(width: collapsed ? 8 : 8),
-                          IconButton(
-                            key: const ValueKey('side_nav_toggle'),
-                            tooltip: withShortcut(
-                              collapsed ? l.navExpand : l.navCollapse,
-                              'Ctrl+B',
-                            ),
-                            onPressed: widget.onToggle,
-                            icon: Icon(
-                              collapsed
-                                  ? Icons.menu_rounded
-                                  : Icons.menu_open_rounded,
-                            ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      GestureDetector(
+                        key: const ValueKey('side_nav_header'),
+                        onDoubleTap: widget.onToggle,
+                        onSecondaryTapUp: (d) => _headerMenu(d.globalPosition),
+                        child: SizedBox(
+                          height: m.topBar,
+                          child: Row(
+                            children: [
+                              SizedBox(width: collapsed ? 8 : 8),
+                              IconButton(
+                                key: const ValueKey('side_nav_toggle'),
+                                tooltip: withShortcut(
+                                  collapsed ? l.navExpand : l.navCollapse,
+                                  'Ctrl+B',
+                                ),
+                                onPressed: widget.onToggle,
+                                icon: Icon(
+                                  collapsed
+                                      ? Icons.menu_rounded
+                                      : Icons.menu_open_rounded,
+                                ),
+                              ),
+                              if (!collapsed && widget.header != null)
+                                Expanded(child: widget.header!),
+                            ],
                           ),
-                          if (!collapsed && widget.header != null)
-                            Expanded(child: widget.header!),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                  Divider(height: 1, color: DesktopTokens.borderOf(context)),
-                  Expanded(
-                    child: FocusTraversalGroup(
-                      child: Shortcuts(
-                        shortcuts: const {
-                          SingleActivator(LogicalKeyboardKey.arrowDown):
-                              NextFocusIntent(),
-                          SingleActivator(LogicalKeyboardKey.arrowUp):
-                              PreviousFocusIntent(),
-                        },
-                        child: ValueListenableBuilder<Set<String>>(
-                          valueListenable: SideNavPrefs.folded,
-                          builder: (context, folded, _) => Scrollbar(
-                            controller: _scroll,
-                            thumbVisibility: true,
-                            child: ListView(
-                              key: const ValueKey('side_nav_list'),
-                              controller: _scroll,
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              children: [
-                                for (final s in widget.sections)
-                                  if (collapsed)
-                                    _RailSection(
-                                      section: s,
-                                      currentId: widget.currentId,
-                                      onSelect: widget.onSelect,
-                                    )
-                                  else ...[
-                                    if (s.label != null)
-                                      _SectionHeader(
-                                        section: s,
-                                        folded: folded.contains(s.id),
-                                        holdsCurrent: s.entries.any(
-                                          (e) => e.id == widget.currentId,
-                                        ),
-                                      ),
-                                    if (s.label == null ||
-                                        !folded.contains(s.id))
-                                      for (final e in s.entries)
-                                        _NavItem(
-                                          entry: e,
-                                          selected: e.id == widget.currentId,
-                                          collapsed: false,
-                                          onTap: () => widget.onSelect(e),
-                                        ),
+                      Divider(
+                        height: 1,
+                        color: DesktopTokens.borderOf(context),
+                      ),
+                      Expanded(
+                        child: FocusTraversalGroup(
+                          child: Shortcuts(
+                            shortcuts: const {
+                              SingleActivator(LogicalKeyboardKey.arrowDown):
+                                  NextFocusIntent(),
+                              SingleActivator(LogicalKeyboardKey.arrowUp):
+                                  PreviousFocusIntent(),
+                            },
+                            child: ValueListenableBuilder<Set<String>>(
+                              valueListenable: SideNavPrefs.folded,
+                              builder: (context, folded, _) => Scrollbar(
+                                controller: _scroll,
+                                thumbVisibility: true,
+                                child: ListView(
+                                  key: const ValueKey('side_nav_list'),
+                                  controller: _scroll,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  children: [
+                                    for (final s in widget.sections)
+                                      if (collapsed)
+                                        _RailSection(
+                                          section: s,
+                                          currentId: widget.currentId,
+                                          onSelect: widget.onSelect,
+                                        )
+                                      else ...[
+                                        if (s.label != null)
+                                          _SectionHeader(
+                                            section: s,
+                                            folded: folded.contains(s.id),
+                                            holdsCurrent: s.entries.any(
+                                              (e) => e.id == widget.currentId,
+                                            ),
+                                          ),
+                                        if (s.label == null ||
+                                            !folded.contains(s.id))
+                                          for (final e in s.entries)
+                                            _NavItem(
+                                              entry: e,
+                                              selected:
+                                                  e.id == widget.currentId,
+                                              collapsed: false,
+                                              onTap: () => widget.onSelect(e),
+                                            ),
+                                      ],
                                   ],
-                              ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                      if (widget.footer != null) ...[
+                        Divider(
+                          height: 1,
+                          color: DesktopTokens.borderOf(context),
+                        ),
+                        widget.footer!,
+                      ],
+                    ],
                   ),
-                  if (widget.footer != null) ...[
-                    Divider(height: 1, color: DesktopTokens.borderOf(context)),
-                    widget.footer!,
-                  ],
+                  if (!collapsed)
+                    PositionedDirectional(
+                      end: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: 6,
+                      child: _ResizeHandle(),
+                    ),
                 ],
               ),
-              if (!collapsed)
-                PositionedDirectional(
-                  end: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: 6,
-                  child: _ResizeHandle(),
-                ),
-            ],
+            ),
           ),
         );
       },

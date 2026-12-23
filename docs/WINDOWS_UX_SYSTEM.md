@@ -104,3 +104,101 @@ Root: HKCU; Subkey: "Software\Classes\Waraqatak.Backup\shell\open\command"; Valu
 [Setup]
 ChangesAssociations=yes
 ```
+
+## Round 3: small laptops, density, grid, mouse (UX-3)
+
+The audit and the "before" screenshots are in `docs/WINDOWS_UX_ROUND3_AUDIT.md`. Target windows are 1366x768 at 150% and 125%, which give 911x512 and 1092x614 logical px.
+
+### Density (`lib/desktop/desktop_density.dart`, `lib/desktop/desktop_theme.dart`)
+
+- `DesktopFrame` wraps the whole app in `MaterialApp.builder`.
+  - It picks the density from the logical window size and the setting.
+  - It applies `DesktopTheme`, clamps the Windows text scale and sets `DesktopScrollBehavior`.
+- Density setting: Settings › «كثافة العرض», with three values. It is remembered per PC (pref `desktop_density`).
+  - «تلقائي» (auto): comfortable only from 1440x860; compact below.
+  - «مريحة» (comfortable).
+  - «مضغوطة» (compact).
+- Sizes per density:
+
+| | Compact | Comfortable |
+|---|---|---|
+| Body text | 13.5 (weight 500, Tajawal Medium) | 14 |
+| Table rows | 28 (tight) or 32 | 34 or 44 |
+| Controls (buttons, fields) | 32 | 36 |
+| Sidebar item | 32 | 36 |
+| Top bar | 48 | 56 |
+| Page side padding / card padding | 12 / 12 | 20 / 16 |
+| Grid gutter | 12 | 16 |
+
+- Text scale from the Windows setting is clamped to 0.9–1.15 in compact and 0.9–1.3 in comfortable, so fonts do not grow on top of the display scaling.
+- The minimum window is 900x560. It is smaller still when the monitor work area is smaller.
+
+### Grid and dashboard (`lib/desktop/dashboard/desktop_dashboard.dart`)
+
+- Zone 1 holds the four period KPIs: sales, purchases, received and paid. The cards are equal in width and height, 4, 2 or 1 per row (`kpiColumns`), so a card is never alone in a row.
+- Zone 2 has the recent documents (8 columns) beside the figures card (4 columns) and one uniform command grid.
+  - The figures card shows today's sales, owed to you and you owe.
+  - The command grid has equal cells, each with an icon, a label and its shortcut.
+  - Both sides share the same top and bottom edges. Below 860 px they stack.
+- Zone 3 holds the status cards (stock, alerts, device linking) at equal width and height.
+- Notices use `NoticeBar`: one line that always says what it means and offers what to do. An empty message renders nothing.
+- The technical licence and connection lines moved to the top-bar licence popover and to Settings › «التفعيل والترخيص».
+- The period is a compact segmented control plus a custom-range button.
+
+### Tokens (desktop variants, same teal)
+
+| Token | Value | Contrast |
+|---|---|---|
+| Page | `#EEF1F4` | Cards stand out by surface and border |
+| Card surface | `#FFFFFF` | |
+| Card border | `#D5DBE1` | 1.23:1 on page (non-text) |
+| Field and outlined-button border | `#848F9B` | 3.3:1 on white |
+| Text | `#1F2328` | 13.9:1 on page |
+| Secondary text | `#4B5563` | 7.6:1 on white, 6.7:1 on page |
+| Primary (actions) | `#155E63` | 7.5:1 on white |
+| Danger chip (light) | `#B91C1C` | 5.5:1 on its own tint |
+
+There are no translucent, blurred or gradient surfaces. `test/desktop_ux/round3_test.dart` checks every pair.
+
+### Mouse rules
+
+- Buttons:
+  - Rectangular with a 6 px radius, 28–36 px high.
+  - Hover tint 8%, pressed 16%, and a 2 px primary ring on keyboard focus.
+  - No ripple (`NoSplash`), and a hand cursor on everything clickable.
+- Icon-only buttons always have an Arabic tooltip, shown after 500 ms.
+- Tables:
+  - A hand cursor on rows. Hovering a row reveals its menu button («خيارات الصف»).
+  - Right-click shows the row actions, «فتح في تبويب جديد» and «نسخ «column»». The copy item copies the value of the cell under the mouse.
+  - Ctrl+click or middle-click opens the row in a new tab. Enter opens the focused row.
+  - Column edges show the resize cursor.
+- Recent documents on home: right-click offers open, open in a new tab and copy number. Ctrl+click and middle-click open a new tab.
+- Dashboard figures: right-click copies the value. The figures card is selectable (`SelectionArea`).
+- Scrolling:
+  - The mouse wheel and the trackpad scroll. Dragging with the mouse does not scroll, so it can select text.
+  - Scrollbars are always visible: 6 px, widening to 10 px on hover.
+
+### Sidebar (`lib/desktop/shell/side_nav.dart`)
+
+- It animates (180 ms) between the full list and a 56 px icon rail.
+  - Toggle with its button, Ctrl+B or a double-click on the header.
+  - Right-click the header for «تلقائي حسب عرض النافذة».
+- Below 1100 px it shows the rail automatically, unless the user pinned a state. Pinned is remembered.
+- The list scrolls with a visible scrollbar and the footer (backup) stays pinned. Every entry is reachable at 911x512, which is tested.
+- Section headings fold and unfold their items, and the folded sections are remembered.
+- The expanded width can be dragged between 200 and 320 px and is remembered.
+- In rail mode, each icon has a tooltip with its label and shortcut. Hovering a section opens a flyout with its labelled items.
+- Arrow keys move between items and Enter opens one.
+
+### Top bar
+
+- «فاتورة F2» and «بيع سريع F4» show their labels and shortcut hints while the bar is at least 760 or 860 px wide. When narrower they become icons with tooltips.
+- The sync status and licence status are buttons that open popovers with the details. The sync status shows either the whole label or the icon only, so a label is never clipped. This replaces the `ActionChip` that clipped «المزامنة تحتاج انتباهك» on narrow bars.
+
+### Window (`windows/runner/window_placement.h`)
+
+- On startup the saved rectangle is placed on the monitor it overlaps most. If it overlaps none (for example, its monitor was removed), it goes to the nearest monitor, or the primary one.
+- It is then clamped inside that monitor's work area, without dropping below the minimum unless the work area itself is smaller.
+- Work areas under 1280x760 logical always start maximized.
+- `WM_DPICHANGED` and `WM_DISPLAYCHANGE` re-clamp the window.
+- Unit tests in `windows/runner/test/window_placement_test.cpp` run in CI (x64 build jobs).

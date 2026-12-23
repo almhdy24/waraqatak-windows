@@ -233,7 +233,6 @@ abstract final class DesktopTheme {
       chipTheme: base.chipTheme.copyWith(
         padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 6),
         labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-        visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
         shape: shape,
         side: BorderSide(color: cs.outline),
       ),

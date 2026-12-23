@@ -216,6 +216,9 @@ void main() {
           of: find.byKey(const ValueKey('side_nav_list')),
           matching: find.byType(Scrollable),
         );
+        // Start from the top each time.
+        tester.state<ScrollableState>(list.first).position.jumpTo(0);
+        await tester.pump();
         for (final id in ids) {
           await tester.scrollUntilVisible(
             find.byKey(ValueKey(id)),
@@ -236,6 +239,7 @@ void main() {
       );
       // Expanded (Ctrl+B), animated, then every entry again.
       await _ctrl(tester, LogicalKeyboardKey.keyB);
+      await tester.pump();
       await tester.pump(SideNav.animation ~/ 2);
       final mid = tester.getSize(nav).width;
       expect(mid, greaterThan(SideNavPrefs.railWidth));
