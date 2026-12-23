@@ -860,7 +860,7 @@ class _DocumentItemFormState extends State<DocumentItemForm>
               ),
               const SizedBox(width: 8),
               SizedBox(
-                width: EditorLinesHeader.quantityWidth,
+                width: EditorLinesHeader.quantityOf(context),
                 child: AmountField(
                   controller: widget.quantityController,
                   focusNode: _quantityFocusNode,
@@ -879,7 +879,7 @@ class _DocumentItemFormState extends State<DocumentItemForm>
               ),
               const SizedBox(width: 8),
               SizedBox(
-                width: EditorLinesHeader.priceWidth,
+                width: EditorLinesHeader.priceOf(context),
                 child: AmountField(
                   controller: widget.priceController,
                   decoration: deco(l10n.itemPrice),
@@ -899,7 +899,7 @@ class _DocumentItemFormState extends State<DocumentItemForm>
                 ),
               ),
               SizedBox(
-                width: EditorLinesHeader.totalWidth,
+                width: EditorLinesHeader.totalOf(context),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(top: 10, end: 4),
                   child: Text(

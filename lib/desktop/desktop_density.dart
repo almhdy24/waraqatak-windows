@@ -66,6 +66,11 @@ abstract final class DesktopDensity {
       Density.comfortable;
 
   static bool compactOf(BuildContext context) => of(context) == Density.compact;
+
+  /// True inside the PC app frame ([DensityScope] present): shared widgets
+  /// pick their desktop form (rows and buttons instead of phone cards).
+  static bool inDesktop(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DensityScope>() != null;
 }
 
 class DensityScope extends InheritedWidget {

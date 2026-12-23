@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../database/database_helper.dart';
 import '../../localization/app_localizations.dart';
 import '../../localization/desktop_strings.dart';
+import '../desktop_density.dart';
 import '../desktop_tokens.dart';
 import '../widgets/page_header.dart';
 import '../shell/workspace_tabs.dart';
@@ -108,11 +109,16 @@ class DocumentEditorLayout extends StatefulWidget {
   /// Adds lines pasted from Excel (Ctrl+Shift+V or the toolbar button).
   final Future<void> Function(List<PastedLine> lines)? onPaste;
 
-  /// Two panes on regular and wide windows (>= 1100 px); compact windows
-  /// keep the original one-column editor with its bottom save bar.
+  /// Two panes from the minimum desktop window up (UX-3: also 1366x768 at
+  /// 150%, 911 px); only narrower windows keep the one-column editor with
+  /// its bottom save bar.
   static bool isTwoPane(BuildContext context) =>
-      MediaQuery.sizeOf(context).width >= DesktopTokens.regularFrom;
-  static const double rowsFrom = 700;
+      MediaQuery.sizeOf(context).width >= DesktopTokens.minWindow.width;
+
+  /// Lines become table rows from this pane width (compact column widths
+  /// on small windows, see [EditorLinesHeader]).
+  static double rowsFrom(BuildContext context) =>
+      DesktopDensity.compactOf(context) ? 520 : 700;
 
   @override
   State<DocumentEditorLayout> createState() => _DocumentEditorLayoutState();
@@ -241,19 +247,25 @@ class _DocumentEditorLayoutState extends State<DocumentEditorLayout> {
               )
             : LayoutBuilder(
                 builder: (context, box) {
+                  final compact = DesktopDensity.compactOf(context);
                   final summaryW = box.maxWidth >= 1400
                       ? 380.0
+                      : compact
+                      ? 264.0
                       : DesktopTokens.editorSummary;
+                  final pad = compact ? 12.0 : DesktopTokens.s6;
                   final linesW = box.maxWidth - summaryW - 1;
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
                         child: EditorLineLayout(
-                          rows: linesW >= DocumentEditorLayout.rowsFrom,
+                          rows:
+                              linesW - pad * 2 >=
+                              DocumentEditorLayout.rowsFrom(context) - 48,
                           child: ListView(
                             key: const ValueKey('editor_lines_pane'),
-                            padding: const EdgeInsets.all(DesktopTokens.s6),
+                            padding: EdgeInsets.all(pad),
                             children: [_numberStrip(context), ...widget.main],
                           ),
                         ),
@@ -273,10 +285,10 @@ class _DocumentEditorLayoutState extends State<DocumentEditorLayout> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(
-                                20,
-                                16,
-                                20,
+                              padding: EdgeInsetsDirectional.fromSTEB(
+                                compact ? 12 : 20,
+                                compact ? 10 : 16,
+                                compact ? 12 : 20,
                                 4,
                               ),
                               child: Text(
@@ -286,17 +298,17 @@ class _DocumentEditorLayoutState extends State<DocumentEditorLayout> {
                             ),
                             Expanded(
                               child: ListView(
-                                padding: const EdgeInsets.fromLTRB(
-                                  20,
+                                padding: EdgeInsets.fromLTRB(
+                                  compact ? 12 : 20,
                                   8,
-                                  20,
-                                  16,
+                                  compact ? 12 : 20,
+                                  compact ? 10 : 16,
                                 ),
                                 children: widget.summary,
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.all(16),
+                              padding: EdgeInsets.all(compact ? 10 : 16),
                               decoration: BoxDecoration(
                                 border: Border(
                                   top: BorderSide(
@@ -363,6 +375,17 @@ class EditorLinesHeader extends StatelessWidget {
   static const double priceWidth = 120;
   static const double totalWidth = 112;
 
+  // Column widths for the current density (UX-3: narrower on small
+  // laptop windows so the lines stay rows, not phone cards).
+  static double quantityOf(BuildContext c) =>
+      DesktopDensity.compactOf(c) ? 72 : quantityWidth;
+  static double priceOf(BuildContext c) =>
+      DesktopDensity.compactOf(c) ? 100 : priceWidth;
+  static double totalOf(BuildContext c) =>
+      DesktopDensity.compactOf(c) ? 96 : totalWidth;
+  static double actionsOf(BuildContext c) =>
+      DesktopDensity.compactOf(c) ? 64 : 96;
+
   @override
   Widget build(BuildContext context) {
     if (!EditorLineLayout.rowsOf(context)) return const SizedBox.shrink();
@@ -388,14 +411,14 @@ class EditorLinesHeader extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(flex: 4, child: t(l.itemDescription)),
           const SizedBox(width: 8),
-          SizedBox(width: quantityWidth, child: t(l.itemQuantity)),
+          SizedBox(width: quantityOf(context), child: t(l.itemQuantity)),
           const SizedBox(width: 8),
-          SizedBox(width: priceWidth, child: t(l.itemPrice)),
+          SizedBox(width: priceOf(context), child: t(l.itemPrice)),
           SizedBox(
-            width: totalWidth,
+            width: totalOf(context),
             child: t(l.lineTotal, align: TextAlign.end),
           ),
-          const SizedBox(width: 96),
+          SizedBox(width: actionsOf(context)),
         ],
       ),
     );
