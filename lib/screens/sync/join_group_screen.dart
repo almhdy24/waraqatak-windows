@@ -304,6 +304,10 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
     }
   }
 
+  /// Set once the screen has started closing after done or a failure past
+  /// admission, so a repeated notification cannot pop twice.
+  bool _closing = false;
+
   void _changed() {
     final a = _attempt;
     if (a == null || !mounted) {
@@ -314,13 +318,23 @@ class _JoinGroupScreenState extends State<JoinGroupScreen> {
         (a.state == JoinState.failed && _s.isLinked)) {
       // The home screen reads the actual error and snapshot state. Finishing
       // the request alone doesn't guarantee receipt of the initial data.
+      if (_closing) {
+        return;
+      }
+      _closing = true;
       if (a.state == JoinState.failed) {
         AppSnackBar.show(
           context,
           AppLocalizations.of(context).joinErrorText(a.error ?? 'unknown'),
         );
       }
-      Navigator.pop(context, true);
+      // Close after the rebuild above: it releases the PopScope that blocked
+      // leaving during the import (canPop is still false until then).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.pop(context, true);
+        }
+      });
     }
   }
 

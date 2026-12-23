@@ -632,6 +632,9 @@ void main() {
   testWidgets(
     'link a device: approve before asking to compare the six digits',
     (tester) async {
+      // find.bySemanticsLabel needs the semantics tree.
+      final semantics = tester.ensureSemantics();
+      addTearDown(semantics.dispose);
       await tester.runAsync(() => s.found(name: 'PC'));
       expect(s.isLinked, isTrue);
       await tester.pumpWidget(app(const LinkDeviceScreen()));

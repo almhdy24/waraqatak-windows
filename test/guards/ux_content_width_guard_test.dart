@@ -23,7 +23,10 @@ void main() {
           src.contains('MasterDetailLayout') ||
           src.contains('LayoutBuilder') ||
           src.contains('DocumentEditorLayout') ||
-          src.contains('SettingsTwoPane')) {
+          src.contains('SettingsTwoPane') ||
+          // Sync linking screens: LayoutBuilder + max 600/960 wide
+          // (lib/widgets/sync_widgets.dart).
+          src.contains('SyncLinkBody(')) {
         continue;
       }
       offenders.add(path);
