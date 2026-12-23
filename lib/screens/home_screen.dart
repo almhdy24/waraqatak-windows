@@ -2,6 +2,7 @@ import 'dart:async';
 import '../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import '../desktop/dashboard/desktop_dashboard.dart';
+import '../desktop/widgets/blocks.dart' show ChipTone, NoticeBar;
 import 'main_shell.dart';
 import 'package:intl/intl.dart';
 
@@ -420,7 +421,9 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           // licence and connection lines live in the top-bar licence
           // popover and in Settings > Licence.
           banners: [
-            if (_buildSubscriptionBanner(l10n) case final banner?) banner,
+            if (_buildSubscriptionBanner(l10n, desktop: true)
+                case final banner?)
+              banner,
           ],
           periodBar: _desktopPeriodBar(l10n),
           metrics: [
@@ -940,7 +943,10 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget? _buildSubscriptionBanner(AppLocalizations l10n) {
+  Widget? _buildSubscriptionBanner(
+    AppLocalizations l10n, {
+    bool desktop = false,
+  }) {
     final e = _entitlement;
     if (e == null) return null;
 
@@ -990,6 +996,28 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         isWarning = true;
         actionLabel = l10n.enterActivationKeyAction;
         onAction = _openActivationScreen;
+    }
+
+    // UX-3: on the PC dashboard, the same notice as a one-line NoticeBar
+    // (message plus what to do, close when dismissible).
+    if (desktop) {
+      return NoticeBar(
+        key: const ValueKey('home_subscription_notice'),
+        message: message,
+        icon: isWarning ? Icons.warning_amber_rounded : Icons.info_outline,
+        tone: switch (status) {
+          AppStatus.warning => ChipTone.warning,
+          AppStatus.success => ChipTone.success,
+          AppStatus.danger => ChipTone.danger,
+          _ => ChipTone.info,
+        },
+        actionLabel: actionLabel,
+        onAction: onAction,
+        onDismiss: dismissible
+            ? () => setState(() => _freeModeBannerDismissed = true)
+            : null,
+        dismissTooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+      );
     }
 
     final bgColor = AppStatusColors.bg(context, status);

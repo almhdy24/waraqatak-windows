@@ -415,6 +415,7 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
             SizedBox(
               height: m.control,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (var j = i; j < i + 2; j++) ...[
                     if (j > i) const SizedBox(width: 6),

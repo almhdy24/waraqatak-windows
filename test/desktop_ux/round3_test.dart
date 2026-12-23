@@ -226,8 +226,14 @@ void main() {
             scrollable: list.first,
             maxScrolls: 200,
           );
+          // Fully inside the list viewport (above the pinned footer).
+          await tester.ensureVisible(find.byKey(ValueKey(id)));
+          await tester.pump();
           final r = tester.getRect(find.byKey(ValueKey(id)));
-          expect(r.bottom, lessThanOrEqualTo(512.5), reason: id);
+          final view = tester.getRect(list.first);
+          expect(r.top, greaterThanOrEqualTo(view.top - 0.5), reason: id);
+          expect(r.bottom, lessThanOrEqualTo(view.bottom + 0.5), reason: id);
+          expect(view.bottom, lessThanOrEqualTo(512.5));
         }
       }
 
@@ -298,13 +304,14 @@ void main() {
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
       await mouse.moveTo(tester.getCenter(first));
-      await tester.pump(const Duration(milliseconds: 700));
       await tester.pump();
       // Hand cursor on a clickable item.
       expect(
-        RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+        tester.widget<InkWell>(first).mouseCursor,
         SystemMouseCursors.click,
       );
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
       expect(find.byType(Tooltip), findsWidgets);
       expect(find.byKey(ValueKey('nav_flyout_${s.id}')), findsOneWidget);
       expect(

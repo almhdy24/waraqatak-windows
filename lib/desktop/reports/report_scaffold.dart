@@ -971,11 +971,20 @@ class ReportScaffoldState extends State<ReportScaffold> {
       ),
     );
     if (!_chart || r.chart.isEmpty) return table;
-    return Column(
-      children: [
-        SizedBox(height: 180, child: ReportBarChart(points: r.chart)),
-        Expanded(child: table),
-      ],
+    // UX-3: on short windows (911x512) the chart gives way to the table.
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxHeight < 360) return table;
+        return Column(
+          children: [
+            SizedBox(
+              height: math.min(180.0, box.maxHeight * 0.4),
+              child: ReportBarChart(points: r.chart),
+            ),
+            Expanded(child: table),
+          ],
+        );
+      },
     );
   }
 

@@ -293,5 +293,7 @@ void main() {
 /// Fails with the full error (widget and file) so CI logs show the cause.
 void _noError(WidgetTester tester, String where) {
   final e = tester.takeException();
-  expect(e, isNull, reason: '$where\n$e\n${overflowing(tester)}');
+  // Full diagnostics (the widget that overflowed and its file) for CI logs.
+  final detail = e is FlutterError ? e.toStringDeep() : '$e';
+  expect(e, isNull, reason: '$where\n$detail\n${overflowing(tester)}');
 }
