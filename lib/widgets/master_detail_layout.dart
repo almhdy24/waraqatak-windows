@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../desktop/desktop_density.dart';
 import 'responsive.dart';
 
 /// UX-1 D-02: list on the start side, the selected item's detail beside it,
@@ -28,6 +29,11 @@ class MasterDetailLayout extends StatelessWidget {
       builder: (context, constraints) {
         final twoPane = constraints.maxWidth >= Breakpoints.masterDetail;
         if (!twoPane) return masterBuilder(context, false);
+        // UX-3: on small desktop windows the list takes the full width
+        // until something is selected (no empty "select an item" pane).
+        if (detail == null && DesktopDensity.compactOf(context)) {
+          return masterBuilder(context, true);
+        }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

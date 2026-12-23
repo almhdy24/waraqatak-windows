@@ -427,7 +427,6 @@ class _RailSectionState extends State<_RailSection> {
   @override
   Widget build(BuildContext context) {
     final s = widget.section;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     final items = [
       for (final e in s.entries)
         _NavItem(
@@ -442,8 +441,9 @@ class _RailSectionState extends State<_RailSection> {
     ];
     return MenuAnchor(
       controller: _menu,
-      alignmentOffset: Offset(rtl ? -4 : 4, 0),
-      style: const MenuStyle(alignment: AlignmentDirectional.topStart),
+      alignmentOffset: Offset.zero,
+      // Opens beside the rail, towards the content (left in Arabic).
+      style: const MenuStyle(alignment: AlignmentDirectional.topEnd),
       menuChildren: [
         MouseRegion(
           onEnter: (_) {
