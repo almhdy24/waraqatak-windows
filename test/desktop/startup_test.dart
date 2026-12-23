@@ -38,6 +38,12 @@ void main() {
           client:MockClient((req) async {
             paths.add(req.url.path.split('/').last);
             if (paths.last=='redeem') return http.Response('{"ok":false,"code":"invalid_invite"}',403);
+            // The licence check after invalid_invite (SDK 2.4.0), shaped like
+            // the server's answer for an installation that holds nothing.
+            if (paths.last=='check') {
+              return http.Response(jsonEncode({'ok':true,'active':false,'features':<String>[],'grants':<Object>[],
+                'server_time':DateTime.now().millisecondsSinceEpoch~/1000}),200);
+            }
             return http.Response(jsonEncode({
               'ok':true,'state':'eligible','days':7,'features':['pro'],
               'remaining_seconds':0,'server_time':DateTime.now().millisecondsSinceEpoch~/1000,
@@ -61,8 +67,7 @@ void main() {
           // SDK 2.4.0: an invalid_invite answer is followed by read-only
           // licence checks (a code this installation already redeemed is not
           // reported as wrong); the code itself is redeemed exactly once.
-          expect(paths.take(2),['status','redeem']);
-          expect(paths.skip(2),everyElement('check'));
+          expect(paths,['status','redeem','check']);
           final afterActivation=List.of(paths);
           expect(find.text(l.activationInvalidKey),findsOneWidget);
           // Removing the configuration must also remove a stale trial offer.
