@@ -2,8 +2,8 @@
   #define Arch "x64"
 #endif
 #define Product "ورقتك (Waraqatak)"
-#define HelpURL "https://almhdy24.com/products/waraqatak/help/"
-#define PolicyURL "https://almhdy24.com/products/waraqatak/privacy.html"
+#define HelpURL "https://almhdy24.com/waraqatak/help/"
+#define PolicyURL "https://almhdy24.com/waraqatak/privacy/"
 #define Art "..\build\installer-art\"
 #define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\ElmahdiDev.Waraqatak.Windows_is1"
 
@@ -15,7 +15,7 @@ AppVersion={#Marketing}
 AppPublisher=Elmahdi Dev
 AppPublisherURL=https://almhdy24.com
 AppSupportURL={#HelpURL}
-AppUpdatesURL=https://almhdy24.com/products/waraqatak/
+AppUpdatesURL=https://almhdy24.com/waraqatak/
 AppCopyright=(c) 2026 Elmahdi Dev
 VersionInfoCompany=Elmahdi Dev
 VersionInfoDescription={#Product}
