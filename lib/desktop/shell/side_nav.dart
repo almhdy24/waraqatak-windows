@@ -490,25 +490,29 @@ class _RailSectionState extends State<_RailSection> {
           ),
         ),
       ],
-      child: MouseRegion(
-        onEnter: (_) {
-          _overGroup = true;
-          _update();
-        },
-        onExit: (_) {
-          _overGroup = false;
-          _update();
-        },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (s.label != null)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                child: Divider(height: 1),
-              ),
-            ...items,
-          ],
+      // Right-click opens the same flyout (the sidebar's context menu).
+      child: GestureDetector(
+        onSecondaryTapUp: (_) => _menu.open(),
+        child: MouseRegion(
+          onEnter: (_) {
+            _overGroup = true;
+            _update();
+          },
+          onExit: (_) {
+            _overGroup = false;
+            _update();
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (s.label != null)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: Divider(height: 1),
+                ),
+              ...items,
+            ],
+          ),
         ),
       ),
     );

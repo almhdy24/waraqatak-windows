@@ -18,7 +18,11 @@ import 'package:warqatek/models/product.dart';
 import 'package:warqatek/services/access/session_manager.dart';
 import 'package:warqatek/services/access/user_session_scope.dart';
 import 'package:warqatek/services/document_service.dart';
+import 'package:warqatek/desktop/desktop_density.dart';
 import 'package:warqatek/desktop/desktop_theme.dart';
+import 'package:warqatek/desktop/desktop_tokens.dart';
+import 'package:warqatek/desktop/shell/desktop_shell.dart';
+import 'package:warqatek/desktop/shell/side_nav.dart';
 import 'package:warqatek/theme.dart';
 
 /// Window sizes and text scales every main screen must survive (UX-2,
@@ -175,6 +179,12 @@ Future<void> pumpUx(
   SharedPreferences.setMockInitialValues({
     'analytics_first_run_notice_shown': true,
   });
+  // ...and the automatic sidebar and density (no state pinned by an
+  // earlier test).
+  DesktopNavigation.collapsed.value = null;
+  SideNavPrefs.folded.value = {};
+  SideNavPrefs.width.value = DesktopTokens.sideNavWide;
+  DesktopDensity.debugReset();
   await tester.pumpWidget(
     LanguageProvider(
       langCode: 'ar',

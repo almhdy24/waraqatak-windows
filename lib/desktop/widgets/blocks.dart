@@ -380,25 +380,30 @@ class _SkeletonState extends State<Skeleton>
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context).colorScheme.surfaceContainerHighest;
+    // UX-3: never overflows a short window (the rows past the bottom are
+    // simply cut off).
     return FadeTransition(
       opacity: Tween(begin: 0.45, end: 1.0).animate(_c),
-      child: Padding(
-        padding: const EdgeInsets.all(DesktopTokens.s6),
-        child: Column(
-          key: const ValueKey('skeleton'),
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < widget.rows; i++)
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                height: widget.height,
-                width: i.isEven ? double.infinity : 240,
-                decoration: BoxDecoration(
-                  color: base,
-                  borderRadius: BorderRadius.circular(4),
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Padding(
+          padding: const EdgeInsets.all(DesktopTokens.s6),
+          child: Column(
+            key: const ValueKey('skeleton'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < widget.rows; i++)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  height: widget.height,
+                  width: i.isEven ? double.infinity : 240,
+                  decoration: BoxDecoration(
+                    color: base,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

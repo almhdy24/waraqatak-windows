@@ -270,6 +270,10 @@ void main() {
             )
             .first,
       );
+      await tester.ensureVisible(
+        find.byKey(ValueKey('nav_section_${section.id}')),
+      );
+      await tester.pump();
       await tester.tap(find.byKey(ValueKey('nav_section_${section.id}')));
       await settle(tester, 2);
       expect(SideNavPrefs.folded.value, contains(section.id));
@@ -313,6 +317,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pump();
       expect(find.byType(Tooltip), findsWidgets);
+      // Hover opens the flyout after a short delay; right-click opens it
+      // at once (the sidebar's context menu).
+      if (find.byKey(ValueKey('nav_flyout_${s.id}')).evaluate().isEmpty) {
+        await tester.tap(first, buttons: kSecondaryButton);
+        await tester.pump();
+        await tester.pump();
+      }
       expect(find.byKey(ValueKey('nav_flyout_${s.id}')), findsOneWidget);
       expect(
         find.byKey(ValueKey('nav_flyout_item_${s.entries.first.id}')),
