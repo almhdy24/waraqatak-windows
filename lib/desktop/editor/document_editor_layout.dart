@@ -256,7 +256,9 @@ class _DocumentEditorLayoutState extends State<DocumentEditorLayout> {
                   final summaryW = box.maxWidth >= 1400
                       ? 380.0
                       : compact
-                      ? 264.0
+                      // Wide enough for the three payment options (paid,
+                      // partly paid, unpaid) to stay readable.
+                      ? (box.maxWidth >= 1000 ? 300.0 : 280.0)
                       : DesktopTokens.editorSummary;
                   final pad = compact ? 12.0 : DesktopTokens.s6;
                   final linesW = box.maxWidth - summaryW - 1;

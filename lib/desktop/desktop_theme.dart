@@ -1,7 +1,11 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import 'package:flutter/services.dart';
+
+import '../theme.dart';
 import 'desktop_density.dart';
+import 'display_settings.dart';
 
 /// Desktop variants of the brand tokens (UX-3): same teal for actions,
 /// clearer surfaces and text for laptop LCDs. Every pair is checked by
@@ -34,7 +38,11 @@ abstract final class DesktopColors {
 /// hover, pressed and focus states (no touch ripples), dense controls in
 /// compact mode, 1 px borders, readable weights.
 abstract final class DesktopTheme {
-  static ThemeData apply(ThemeData base, Density density) {
+  static ThemeData apply(
+    ThemeData base,
+    Density density, {
+    String fontFamily = 'Tajawal',
+  }) {
     final compact = density == Density.compact;
     final m = compact ? DensityMetrics.compact : DensityMetrics.comfortable;
     final dark = base.brightness == Brightness.dark;
@@ -112,7 +120,7 @@ abstract final class DesktopTheme {
     );
     final pad = EdgeInsets.symmetric(horizontal: compact ? 12 : 16);
     final labelStyle = TextStyle(
-      fontFamily: 'Tajawal',
+      fontFamily: fontFamily,
       fontSize: compact ? 13 : 14,
       fontWeight: FontWeight.w700,
       height: 1.2,
@@ -342,21 +350,47 @@ class DesktopFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    return ValueListenableBuilder<DensityMode>(
-      valueListenable: DesktopDensity.mode,
-      builder: (context, mode, _) {
-        final density = DesktopDensity.resolve(mq.size, mode);
-        final theme = DesktopTheme.apply(Theme.of(context), density);
-        return DensityScope(
+    final baseTheme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        DesktopDensity.mode,
+        DisplaySettings.listenable,
+      ]),
+      builder: (context, _) {
+        // Interface size: the app is laid out for a smaller (or larger)
+        // logical window and scaled to fill the real one, like zoom in a
+        // browser. Density follows the zoomed size.
+        final ui = DisplaySettings.uiScale.value;
+        final size = mq.size / ui;
+        final density = DesktopDensity.resolve(size, DesktopDensity.mode.value);
+        final system = DisplaySettings.font.value == AppFont.system;
+        final family = system ? DisplaySettings.systemFontFamily : 'Tajawal';
+        final fonted = !system
+            ? baseTheme
+            : baseTheme.brightness == Brightness.dark
+            ? AppTheme.darkWith(family)
+            : AppTheme.lightWith(family);
+        final theme = DesktopTheme.apply(fonted, density, fontFamily: family);
+        final windowsText = mq.textScaler.clamp(
+          minScaleFactor: minText,
+          maxScaleFactor: density == Density.compact
+              ? maxTextCompact
+              : maxTextComfortable,
+        );
+        final text = DisplaySettings.textScale.value;
+        Widget app = DensityScope(
           density: density,
           child: MediaQuery(
             data: mq.copyWith(
-              textScaler: mq.textScaler.clamp(
-                minScaleFactor: minText,
-                maxScaleFactor: density == Density.compact
-                    ? maxTextCompact
-                    : maxTextComfortable,
-              ),
+              size: size,
+              devicePixelRatio: mq.devicePixelRatio * ui,
+              padding: mq.padding / ui,
+              viewPadding: mq.viewPadding / ui,
+              viewInsets: mq.viewInsets / ui,
+              // The user's text size multiplies the (clamped) Windows one.
+              textScaler: text == 1
+                  ? windowsText
+                  : TextScaler.linear(windowsText.scale(1) * text),
             ),
             child: Theme(
               data: theme,
@@ -367,7 +401,64 @@ class DesktopFrame extends StatelessWidget {
             ),
           ),
         );
+        if (ui != 1) app = _UiScale(scale: ui, child: app);
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(
+              LogicalKeyboardKey.equal,
+              control: true,
+            ): () =>
+                DisplaySettings.step(1),
+            const SingleActivator(
+              LogicalKeyboardKey.numpadAdd,
+              control: true,
+            ): () =>
+                DisplaySettings.step(1),
+            const SingleActivator(
+              LogicalKeyboardKey.minus,
+              control: true,
+            ): () =>
+                DisplaySettings.step(-1),
+            const SingleActivator(
+              LogicalKeyboardKey.numpadSubtract,
+              control: true,
+            ): () =>
+                DisplaySettings.step(-1),
+            const SingleActivator(
+              LogicalKeyboardKey.digit0,
+              control: true,
+            ): () =>
+                DisplaySettings.setUiScale(1),
+          },
+          child: app,
+        );
       },
     );
   }
+}
+
+/// Lays [child] out at window size / [scale] and paints it scaled to fill
+/// the window (hit testing follows the transform).
+class _UiScale extends StatelessWidget {
+  const _UiScale({required this.scale, required this.child});
+  final double scale;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => ClipRect(
+      child: Transform.scale(
+        scale: scale,
+        alignment: Alignment.topLeft,
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: box.maxWidth / scale,
+          maxWidth: box.maxWidth / scale,
+          minHeight: box.maxHeight / scale,
+          maxHeight: box.maxHeight / scale,
+          child: child,
+        ),
+      ),
+    ),
+  );
 }

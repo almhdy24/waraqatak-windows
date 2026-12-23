@@ -33,6 +33,20 @@ class AppTheme {
         textColor: text,
       );
 
+  /// The same themes with another font family (UX-3 display settings).
+  static ThemeData lightWith(String fontFamily) =>
+      _withFont(lightTheme, fontFamily, Brightness.light);
+  static ThemeData darkWith(String fontFamily) =>
+      _withFont(darkTheme, fontFamily, Brightness.dark);
+
+  static ThemeData _withFont(ThemeData t, String f, Brightness b) => _build(
+        brightness: b,
+        scheme: t.colorScheme,
+        background: t.scaffoldBackgroundColor,
+        textColor: b == Brightness.dark ? darkText : text,
+        fontFamily: f,
+      );
+
   static ThemeData get darkTheme => _build(
         brightness: Brightness.dark,
         scheme: ColorScheme.fromSeed(
@@ -54,6 +68,7 @@ class AppTheme {
     required ColorScheme scheme,
     required Color background,
     required Color textColor,
+    String fontFamily = 'Tajawal',
   }) {
     final radius12 = AppDesignTokens.br12;
 
@@ -62,24 +77,24 @@ class AppTheme {
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
-      fontFamily: 'Tajawal',
+      fontFamily: fontFamily,
       visualDensity: VisualDensity.standard,
       textTheme: TextTheme(
-        displayLarge: TextStyle(fontFamily: 'Tajawal', height: 1.3, color: textColor),
-        displayMedium: TextStyle(fontFamily: 'Tajawal', height: 1.3, color: textColor),
-        displaySmall: TextStyle(fontFamily: 'Tajawal', height: 1.3, color: textColor),
-        headlineLarge: TextStyle(fontFamily: 'Tajawal', height: 1.35, fontWeight: FontWeight.bold, color: textColor),
-        headlineMedium: TextStyle(fontFamily: 'Tajawal', height: 1.35, fontWeight: FontWeight.bold, color: textColor),
-        headlineSmall: TextStyle(fontFamily: 'Tajawal', height: 1.35, fontWeight: FontWeight.bold, color: textColor),
-        titleLarge: TextStyle(fontFamily: 'Tajawal', height: 1.35, fontWeight: FontWeight.bold, fontSize: 20, color: textColor),
-        titleMedium: TextStyle(fontFamily: 'Tajawal', height: 1.35, fontWeight: FontWeight.bold, fontSize: 16, color: textColor),
-        titleSmall: TextStyle(fontFamily: 'Tajawal', height: 1.35, fontWeight: FontWeight.bold, fontSize: 14, color: textColor),
-        bodyLarge: TextStyle(fontFamily: 'Tajawal', height: 1.45, fontSize: 16, color: textColor),
-        bodyMedium: TextStyle(fontFamily: 'Tajawal', height: 1.45, fontSize: 14, color: textColor),
-        bodySmall: TextStyle(fontFamily: 'Tajawal', height: 1.45, fontSize: 12, color: scheme.onSurfaceVariant),
-        labelLarge: TextStyle(fontFamily: 'Tajawal', height: 1.4, fontWeight: FontWeight.bold, fontSize: 14, color: textColor),
-        labelMedium: TextStyle(fontFamily: 'Tajawal', height: 1.4, fontWeight: FontWeight.w600, fontSize: 12, color: textColor),
-        labelSmall: TextStyle(fontFamily: 'Tajawal', height: 1.4, fontSize: 11, color: scheme.onSurfaceVariant),
+        displayLarge: TextStyle(fontFamily: fontFamily, height: 1.3, color: textColor),
+        displayMedium: TextStyle(fontFamily: fontFamily, height: 1.3, color: textColor),
+        displaySmall: TextStyle(fontFamily: fontFamily, height: 1.3, color: textColor),
+        headlineLarge: TextStyle(fontFamily: fontFamily, height: 1.35, fontWeight: FontWeight.bold, color: textColor),
+        headlineMedium: TextStyle(fontFamily: fontFamily, height: 1.35, fontWeight: FontWeight.bold, color: textColor),
+        headlineSmall: TextStyle(fontFamily: fontFamily, height: 1.35, fontWeight: FontWeight.bold, color: textColor),
+        titleLarge: TextStyle(fontFamily: fontFamily, height: 1.35, fontWeight: FontWeight.bold, fontSize: 20, color: textColor),
+        titleMedium: TextStyle(fontFamily: fontFamily, height: 1.35, fontWeight: FontWeight.bold, fontSize: 16, color: textColor),
+        titleSmall: TextStyle(fontFamily: fontFamily, height: 1.35, fontWeight: FontWeight.bold, fontSize: 14, color: textColor),
+        bodyLarge: TextStyle(fontFamily: fontFamily, height: 1.45, fontSize: 16, color: textColor),
+        bodyMedium: TextStyle(fontFamily: fontFamily, height: 1.45, fontSize: 14, color: textColor),
+        bodySmall: TextStyle(fontFamily: fontFamily, height: 1.45, fontSize: 12, color: scheme.onSurfaceVariant),
+        labelLarge: TextStyle(fontFamily: fontFamily, height: 1.4, fontWeight: FontWeight.bold, fontSize: 14, color: textColor),
+        labelMedium: TextStyle(fontFamily: fontFamily, height: 1.4, fontWeight: FontWeight.w600, fontSize: 12, color: textColor),
+        labelSmall: TextStyle(fontFamily: fontFamily, height: 1.4, fontSize: 11, color: scheme.onSurfaceVariant),
       ),
       // UX-2: the app bar reads as a desktop page header: surface colour,
       // 1 px bottom border, no shadow when content scrolls under it.
@@ -92,7 +107,7 @@ class AppTheme {
         shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
         centerTitle: false,
         titleTextStyle: TextStyle(
-          fontFamily: 'Tajawal',
+          fontFamily: fontFamily,
           fontWeight: FontWeight.bold,
           fontSize: 20,
           color: textColor,
@@ -105,8 +120,8 @@ class AppTheme {
           foregroundColor: scheme.onPrimary,
           minimumSize: const Size(64, AppDesignTokens.minTouchTarget),
           shape: RoundedRectangleBorder(borderRadius: radius12),
-          textStyle: const TextStyle(
-            fontFamily: 'Tajawal',
+          textStyle: TextStyle(
+            fontFamily: fontFamily,
             fontWeight: FontWeight.bold,
             height: 1.35,
           ),
@@ -116,8 +131,8 @@ class AppTheme {
         style: FilledButton.styleFrom(
           minimumSize: const Size(64, AppDesignTokens.minTouchTarget),
           shape: RoundedRectangleBorder(borderRadius: radius12),
-          textStyle: const TextStyle(
-            fontFamily: 'Tajawal',
+          textStyle: TextStyle(
+            fontFamily: fontFamily,
             fontWeight: FontWeight.bold,
             height: 1.35,
           ),
@@ -127,8 +142,8 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(64, AppDesignTokens.minTouchTarget),
           shape: RoundedRectangleBorder(borderRadius: radius12),
-          textStyle: const TextStyle(
-            fontFamily: 'Tajawal',
+          textStyle: TextStyle(
+            fontFamily: fontFamily,
             fontWeight: FontWeight.w600,
             height: 1.35,
           ),
@@ -137,8 +152,8 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           minimumSize: const Size(48, AppDesignTokens.minTouchTarget),
-          textStyle: const TextStyle(
-            fontFamily: 'Tajawal',
+          textStyle: TextStyle(
+            fontFamily: fontFamily,
             fontWeight: FontWeight.w600,
             height: 1.35,
           ),
@@ -179,13 +194,13 @@ class AppTheme {
           borderSide: BorderSide(color: scheme.error, width: 2),
         ),
         labelStyle: TextStyle(
-          fontFamily: 'Tajawal',
+          fontFamily: fontFamily,
           fontSize: 14,
           color: scheme.onSurfaceVariant,
           height: 1.35,
         ),
         hintStyle: TextStyle(
-          fontFamily: 'Tajawal',
+          fontFamily: fontFamily,
           fontSize: 14,
           color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
           height: 1.35,
@@ -217,7 +232,7 @@ class AppTheme {
         backgroundColor: scheme.surface,
         selectedColor: scheme.primary.withValues(alpha: 0.15),
         labelStyle: TextStyle(
-          fontFamily: 'Tajawal',
+          fontFamily: fontFamily,
           fontSize: 13,
           color: scheme.onSurface,
           height: 1.35,
@@ -229,8 +244,8 @@ class AppTheme {
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           textStyle: WidgetStateProperty.all(
-            const TextStyle(
-              fontFamily: 'Tajawal',
+            TextStyle(
+              fontFamily: fontFamily,
               fontWeight: FontWeight.w600,
               fontSize: 13,
               height: 1.35,
@@ -297,7 +312,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         indicatorColor: scheme.primary.withValues(alpha: 0.15),
         labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontFamily: 'Tajawal', fontSize: 12, height: 1.35),
+          TextStyle(fontFamily: fontFamily, fontSize: 12, height: 1.35),
         ),
       ),
       navigationRailTheme: NavigationRailThemeData(
@@ -305,13 +320,13 @@ class AppTheme {
         indicatorColor: scheme.primary.withValues(alpha: 0.15),
         selectedIconTheme: IconThemeData(color: scheme.primary),
         selectedLabelTextStyle: TextStyle(
-          fontFamily: 'Tajawal',
+          fontFamily: fontFamily,
           fontWeight: FontWeight.bold,
           color: scheme.primary,
           height: 1.35,
         ),
         unselectedLabelTextStyle: TextStyle(
-          fontFamily: 'Tajawal',
+          fontFamily: fontFamily,
           color: scheme.onSurfaceVariant,
           height: 1.35,
         ),

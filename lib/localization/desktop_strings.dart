@@ -205,6 +205,31 @@ extension DesktopStrings on AppLocalizations {
     'الرسم البياني يحتاج نافذة أطول. كبّر النافذة أو أخفِ الرسم.',
     'The chart needs a taller window. Enlarge the window or hide the chart.',
   );
+  String get displayTitle => _p('العرض', 'Display');
+  String get displayUiSize => _p('حجم الواجهة', 'Interface size');
+  String get displayUiSizeHint => _p(
+    'يكبّر أو يصغّر كل شيء في النافذة. الاختصارات: Ctrl+= و Ctrl+- و Ctrl+0.',
+    'Makes everything in the window larger or smaller. Shortcuts: Ctrl+=, Ctrl+- and Ctrl+0.',
+  );
+  String get displayTextSize => _p('حجم الخط', 'Text size');
+  String get displayTextSmall => _p('صغير', 'Small');
+  String get displayTextNormal => _p('عادي', 'Normal');
+  String get displayTextLarge => _p('كبير', 'Large');
+  String get displayTextLarger => _p('كبير جداً', 'Larger');
+  String get displayFont => _p('نوع الخط', 'Font');
+  String get displayFontTajawal => _p('تجوّل (الافتراضي)', 'Tajawal (default)');
+  String get displayFontSystem =>
+      _p('خط ويندوز (Segoe UI)', 'Windows font (Segoe UI)');
+  String get displayPreview => _p(
+    'معاينة: فاتورة INV-00042 بمبلغ 12,500.00',
+    'Preview: invoice INV-00042, 12,500.00',
+  );
+  String get displayReset =>
+      _p('استعادة الإعدادات الافتراضية', 'Restore defaults');
+  String get keyZoomIn =>
+      _p('تكبير الواجهة أو تصغيرها', 'Larger or smaller interface');
+  String get keyZoomReset =>
+      _p('حجم الواجهة الافتراضي', 'Default interface size');
   String get densityTitle => _p('كثافة العرض', 'Display density');
   String get densityAuto =>
       _p('تلقائي حسب حجم النافذة', 'Automatic by window size');

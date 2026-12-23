@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../desktop/desktop_density.dart';
+import '../desktop/display_settings.dart';
 import '../localization/desktop_strings.dart';
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:path_provider/path_provider.dart';
@@ -880,6 +881,116 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             themeScope?.onChangeThemeMode(s.first),
                       ),
                     ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  // Display: interface size, text size, font (per PC).
+                  ListenableBuilder(
+                    listenable: DisplaySettings.listenable,
+                    builder: (context, _) {
+                      Widget seg<T>(
+                        Key key,
+                        List<(T, String)> items,
+                        T value,
+                        ValueChanged<T> onChanged,
+                      ) => Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          16,
+                          0,
+                          16,
+                          12,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<T>(
+                            key: key,
+                            showSelectedIcon: false,
+                            segments: [
+                              for (final (v, label) in items)
+                                ButtonSegment(
+                                  value: v,
+                                  label: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(label),
+                                  ),
+                                ),
+                            ],
+                            selected: {value},
+                            onSelectionChanged: (v) => onChanged(v.first),
+                          ),
+                        ),
+                      );
+                      return Column(
+                        key: const ValueKey('settings_display'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.zoom_in_rounded),
+                            title: Text(l10n.displayUiSize),
+                            subtitle: Text(l10n.displayUiSizeHint),
+                          ),
+                          seg<double>(
+                            const ValueKey('display_ui_scale'),
+                            [
+                              for (final v in DisplaySettings.uiScales)
+                                (v, DisplaySettings.percent(v)),
+                            ],
+                            DisplaySettings.uiScale.value,
+                            DisplaySettings.setUiScale,
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.format_size_rounded),
+                            title: Text(l10n.displayTextSize),
+                          ),
+                          seg<double>(
+                            const ValueKey('display_text_scale'),
+                            [
+                              (0.9, l10n.displayTextSmall),
+                              (1.0, l10n.displayTextNormal),
+                              (1.15, l10n.displayTextLarge),
+                              (1.3, l10n.displayTextLarger),
+                            ],
+                            DisplaySettings.textScale.value,
+                            DisplaySettings.setTextScale,
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.font_download_outlined),
+                            title: Text(l10n.displayFont),
+                          ),
+                          seg<AppFont>(
+                            const ValueKey('display_font'),
+                            [
+                              (AppFont.tajawal, l10n.displayFontTajawal),
+                              (AppFont.system, l10n.displayFontSystem),
+                            ],
+                            DisplaySettings.font.value,
+                            DisplaySettings.setFont,
+                          ),
+                          Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              16,
+                              0,
+                              16,
+                              8,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.displayPreview,
+                                    key: const ValueKey('display_preview'),
+                                  ),
+                                ),
+                                TextButton(
+                                  key: const ValueKey('display_reset'),
+                                  onPressed: DisplaySettings.reset,
+                                  child: Text(l10n.displayReset),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   const Divider(height: 1, indent: 16, endIndent: 16),
                   // UX-3: display density (per PC, like the theme).

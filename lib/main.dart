@@ -27,6 +27,7 @@ import 'screens/splash_screen.dart';
 import 'theme.dart';
 import 'desktop/desktop_density.dart';
 import 'desktop/desktop_theme.dart';
+import 'desktop/display_settings.dart';
 import 'desktop/features/launch_file.dart';
 import 'utils/quick_sale_settings.dart';
 
@@ -90,6 +91,7 @@ Future<void> main([List<String> args = const []]) async {
       await SessionManager.instance.init();
       await QuickSaleSettings.instance.load(prefs);
       await DesktopDensity.load();
+      await DisplaySettings.load();
       await ImageStorageService.init();
       // Device sync stays off until the owner links this PC (contract 11).
       unawaited(

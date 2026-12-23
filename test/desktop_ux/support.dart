@@ -20,6 +20,7 @@ import 'package:warqatek/services/access/user_session_scope.dart';
 import 'package:warqatek/services/document_service.dart';
 import 'package:warqatek/desktop/desktop_density.dart';
 import 'package:warqatek/desktop/desktop_theme.dart';
+import 'package:warqatek/desktop/display_settings.dart';
 import 'package:warqatek/desktop/desktop_tokens.dart';
 import 'package:warqatek/desktop/shell/desktop_shell.dart';
 import 'package:warqatek/desktop/shell/side_nav.dart';
@@ -185,6 +186,7 @@ Future<void> pumpUx(
   SideNavPrefs.folded.value = {};
   SideNavPrefs.width.value = DesktopTokens.sideNavWide;
   DesktopDensity.debugReset();
+  DisplaySettings.debugReset();
   await tester.pumpWidget(
     LanguageProvider(
       langCode: 'ar',
