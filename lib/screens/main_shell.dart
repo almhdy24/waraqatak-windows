@@ -54,6 +54,12 @@ class MainShell extends StatefulWidget {
   static Future<void> Function(String title, IconData icon, Widget screen)?
   openViewTab;
 
+  /// Asked before the app closes (the window's X, Alt+F4): like Word or
+  /// Excel, unsaved documents are named and the owner goes back to them or
+  /// exits without saving. True when the app may close. Null outside the
+  /// PC shell (lock screen, first run), where nothing is being edited.
+  static Future<bool> Function()? confirmExit;
+
   @override
   State<MainShell> createState() => _MainShellState();
 }
@@ -156,6 +162,7 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     MainShell.openViewTab = (title, icon, screen) =>
         _openTab('view', title, icon, screen);
+    MainShell.confirmExit = _confirmExit;
     MainShell.globalRefreshNotifier.addListener(_handleGlobalRefresh);
     // Changes from linked devices were applied: reload the open lists.
     SyncService.instance.dataRevision.addListener(_handleGlobalRefresh);
@@ -304,6 +311,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void dispose() {
     MainShell.openViewTab = null;
+    if (MainShell.confirmExit == _confirmExit) MainShell.confirmExit = null;
     _shellFocus.dispose();
     for (final node in _searchNodes) {
       node.dispose();
@@ -346,6 +354,48 @@ class _MainShellState extends State<MainShell> {
     if (i == 0) {
       _homeKey.currentState?.reload();
     }
+  }
+
+  /// Before the app closes. Tabs marked unsaved (the dot) are listed in one
+  /// question; "Back to my work" shows the first of them and keeps the app
+  /// open. Windows in the main area and in unmarked tabs then close one by
+  /// one through their own unsaved-changes question; one kept open keeps
+  /// the app open.
+  Future<bool> _confirmExit() async {
+    if (!mounted) return true;
+    final unsaved = [for (final t in _tabs) if (t.dirty.value) t];
+    if (unsaved.isNotEmpty) {
+      final l = AppLocalizations.of(context);
+      final leave = await showConfirmDialog(
+        context,
+        title: l.exitUnsavedTitle,
+        message: l.exitUnsavedMessage(
+          [for (final t in unsaved) '• ${t.title}'].join('\n'),
+        ),
+        confirmLabel: l.exitWithoutSaving,
+        cancelLabel: l.exitBackToWork,
+      );
+      if (!mounted) return false;
+      if (!leave) {
+        final i = _tabs.indexOf(unsaved.first);
+        if (i >= 0) setState(() => _tab = i + 1);
+        return false;
+      }
+      return true;
+    }
+    for (var i = 0; i < _tabs.length; i++) {
+      final nav = _tabs[i].navKey.currentState;
+      if (nav == null) continue;
+      while (nav.canPop() && _tabs[i].observer.depth > 1) {
+        final before = _tabs[i].observer.depth;
+        setState(() => _tab = i + 1);
+        await nav.maybePop();
+        if (!mounted) return false;
+        if (_tabs[i].observer.depth >= before) return false;
+      }
+    }
+    if (_tab != 0) setState(() => _tab = 0);
+    return _unwind();
   }
 
   /// Closes the windows open in the content area, asking about unsaved

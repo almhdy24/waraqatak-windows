@@ -165,6 +165,16 @@ extension DesktopStrings on AppLocalizations {
     'This document has changes that are not saved and will be lost.',
   );
   String get tabCloseConfirm => _p('إغلاق دون حفظ', 'Close without saving');
+
+  // ------------------------------------------- closing the app (like Office)
+  String get exitUnsavedTitle =>
+      _p('لديك عمل غير محفوظ', 'You have unsaved work');
+  String exitUnsavedMessage(String documents) => _p(
+    'لم تُحفظ هذه المستندات بعد:\n$documents\n\nإذا خرجت الآن فستضيع التغييرات.',
+    'These documents are not saved yet:\n$documents\n\nIf you exit now, the changes will be lost.',
+  );
+  String get exitBackToWork => _p('العودة إلى العمل', 'Back to my work');
+  String get exitWithoutSaving => _p('الخروج دون حفظ', 'Exit without saving');
   String get keysCashier =>
       _p('البيع السريع (وضع الكاشير)', 'Quick sale (cashier mode)');
   String get keyQtyPlusMinus => _p(

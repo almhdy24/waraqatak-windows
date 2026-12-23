@@ -24,6 +24,7 @@ import 'services/image_storage_service.dart';
 import 'services/license_service.dart';
 import 'sync/sync_service.dart';
 import 'screens/splash_screen.dart';
+import 'screens/main_shell.dart';
 import 'theme.dart';
 import 'desktop/desktop_density.dart';
 import 'desktop/desktop_theme.dart';
@@ -171,6 +172,9 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
   Future<AppExitResponse> didRequestAppExit() async {
     if (DesktopBackup.restoring || BackupService.restoreBusy)
       return AppExitResponse.cancel;
+    // Unsaved work first, like Office: the owner may go back to it.
+    final confirm = MainShell.confirmExit;
+    if (confirm != null && !await confirm()) return AppExitResponse.cancel;
     if (_backupTimer != null) {
       await DesktopBackup.run(
         force: true,

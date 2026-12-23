@@ -310,6 +310,10 @@ New desktop shell, component, report and settings strings (`lib/localization/des
 | `tabCloseTitle` | إغلاق دون حفظ؟ | Close without saving? |
 | `tabCloseMessage` | في هذا المستند تغييرات لم تُحفظ وستضيع إذا أغلقته. | This document has changes that are not saved and will be lost. |
 | `tabCloseConfirm` | إغلاق دون حفظ | Close without saving |
+| `exitUnsavedTitle` | لديك عمل غير محفوظ | You have unsaved work |
+| `exitUnsavedMessage` | لم تُحفظ هذه المستندات بعد: … إذا خرجت الآن فستضيع التغييرات. | These documents are not saved yet: … If you exit now, the changes will be lost. |
+| `exitBackToWork` | العودة إلى العمل | Back to my work |
+| `exitWithoutSaving` | الخروج دون حفظ | Exit without saving |
 | `keysCashier` | البيع السريع (وضع الكاشير) | Quick sale (cashier mode) |
 | `keyQtyPlusMinus` | زيادة أو إنقاص كمية آخر صنف | Raise or lower the last item quantity |
 | `keyCustomer` | اختيار العميل | Choose the customer |

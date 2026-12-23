@@ -199,6 +199,47 @@ void main() {
     await settle(tester, 2);
   });
 
+  testWidgets('closing the app with unsaved work asks first, like Office', (
+    tester,
+  ) async {
+    await pumpUx(tester, const MainShell());
+    // Nothing being edited: the app may close at once.
+    expect(MainShell.confirmExit, isNotNull);
+    expect(await MainShell.confirmExit!(), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    await settle(tester, 5);
+    final field = find.descendant(
+      of: find.byType(InvoiceScreen),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(field.last, '3');
+    await settle(tester, 2);
+    expect(find.byKey(const ValueKey('workspace_tab_dirty_1')), findsOneWidget);
+    // Back to work: the app stays open with the document as it was.
+    var exit = MainShell.confirmExit!();
+    await settle(tester, 3);
+    expect(find.text(ar.exitUnsavedTitle), findsOneWidget);
+    expect(find.text(ar.exitWithoutSaving), findsOneWidget);
+    await tester.tap(find.text(ar.exitBackToWork));
+    await settle(tester, 3);
+    expect(await exit, isFalse);
+    expect(find.byKey(const ValueKey('workspace_tab_dirty_1')), findsOneWidget);
+    // Exit without saving: the app may close.
+    exit = MainShell.confirmExit!();
+    await settle(tester, 3);
+    await tester.tap(find.byKey(const ValueKey('confirm_dialog_ok')));
+    await settle(tester, 3);
+    expect(await exit, isTrue);
+    expect(
+      RegExp('اضغط|اسحب|المس|هاتفك').hasMatch(ar.exitUnsavedMessage('x')),
+      isFalse,
+    );
+    _noError(tester, 'exit');
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester, 2);
+    expect(MainShell.confirmExit, isNull);
+  });
+
   testWidgets('desktop wording: no touch words in new strings', (tester) async {
     final l = ar;
     for (final s in [
