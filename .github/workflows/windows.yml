@@ -307,11 +307,11 @@ jobs:
         if: matrix.task == 'build'
         continue-on-error: true
         timeout-minutes: 2
-        run: ./installer/capture.ps1
+        run: ./installer/capture.ps1 -Arch ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         if: always() && matrix.task == 'build'
         continue-on-error: true
         with:
-          name: installer-wizard-preview
+          name: installer-wizard-preview-${{ matrix.arch }}-${{ matrix.os }}
           path: build/wizard-preview/*.png
           if-no-files-found: ignore

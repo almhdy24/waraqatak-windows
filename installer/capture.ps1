@@ -1,4 +1,5 @@
 # Disposable CI desktop only. Capture the wizard, never the whole desktop.
+param([Parameter(Mandatory)][ValidateSet('x64','arm64')][string]$Arch)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { exit 0 }
 Add-Type -AssemblyName System.Drawing
@@ -14,7 +15,7 @@ public class WizardShot {
 '@
 $folder = New-Item -ItemType Directory -Force build/wizard-preview
 foreach ($language in 'ar','en') {
-  $launcher = Start-Process "./waraqatak-windows-$env:VERSION-setup.exe" -ArgumentList "/SP- /LANG=$language" -PassThru
+  $launcher = Start-Process "./waraqatak-windows-$env:VERSION-$Arch-setup.exe" -ArgumentList "/SP- /LANG=$language" -PassThru
   try {
     $window = [IntPtr]::Zero
     for ($i=0; $i -lt 20; $i++) {

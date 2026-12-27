@@ -319,7 +319,7 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
               confirmLabel: l10n.discardChanges,
               isDestructive: true,
             );
-            if (discard && context.mounted) Navigator.pop(context);
+            if (discard && mounted) Navigator.pop(context);
           },
           autovalidateMode: AutovalidateMode.onUserInteraction,
           child: ListView(

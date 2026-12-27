@@ -35,6 +35,10 @@ Work began on feat/exit-unsaved at e6c0a28. Only the Windows checkout is in scop
 - Passed flutter pub get --enforce-lockfile with the configured registry. The initial offline cache could not satisfy the lock. Passed the Python configuration guard, two validator tests and the C++ synthetic placement checks under Clang. Parsed the Windows workflow with the Dart YAML package. Applied Dart formatting to the new code and selected files, retaining existing formatting in large legacy files.
 - The first Flutter test attempt required the offline asset fixture. Subsequent attempts ended during loading without a test result. Heavy local checks stopped at the owner's request. Windows integration, full analysis, database, backup, sync and UI suites remain unverified.
 
+## Hosted verification history
+
+[Initial PR run](https://github.com/almhdy24/waraqatak-windows/actions/runs/52077691297) on 44cdd7e passed both analyzer jobs and three installed startup and close cycles on both x64 images. Tests exposed an outdated build constant, direct snackbar use and a changed SDK error type for malformed activation replies. The follow-up uses build 43 throughout, the shared notification helper, and an unavailable-service result for unreadable replies. The optional wizard capture also lacked the architecture in its installer filename. Discard artifacts from this initial run. Use only a green run for the corrected revision.
+
 ## Windows acceptance before release
 
 1. Require green Windows workflow jobs for this exact revision, including both architectures. Inspect the UX captures at 911×512 and 150% text, long Arabic labels, sidebar navigation, keyboard focus and dialog scrolling.

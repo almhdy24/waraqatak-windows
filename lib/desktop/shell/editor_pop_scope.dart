@@ -75,7 +75,7 @@ class _EditorPopScopeState extends State<EditorPopScope> {
         confirming = true;
         try {
           final leave = !widget.dirty() || await confirm();
-          if (mounted &&
+          if (context.mounted &&
               leave &&
               !widget.saving() &&
               ModalRoute.isCurrentOf(context) == true) {

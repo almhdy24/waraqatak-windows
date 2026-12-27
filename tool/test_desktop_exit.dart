@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../lib/desktop/desktop_exit.dart';
+import 'package:warqatek/desktop/desktop_exit.dart';
 
 void check(bool ok, String message) {
   if (!ok) throw StateError(message);

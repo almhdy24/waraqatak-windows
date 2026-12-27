@@ -26,6 +26,7 @@ import 'sync/sync_service.dart';
 import 'screens/splash_screen.dart';
 import 'screens/main_shell.dart';
 import 'theme.dart';
+import 'widgets/app_snackbar.dart';
 import 'desktop/desktop_density.dart';
 import 'desktop/desktop_exit.dart';
 import 'desktop/shell/editor_pop_scope.dart';
@@ -220,13 +221,13 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
   Timer? _backupTimer;
 
   final _exit = DesktopExit();
-  final _messenger = GlobalKey<ScaffoldMessengerState>();
   bool _closing = false;
 
   void _notice(String message) {
-    _messenger.currentState
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    final ctx = SessionManager.navigatorKey.currentContext;
+    if (ctx != null) {
+      AppSnackBar.show(ctx, message, severity: AppSnackBarSeverity.warning);
+    }
   }
 
   bool _busy() {
@@ -254,7 +255,7 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
     final editors = EditorPopScope.unsaved.toList();
     if (editors.isEmpty) return true;
     final ctx = SessionManager.navigatorKey.currentContext;
-    if (ctx == null) return false;
+    if (ctx == null || !ctx.mounted) return false;
     final l = AppLocalizations(_langCode);
     return showConfirmDialog(
       ctx,
@@ -279,7 +280,7 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
     }
     if (!mounted) return false;
     final ctx = SessionManager.navigatorKey.currentContext;
-    if (ctx == null) return false;
+    if (ctx == null || !ctx.mounted) return false;
     setState(() => _closing = false);
     final leave = await showConfirmDialog(
       ctx,
@@ -386,7 +387,6 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
           onChangeThemeMode: changeThemeMode,
           child: MaterialApp(
             navigatorKey: SessionManager.navigatorKey,
-            scaffoldMessengerKey: _messenger,
             debugShowCheckedModeBanner: false,
             onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
             theme: AppTheme.lightTheme,
