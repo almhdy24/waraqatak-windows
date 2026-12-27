@@ -26,7 +26,7 @@ Work began on feat/exit-unsaved at e6c0a28. Only the Windows checkout is in scop
 | Editors and UX | DesktopExit serializes requests and checks for busy operations around confirmation and backup. EditorPopScope reads live state across the workspace. The main shell no longer pops forms to discover unsaved changes. Startup setup, account recovery and activation have exit guards. The desktop side panel accepts a narrow viewport. Deferred depth notifications check disposal. |
 | Data | Guard active saves, restoration, manual export, journal backfill, and critical sync work. Cancel timers and stop the sync listener before closing SQLite. Recheck sync state after awaiting refresh. Separate local staging names and compare the entire encrypted payload. A scheduled check in progress can no longer absorb the final backup. The Windows file picker writes the selected destination directly. Read-back detects mismatches but cannot recover an overwritten file after an interrupted write. Prefer a new filename. |
 | Compatibility | Database schema 67, installer ID, resource identity, logo, app support path and uninstall defaults are unchanged. No new migration. Use a separate verified backup before upgrading. Keep the previous installer and backup until acceptance is complete. |
-| SDK | Flutter 3.47.9 and Dart 3.13.7. Elmahdi Cloud 2.4.1 to 2.6.0 from local elmahdi-fresh 8714abe, last SDK change e7e9d82. SDK sources match the local tree. Optional persisted configuration, stale fallback and strict invitation confirmation remain opt-in. Changing activation recovery requires a product decision about lost replies. Sync 1.0.0-rc.3 matches local d6960f6. No dependency range or protocol change. |
+| SDK | Flutter 3.47.9 and Dart 3.13.7. Elmahdi Cloud 2.4.1 to 2.6.0 from local elmahdi-fresh 8714abe, last SDK change e7e9d82. One Windows compatibility patch distinguishes a confirmed inactive redemption from an unreadable response. See VENDORED_FROM.txt for the upstream coordination note. Optional persisted configuration, stale fallback and strict invitation confirmation remain opt-in. Changing activation recovery requires a product decision about lost replies. Sync 1.0.0-rc.3 matches local d6960f6. No dependency range or protocol change. |
 
 ## Verification on Termux ARM64
 
@@ -38,6 +38,8 @@ Work began on feat/exit-unsaved at e6c0a28. Only the Windows checkout is in scop
 ## Hosted verification history
 
 [Initial PR run](https://github.com/almhdy24/waraqatak-windows/actions/runs/52077691297) on 44cdd7e passed both analyzer jobs and three installed startup and close cycles on both x64 images. Tests exposed an outdated build constant, direct snackbar use and a changed SDK error type for malformed activation replies. The follow-up uses build 43 throughout, the shared notification helper, and an unavailable-service result for unreadable replies. The optional wizard capture also lacked the architecture in its installer filename. Discard artifacts from this initial run. Use only a green run for the corrected revision.
+
+[Second PR run](https://github.com/almhdy24/waraqatak-windows/actions/runs/52078463786) confirmed the malformed-response fix but exposed the SDK returning the same error for an explicit inactive reply with no grants. The Windows patch preserves a denial for this case. Both cases keep license storage unchanged.
 
 ## Windows acceptance before release
 

@@ -271,6 +271,19 @@ void main() {
       expectNothingStored();
     });
 
+    test('contradictory active status with no grants is unreadable', () async {
+      serve((r) => json({
+        'ok': true,
+        'active': true,
+        'features': ['pro'],
+        'grants': [],
+        'server_time': 1800000000,
+      }));
+      final outcome = await ActivationService.activate(code, deviceId);
+      expect(outcome, ActivationOutcome.serverUnreachable);
+      expectNothingStored();
+    });
+
     test('no public key in the build means no request and serverUnreachable',
         () async {
       CloudClients.debugUse(publicKey: AppCloudConfig.placeholderKey);

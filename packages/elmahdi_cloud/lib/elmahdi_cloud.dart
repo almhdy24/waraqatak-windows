@@ -347,9 +347,13 @@ final class CloudLicenses {
       final features = body['features'];
       if (body['server_time'] is! int ||
           features is! List || features.any((f) => f is! String) ||
-          grants is! List || grants.any((g) => g is! Map<String, dynamic>) ||
-          (method == 'redeem' && grants.isEmpty)) {
+          grants is! List || grants.any((g) => g is! Map<String, dynamic>)) {
         throw CloudError(response.statusCode, 'invalid_response');
+      }
+      if (method == 'redeem' && grants.isEmpty) {
+        // Windows distinguishes a confirmed denial from an unreadable reply.
+        final denied = body['active'] == false && features.isEmpty;
+        throw CloudError(response.statusCode, denied ? 'no_grant' : 'invalid_response');
       }
     }
     return body;
