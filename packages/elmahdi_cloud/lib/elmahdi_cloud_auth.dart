@@ -73,10 +73,11 @@ final class CloudAuth {
 
   Duration _delay(int attempt, CloudError? error) {
     final backoff = retryBase * (1 << attempt);
-    final jitter = Duration(milliseconds: (backoff.inMilliseconds * _random.nextDouble()).round());
-    final wait = backoff + jitter;
+    final window = backoff.inMilliseconds;
+    final jitter = Duration(milliseconds: window > 0 ? 1 + (_random.nextDouble() * window).floor() : 0);
     final asked = error?.retryAfter;
-    return asked != null && asked > wait ? asked : wait;
+    // A common server hint must not synchronize every reconnect.
+    return (asked != null && asked > backoff ? asked : backoff) + jitter;
   }
 
   Future<Map<String, dynamic>> post(String part, Map<String, Object?> body,
@@ -112,20 +113,7 @@ final class CloudAuth {
         .send(request)
         .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 15));
-    Map<String, dynamic> result;
-    try {
-      result = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    } catch (_) {
-      throw CloudError(response.statusCode, 'invalid_response');
-    }
-    if (response.statusCode != 200 || result['ok'] != true) {
-      final details = (result['details'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
-      final seconds = int.tryParse(response.headers['retry-after'] ?? '') ??
-          (details['retry_after'] is int ? details['retry_after'] as int : null);
-      throw CloudError(response.statusCode, result['code'] as String? ?? 'invalid_response', details,
-          seconds == null ? null : Duration(seconds: seconds));
-    }
-    return result;
+    return CloudError.decode(response);
   }
 
   CloudSession _keep(Map<String, dynamic> r) => session = CloudSession(

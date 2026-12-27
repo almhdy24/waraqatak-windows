@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../features/reference_currency/reference_currency_feature.dart';
 import '../features/wholesale/wholesale_feature.dart';
 import '../localization/app_localizations.dart';
@@ -1256,15 +1257,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         ? (isService ? l10n.addService : l10n.addProduct)
         : (isService ? l10n.editService : l10n.editProduct);
 
-    return PopScope(
-      canPop: !_isDirty || _saving,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final proceed = await _onWillPop();
-        if (proceed && context.mounted) {
-          Navigator.pop(context);
-        }
-      },
+    return EditorPopScope(
+      title: title,
+      dirty: () => _isDirty,
+      saving: () => _saving,
+      confirmDiscard: _onWillPop,
       child: Scaffold(
         appBar: AppBar(
           title: Text(title),

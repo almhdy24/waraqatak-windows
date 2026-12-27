@@ -197,6 +197,29 @@ class SyncService {
   Timer? _timer;
   Timer? _sealDebounce;
   bool _session = false;
+  bool _joining = false;
+  bool _closing = false;
+  int _incomingWrites = 0;
+
+  bool get busyForExit =>
+      _session || _joining || _incomingWrites > 0 || status.value.firstSync;
+
+  Future<void> shutdown() async {
+    _closing = true;
+    _sealDebounce?.cancel();
+    cancelInvite();
+    AppOpsService.instance.configRevision.removeListener(_onConfig);
+    await _stopRunning();
+  }
+
+  Future<void> resumeAfterFailedExit() async {
+    if (!_closing) return;
+    _closing = false;
+    if (!_initialized) return;
+    AppOpsService.instance.configRevision.addListener(_onConfig);
+    if (isLinked) await refresh();
+  }
+
   bool _initialized = false;
   DateTime? _lanSeen;
   DateTime? _relayOk;
@@ -242,7 +265,13 @@ class SyncService {
   /// Sessions started in the background are remembered so leaving or a
   /// reset waits for them instead of pulling the database away.
   void _background(Future<void> f) {
-    _bg = Future.wait([_bg, f.catchError((Object _) {})]);
+    // Discard the list of previous results after each batch completes.
+    _bg = Future.wait<void>([
+      _bg,
+      f.catchError((Object error) {
+        debugPrint('[sync] background error: ${error.runtimeType}');
+      }),
+    ]).then<void>((_) {});
   }
 
   /// Completes when background sessions have finished.
@@ -328,6 +357,7 @@ class SyncService {
   /// Re-evaluates switches and licence, starts or stops the LAN server and
   /// the timer, and publishes the status. Safe to call often.
   Future<void> refresh() async {
+    if (_closing) return;
     final e = _engine;
     final linked = e?.isMember ?? false;
     final ownerOn = await _get(_kEnabled) == '1' && linked;
@@ -351,6 +381,7 @@ class SyncService {
     } else {
       DatabaseHelper.documentSeries = null;
     }
+    if (_closing) return;
     if (block == SyncBlock.none && linked) {
       await _startRunning();
     } else {
@@ -406,13 +437,24 @@ class SyncService {
         // Bound on all IPv4 interfaces: Windows asks once whether to allow
         // the app on private networks (in-app help explains the prompt).
         await server.start();
+        if (_closing) {
+          await server.close();
+          return;
+        }
         _lan = server;
         final responder = MdnsResponder(instance: 'waraqatak-${e.deviceId.substring(0, 6)}', port: port);
-        if (await responder.start()) _mdns = responder;
+        if (await responder.start()) {
+          if (_closing) {
+            responder.stop();
+            return;
+          }
+          _mdns = responder;
+        }
       } on SocketException {
         await _log('warn', 'lan_bind_failed');
       }
     }
+    if (_closing) return;
     // Every 15 s: local changes go out a few seconds after they were made;
     // otherwise a relay session every 2 minutes (contract 7), or on every
     // tick while the shop is busy (_isActive).
@@ -482,7 +524,7 @@ class SyncService {
 
   /// A few seconds after local writes (contract 2.2).
   void localChange() {
-    if (!isLinked) return;
+    if (_closing || !isLinked) return;
     _markActive();
     _sealDebounce?.cancel();
     _sealDebounce = Timer(const Duration(seconds: 5), () => _background(syncNow(quiet: true)));
@@ -605,13 +647,14 @@ class SyncService {
   /// local writes). Errors are shown in plain words, nothing is lost.
   Future<void> syncNow({bool quiet = false}) async {
     final e = _engine;
-    if (e == null || !e.isMember || _session) return;
+    if (_closing || e == null || !e.isMember || _session) return;
     if (!quiet) {
       _markActive();
       unawaited(AppOpsService.instance.syncRemoteConfig(force: true));
     }
     await refresh();
-    if (status.value.block != SyncBlock.none) return;
+    // Another trigger may have started while refresh was awaiting SQLite.
+    if (_closing || _session || status.value.block != SyncBlock.none) return;
     _session = true;
     status.value = status.value.copyWith(link: SyncLink.syncing, clearError: true);
     try {
@@ -841,6 +884,8 @@ class SyncService {
     final keys = a._keys;
     final sign = a._inviterSign;
     if (keys == null || sign == null) return;
+    if (_joining || _closing) return;
+    _joining = true;
     a._set(JoinState.joining);
     try {
       await _safetyBackup();
@@ -859,6 +904,8 @@ class SyncService {
       a._set(JoinState.done);
     } on SyncException catch (err) {
       a._set(JoinState.failed, err.code);
+    } finally {
+      _joining = false;
     }
   }
 
@@ -1077,9 +1124,15 @@ class _PcPeerService extends EnginePeerService {
 
   @override
   Future<PushResult> push(String caller, List<Uint8List> envelopes) async {
-    final r = await super.push(caller, envelopes);
-    if (r.accepted > 0) owner.dataRevision.value++;
-    return r;
+    if (owner._closing) throw const SocketException('Closing');
+    owner._incomingWrites++;
+    try {
+      final r = await super.push(caller, envelopes);
+      if (r.accepted > 0) owner.dataRevision.value++;
+      return r;
+    } finally {
+      owner._incomingWrites--;
+    }
   }
 }
 

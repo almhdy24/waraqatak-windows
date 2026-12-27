@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../desktop/shell/desktop_shell.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../desktop/features/calculator.dart';
 import '../desktop/features/launch_file.dart';
 import '../desktop/shell/nav_model.dart';
@@ -238,7 +239,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _closeTab(int index) async {
-    if (index <= 0 || index > _tabs.length) return;
+    if (index <= 0 || index > _tabs.length || EditorPopScope.busy) return;
     final tab = _tabs[index - 1];
     if (tab.dirty.value) {
       final l = AppLocalizations.of(context);
@@ -356,46 +357,31 @@ class _MainShellState extends State<MainShell> {
     }
   }
 
-  /// Before the app closes. Tabs marked unsaved (the dot) are listed in one
-  /// question; "Back to my work" shows the first of them and keeps the app
-  /// open. Windows in the main area and in unmarked tabs then close one by
-  /// one through their own unsaved-changes question; one kept open keeps
-  /// the app open.
+  /// Never unwind navigators here. maybePop returns before an asynchronous
+  /// PopScope confirmation resolves, and a later veto must preserve every tab.
   Future<bool> _confirmExit() async {
-    if (!mounted) return true;
-    final unsaved = [for (final t in _tabs) if (t.dirty.value) t];
-    if (unsaved.isNotEmpty) {
-      final l = AppLocalizations.of(context);
-      final leave = await showConfirmDialog(
-        context,
-        title: l.exitUnsavedTitle,
-        message: l.exitUnsavedMessage(
-          [for (final t in unsaved) '• ${t.title}'].join('\n'),
-        ),
-        confirmLabel: l.exitWithoutSaving,
-        cancelLabel: l.exitBackToWork,
-      );
-      if (!mounted) return false;
-      if (!leave) {
-        final i = _tabs.indexOf(unsaved.first);
-        if (i >= 0) setState(() => _tab = i + 1);
-        return false;
-      }
-      return true;
+    if (!mounted || EditorPopScope.busy) return false;
+    final dirtyTabs = {for (final t in _tabs) if (t.dirty.value) t};
+    final titles = [for (final t in dirtyTabs) t.title];
+    for (final editor in EditorPopScope.unsaved) {
+      final tab = editor.tab;
+      if (tab == null || dirtyTabs.add(tab)) titles.add(editor.title);
     }
-    for (var i = 0; i < _tabs.length; i++) {
-      final nav = _tabs[i].navKey.currentState;
-      if (nav == null) continue;
-      while (nav.canPop() && _tabs[i].observer.depth > 1) {
-        final before = _tabs[i].observer.depth;
-        setState(() => _tab = i + 1);
-        await nav.maybePop();
-        if (!mounted) return false;
-        if (_tabs[i].observer.depth >= before) return false;
-      }
+    if (titles.isEmpty) return true;
+    final l = AppLocalizations.of(context);
+    final leave = await showConfirmDialog(
+      context,
+      title: l.exitUnsavedTitle,
+      message: l.exitUnsavedMessage(titles.map((t) => '• $t').join('\n')),
+      confirmLabel: l.exitWithoutSaving,
+      cancelLabel: l.exitBackToWork,
+    );
+    if (!mounted) return false;
+    if (!leave) {
+      final index = _tabs.indexWhere(dirtyTabs.contains);
+      setState(() => _tab = index + 1);
     }
-    if (_tab != 0) setState(() => _tab = 0);
-    return _unwind();
+    return leave;
   }
 
   /// Closes the windows open in the content area, asking about unsaved

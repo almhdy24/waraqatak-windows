@@ -282,7 +282,9 @@ class ActivationService {
           referenceId: e.code,
         );
       }
-      if (e.retryable || e.status == 0) {
+      // SDK 2.6 reports unreadable gateway bodies as a typed error.
+      // An unreadable reply cannot establish that a code is invalid.
+      if (e.retryable || e.status == 0 || e.code == 'invalid_response') {
         return DetailedActivationResult(
           outcome: ActivationOutcome.serverUnreachable,
           referenceId: e.code,

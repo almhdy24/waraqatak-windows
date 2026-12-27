@@ -2,13 +2,36 @@
 
 This client uses the hosted HTTPS API by default. It never needs the owner password, an `ecs_` server key or a signing key. A public `ecp_` key needs `licenses.use`. To obtain account sessions, use the project's auth API with `auth.start`. The client accepts an existing short-lived access token.
 
-Add the extracted directory to your Flutter project using a path dependency.
+## Install
+
+This package is private and not published to pub.dev (`publish_to: none`). Use one of:
 
 ```yaml
+# 1. From the private Git repository (needs a read-only deploy key or token in CI)
+dependencies:
+  elmahdi_cloud:
+    git:
+      url: git@github.com:almhdy24/elmahdi-cloud-dart.git
+      ref: v2.3.0
+
+# 2. Vendored copy next to your app (how Waraqatak uses it today)
 dependencies:
   elmahdi_cloud:
     path: packages/elmahdi_cloud
 ```
+
+Minimal use (see the sections below for every client):
+
+```dart
+import 'package:elmahdi_cloud/elmahdi_cloud.dart';
+
+final config = CloudConfig.fromJson(await rootBundle.loadString('assets/elmahdi-services.json'));
+final licenses = CloudLicenses.fromConfig(config, installationKey: installationKey);
+final access = await licenses.check();
+if (access.allows('pro')) { /* unlock */ }
+```
+
+Source of truth: the `sdk/dart` folder of the Elmahdi Cloud repository; this repository is a read-mostly mirror (see `docs/SDK_SYNC.md` there).
 
 ## Device or combined access
 
@@ -41,7 +64,7 @@ try {
   // Pass null for a device without sign-in. Use the current access token for combined access.
   final access = invitation == null
       ? await licenses.check(accessToken: token)
-      : await licenses.redeem(invitation, accessToken: token, deviceName: 'Phone');
+      : await licenses.redeem(invitation, accessToken: token, deviceName: 'Phone', requireConfirmation: true);
   if (access.allows('pro')) {
     // Show licensed UI. The API must separately check protected actions.
   }
@@ -49,6 +72,8 @@ try {
   licenses.close();
 }
 ```
+
+Use `requireConfirmation: true` to confirm a specific invitation. Retry a lost reply with the same identity, device name and invitation. The default keeps the earlier access fallback. Check `redemptionConfirmed` before showing an activation success because a successful status check can describe another license or a trial. A timeout, 429 or 503 does not establish expiry. Preserve local changes, respect `CloudError.retryAfter` and recheck before changing entitlement state. Access while offline remains an application policy.
 
 For account-only access, omit installationKey and hardwareFingerprint and pass the signed-in user's access token. Direct account grants need only check(). The owner's optional pin is the exact lowercase value returned by fingerprint(). Obtain platform identifiers only where allowed and necessary. A fingerprint is a client assertion and can be spoofed. This SDK does not implement hardware-backed attestation.
 
@@ -242,3 +267,28 @@ server answers `invalid_event` (422) to an event with properties. Plain events a
 installation (or account), and on `invalid_invite` it checks the license before throwing, so a code this installation already
 redeemed is not reported as wrong. No change is needed in the app. (2.4.1: if that check itself fails, the original
 `invalid_invite` is still what the app receives.)
+
+### Persistent config cache (2.5.0)
+
+Implement `CloudConfigStorage` from `elmahdi_cloud_app.dart` using app-private storage. Return null from `read(key)` for a missing key. Replace the string atomically on `write(key, value)` and delete it for a null value. Pass the adapter to either CloudApp constructor.
+
+```dart
+final app = CloudApp.fromConfig(config, version: '1.6.2',
+    configStorage: storage, maxStale: const Duration(minutes: 15));
+final result = await app.config();
+```
+
+Every call requests config. A 200 replaces the stored result and a 304 refreshes its validation time. During a timeout, HTTP client failure or 5xx response, a previously validated result can be used up to `maxStale` after validation, including across restarts. The default is zero (no outage fallback). A 429 or denial still reaches the caller. Other 4xx responses clear the entry. Missing or unreadable entries require a successful fetch.
+
+The opaque key separates API origin, project, environment, app, public key, platform, version and optional installation targeting value. Use a non-secret targeting identifier because that value goes in the config URL. Choose a short window since maintenance and forced-update decisions can change. License checks and mutations remain online.
+
+### Gateway failures
+
+Catch `CloudError` and inspect `status`, `code`, `details` and `retryAfter`.
+An unreadable error page yields `invalid_response` with its HTTP status.
+A 429 or 503 can carry a delay in seconds even without a JSON body.
+An outage does not establish whether a license is valid or a write committed.
+Use a stable idempotency key for retryable mutations. CloudAuth adds jitter
+above the delay and limits retries to the configured attempt count.
+
+For gateway outages, `CloudError.requestId` carries the optional 24-character lowercase hexadecimal reference from the 503 response. Use this reference with the owner log to investigate busy and unavailable responses. Proxies may omit it. Keep retry decisions based on status, retry hints and operation safety. Never log request headers, license codes or error details.

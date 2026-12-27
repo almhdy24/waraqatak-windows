@@ -167,6 +167,23 @@ extension DesktopStrings on AppLocalizations {
   String get tabCloseConfirm => _p('إغلاق دون حفظ', 'Close without saving');
 
   // ------------------------------------------- closing the app (like Office)
+  String get exitProgress => _p('جارٍ إنهاء العمل…', 'Finishing up…');
+  String get exitBusy => _p(
+    'هناك عملية جارية. انتظر اكتمالها ثم أعد محاولة الإغلاق.',
+    'An operation is in progress. Try closing again when it finishes.',
+  );
+  String get exitFailed => _p(
+    'تعذّر إغلاق ورقتك. راجع عملك ثم حاول مرة أخرى.',
+    'Could not close Waraqatak. Check your work and try again.',
+  );
+  String get exitBackupIncomplete => _p(
+    'لم يكتمل النسخ الاحتياطي',
+    'Backup incomplete',
+  );
+  String get exitWithoutBackup => _p(
+    'الخروج دون نسخة جديدة',
+    'Exit without a new backup',
+  );
   String get exitUnsavedTitle =>
       _p('لديك عمل غير محفوظ', 'You have unsaved work');
   String exitUnsavedMessage(String documents) => _p(

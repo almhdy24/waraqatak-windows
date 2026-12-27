@@ -1,4 +1,5 @@
-Source: ~/projects/elmahdi-fresh/sdk/dart (git 58d8081 of elmahdi-fresh)
-Version: 2.4.1
-Date: 2026-12-23
-Notes: copied lib/, pubspec.yaml and README.md unchanged. Tests of the SDK are not vendored.
+Source: ~/projects/elmahdi-fresh/sdk/dart (git 8714abe of elmahdi-fresh)
+Version: 2.6.0
+Date: 2026-12-27
+Notes: copied lib/, pubspec.yaml, README.md and CHANGELOG.md. Tests of the SDK are not vendored.
+Windows patch in lib/elmahdi_cloud.dart: a validated inactive redeem with empty features and grants throws no_grant. Other empty redeems still throw invalid_response. Keep both activation outcome tests when re-vendoring and coordinate this distinction upstream.

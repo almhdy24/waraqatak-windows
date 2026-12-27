@@ -152,17 +152,7 @@ final class CloudPush {
       })
       ..body = jsonEncode(body);
     final response = await _client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 10));
-    try {
-      final j = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-      if (response.statusCode == 200 && j['ok'] == true) return j;
-      final wait = int.tryParse(response.headers['retry-after'] ?? '') ?? (j['details'] as Map?)?['retry_after'] as int?;
-      throw CloudError(response.statusCode, j['code'] as String? ?? 'invalid_response',
-          (j['details'] as Map?)?.cast<String, dynamic>() ?? const {}, wait == null ? null : Duration(seconds: wait));
-    } on FormatException {
-      throw CloudError(response.statusCode, 'invalid_response');
-    } on TypeError {
-      throw CloudError(response.statusCode, 'invalid_response');
-    }
+    return CloudError.decode(response);
   }
 
   void close() => _client.close();

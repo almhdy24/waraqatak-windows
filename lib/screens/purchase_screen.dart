@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../desktop/editor/document_editor_layout.dart';
 import '../database/database_helper.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
 import '../models/contact.dart';
@@ -334,15 +335,11 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
     );
     final remaining = MoneyUtils.calculateRemaining(total, paid, decimalDigits);
 
-    return PopScope(
-      canPop: !_isDirty || _saving,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final proceed = await _onWillPop();
-        if (proceed && context.mounted) {
-          Navigator.pop(context);
-        }
-      },
+    return EditorPopScope(
+      title: l10n.purchase,
+      dirty: () => _isDirty,
+      saving: () => _saving,
+      confirmDiscard: _onWillPop,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.purchase), centerTitle: true),
         // One column (compact windows): the save bar stays at the bottom.

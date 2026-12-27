@@ -286,7 +286,9 @@ class BackupService {
       targetFile = File('${directory.path}/$fileName');
     }
 
-    final tempFile = File('${targetFile.path}.tmp');
+    // Concurrent exports must never verify or promote each other's bytes.
+    final suffix = math.Random.secure().nextInt(1 << 32);
+    final tempFile = File('${targetFile.path}.$suffix.tmp');
 
     try {
       if (password != null && password.isNotEmpty) {
@@ -296,32 +298,11 @@ class BackupService {
         );
         await tempFile.writeAsBytes(encryptedBytes, flush: true);
 
-        // Verify non-empty and matching encrypted bytes written
+        // Check the payload and authentication tag, not just the header.
         final readBackBytes = await tempFile.readAsBytes();
-        if (readBackBytes.isEmpty) {
-          throw const FileSystemException('Created backup is empty');
-        }
-        if (!BackupEncryptionService.isEncrypted(readBackBytes)) {
-          throw const FormatException(
-            'Created backup missing valid encryption header',
-          );
-        }
-        if (readBackBytes.length != encryptedBytes.length) {
-          throw const FileSystemException(
-            'Created backup byte length mismatch on disk',
-          );
-        }
-        bool match = true;
-        for (int i = 0; i < 32 && i < readBackBytes.length; i++) {
-          if (readBackBytes[i] != encryptedBytes[i]) {
-            match = false;
-            break;
-          }
-        }
-        if (!match) {
-          throw const FileSystemException(
-            'Created backup header byte mismatch on disk',
-          );
+        if (!BackupEncryptionService.isEncrypted(readBackBytes) ||
+            !listEquals(readBackBytes, encryptedBytes)) {
+          throw const FormatException('Encrypted backup verification failed');
         }
       } else {
         await tempFile.writeAsString(jsonStr, encoding: utf8, flush: true);
@@ -760,7 +741,28 @@ class BackupService {
   // SAVE BACKUP VIA SYSTEM SAVE DIALOG (bytes-based)
   // ============================================================
 
+  static bool _exportBusy = false;
+  static bool get exportBusy => _exportBusy;
+
   static Future<bool> createBackupUserChosen({
+    String? dialogTitle,
+    String? password,
+    bool Function()? isCancelled,
+  }) async {
+    if (_exportBusy) return false;
+    _exportBusy = true;
+    try {
+      return await _exportBackup(
+        dialogTitle: dialogTitle,
+        password: password,
+        isCancelled: isCancelled,
+      );
+    } finally {
+      _exportBusy = false;
+    }
+  }
+
+  static Future<bool> _exportBackup({
     String? dialogTitle,
     String? password,
     bool Function()? isCancelled,
@@ -789,18 +791,30 @@ class BackupService {
       type: FileType.any,
     );
 
-    final success = uri != null;
-    if (success) {
-      await recordBackupSuccess();
-      try {
-        AnalyticsService.instance.track(AnalyticsEvent.backupCreated, {
-          'destination': 'user_chosen',
-          'encrypted': password != null && password.isNotEmpty,
-        });
-      } catch (_) {}
+    if (uri == null) return false;
+    if (uri.scheme == 'file') {
+      final file = File.fromUri(uri);
+      var offset = 0;
+      await for (final chunk in file.openRead()) {
+        final end = offset + chunk.length;
+        if (end > bytes.length ||
+            !listEquals(chunk, Uint8List.sublistView(bytes, offset, end))) {
+          throw const FileSystemException('Backup verification failed');
+        }
+        offset = end;
+      }
+      if (offset != bytes.length) {
+        throw const FileSystemException('Backup write incomplete');
+      }
     }
-
-    return success;
+    await recordBackupSuccess();
+    try {
+      AnalyticsService.instance.track(AnalyticsEvent.backupCreated, {
+        'destination': 'user_chosen',
+        'encrypted': password != null && password.isNotEmpty,
+      });
+    } catch (_) {}
+    return true;
   }
 
   // ============================================================

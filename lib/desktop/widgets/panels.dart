@@ -28,7 +28,7 @@ Future<T?> showSidePanel<T>({
           key: const ValueKey('side_panel'),
           color: Theme.of(ctx).colorScheme.surface,
           child: SizedBox(
-            width: width.clamp(280, size.width - 48),
+            width: width.clamp(0.0, (size.width - 48).clamp(0.0, size.width)),
             height: size.height,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

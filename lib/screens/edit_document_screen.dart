@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../features/wholesale/wholesale_feature.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
@@ -577,15 +578,11 @@ class _EditDocumentScreenState extends State<EditDocumentScreen> {
 
     final allowedMethods = _enabledMethods;
 
-    return PopScope(
-      canPop: !_hasChanges || _saving,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final proceed = await _onWillPop();
-        if (proceed && context.mounted) {
-          Navigator.pop(context);
-        }
-      },
+    return EditorPopScope(
+      title: '${l10n.edit} - ${_document!.documentNumber}',
+      dirty: () => _hasChanges,
+      saving: () => _saving,
+      confirmDiscard: _onWillPop,
       child: Scaffold(
         appBar: AppBar(
           title: Text('${l10n.edit} - ${_document!.documentNumber}'),
