@@ -27,6 +27,10 @@ import 'screens/splash_screen.dart';
 import 'screens/main_shell.dart';
 import 'theme.dart';
 import 'desktop/desktop_density.dart';
+import 'desktop/desktop_exit.dart';
+import 'desktop/shell/editor_pop_scope.dart';
+import 'desktop/widgets/panels.dart';
+import 'localization/desktop_strings.dart';
 import 'desktop/desktop_theme.dart';
 import 'desktop/display_settings.dart';
 import 'desktop/features/launch_file.dart';
@@ -41,8 +45,7 @@ Future<void> main([List<String> args = const []]) async {
 
       final previousFlutterOnError = FlutterError.onError;
       FlutterError.onError = (FlutterErrorDetails details) {
-        previousFlutterOnError?.call(details);
-        FlutterError.presentError(details);
+        (previousFlutterOnError ?? FlutterError.presentError)(details);
         developer.log(
           'FlutterError',
           error: details.exception,
@@ -69,40 +72,51 @@ Future<void> main([List<String> args = const []]) async {
         return true;
       };
 
-      await CloudConfigFile.load();
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-      await databaseFactory.setDatabasesPath(
-        (await getApplicationSupportDirectory()).path,
-      );
-      final prefs = await SharedPreferences.getInstance();
-      final lastRecordedDbVersion = prefs.getInt('last_app_db_version');
-      await DatabaseHelper.instance.database;
-      if (lastRecordedDbVersion != null &&
-          lastRecordedDbVersion < DatabaseHelper.dbVersion) {
-        await AnalyticsService.recordMigrationResult(
-          fromVersion: lastRecordedDbVersion,
-          toVersion: DatabaseHelper.dbVersion,
-          ok: true,
+      try {
+        await CloudConfigFile.load();
+        sqfliteFfiInit();
+        databaseFactory = databaseFactoryFfi;
+        await databaseFactory.setDatabasesPath(
+          (await getApplicationSupportDirectory()).path,
         );
-      }
-      await prefs.setInt('last_app_db_version', DatabaseHelper.dbVersion);
+        final prefs = await SharedPreferences.getInstance();
+        final lastRecordedDbVersion = prefs.getInt('last_app_db_version');
+        await DatabaseHelper.instance.database;
+        if (lastRecordedDbVersion != null &&
+            lastRecordedDbVersion < DatabaseHelper.dbVersion) {
+          await AnalyticsService.recordMigrationResult(
+            fromVersion: lastRecordedDbVersion,
+            toVersion: DatabaseHelper.dbVersion,
+            ok: true,
+          );
+        }
+        await prefs.setInt('last_app_db_version', DatabaseHelper.dbVersion);
 
-      await AppDiagnosticsService.instance.init();
-      await SessionManager.instance.init();
-      await QuickSaleSettings.instance.load(prefs);
-      await DesktopDensity.load();
-      await DisplaySettings.load();
-      await ImageStorageService.init();
-      // Device sync stays off until the owner links this PC (contract 11).
-      unawaited(
-        SyncService.instance.init().catchError((Object e) {
-          developer.log('Sync init error ${e.runtimeType}');
-        }),
-      );
-      final lang = prefs.getString('language') ?? 'ar';
-      final themeMode = ThemeModeScope.decode(prefs.getString('theme_mode'));
-      runApp(WarqatekApp(initialLanguage: lang, initialThemeMode: themeMode));
+        await AppDiagnosticsService.instance.init();
+        await SessionManager.instance.init();
+        await QuickSaleSettings.instance.load(prefs);
+        await DesktopDensity.load();
+        await DisplaySettings.load();
+        await ImageStorageService.init();
+        // Device sync stays off until the owner links this PC (contract 11).
+        unawaited(
+          SyncService.instance.init().catchError((Object e) {
+            developer.log('Sync init error ${e.runtimeType}');
+          }),
+        );
+        final lang = prefs.getString('language') ?? 'ar';
+        final themeMode = ThemeModeScope.decode(prefs.getString('theme_mode'));
+        runApp(WarqatekApp(initialLanguage: lang, initialThemeMode: themeMode));
+      } catch (error, stack) {
+        // The native window is shown on the first frame. Without a frame
+        // a failed database open leaves an invisible, single-instance app.
+        developer.log(
+          'Startup failed: ${error.runtimeType}',
+          stackTrace: stack,
+        );
+        runApp(const _StartupFailure());
+        return;
+      }
 
       // Asynchronously trigger journal backfill in background after UI renders
       unawaited(
@@ -130,6 +144,43 @@ Future<void> main([List<String> args = const []]) async {
       );
       AnalyticsService.instance.recordError(error, stack, 'zoned_guarded');
     },
+  );
+}
+
+class _StartupFailure extends StatelessWidget {
+  const _StartupFailure();
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.lightTheme,
+    home: Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 40),
+                SizedBox(height: 16),
+                Text(
+                  'تعذّر تشغيل ورقتك. تحقّق من المساحة المتاحة وصلاحية الكتابة، ثم أغلق النافذة وأعد فتح البرنامج. إذا استمرت المشكلة، تواصل مع الدعم قبل حذف أي ملفات.',
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: 16),
+                Text(
+                  'Waraqatak could not start. Check available disk space and write permissions, then close and reopen the app. If this continues, contact support before deleting any files.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }
 
@@ -168,19 +219,106 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
 
   Timer? _backupTimer;
 
+  final _exit = DesktopExit();
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  bool _closing = false;
+
+  void _notice(String message) {
+    _messenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  bool _busy() {
+    final reason = EditorPopScope.blockReasonForExit;
+    if (reason != null) {
+      _notice(reason);
+      return true;
+    }
+    if (DesktopBackup.restoring ||
+        BackupService.restoreBusy ||
+        BackupService.exportBusy ||
+        JournalBackfillService.isRunning ||
+        EditorPopScope.busy ||
+        SyncService.instance.busyForExit) {
+      _notice(AppLocalizations(_langCode).exitBusy);
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> _confirmExit() async {
+    final confirm = MainShell.confirmExit;
+    if (confirm != null) return confirm();
+    // Setup and recovery can run before the workspace exists.
+    final editors = EditorPopScope.unsaved.toList();
+    if (editors.isEmpty) return true;
+    final ctx = SessionManager.navigatorKey.currentContext;
+    if (ctx == null) return false;
+    final l = AppLocalizations(_langCode);
+    return showConfirmDialog(
+      ctx,
+      title: l.exitUnsavedTitle,
+      message: l.exitUnsavedMessage(
+        editors.map((e) => '• ${e.title}').join('\n'),
+      ),
+      confirmLabel: l.exitWithoutSaving,
+      cancelLabel: l.exitBackToWork,
+    );
+  }
+
+  Future<bool> _backupOnExit() async {
+    if (_backupTimer == null) return true;
+    setState(() => _closing = true);
+    final l = AppLocalizations(_langCode);
+    try {
+      await DesktopBackup.backupOnExit().timeout(const Duration(seconds: 45));
+      if (!DesktopBackup.failed.value || !DesktopBackup.authorized) return true;
+    } on TimeoutException {
+      // The underlying write can still finish. Never remove its staging file.
+    }
+    if (!mounted) return false;
+    final ctx = SessionManager.navigatorKey.currentContext;
+    if (ctx == null) return false;
+    setState(() => _closing = false);
+    final leave = await showConfirmDialog(
+      ctx,
+      title: l.exitBackupIncomplete,
+      message: l.backupFailedToast,
+      confirmLabel: l.exitWithoutBackup,
+      cancelLabel: l.exitBackToWork,
+    );
+    if (mounted && leave) setState(() => _closing = true);
+    return mounted && leave;
+  }
+
   @override
   Future<AppExitResponse> didRequestAppExit() async {
-    if (DesktopBackup.restoring || BackupService.restoreBusy)
-      return AppExitResponse.cancel;
-    // Unsaved work first, like Office: the owner may go back to it.
-    final confirm = MainShell.confirmExit;
-    if (confirm != null && !await confirm()) return AppExitResponse.cancel;
-    if (_backupTimer != null) {
-      await DesktopBackup.run(
-        force: true,
-      ).timeout(const Duration(seconds: 45), onTimeout: () {});
+    if (_exit.pending) return AppExitResponse.cancel;
+    final result = await _exit.request(
+      busy: _busy,
+      confirm: _confirmExit,
+      backup: _backupOnExit,
+      shutdown: () async {
+        try {
+          await SyncService.instance.shutdown();
+          await DatabaseHelper.instance.closeDatabase();
+        } catch (_) {
+          await SyncService.instance.resumeAfterFailedExit();
+          rethrow;
+        }
+        _backupTimer?.cancel();
+        SessionManager.instance.stopInactivityTimer();
+      },
+      onError: (error, stack) {
+        developer.log('Close failed: ${error.runtimeType}', stackTrace: stack);
+        _notice(AppLocalizations(_langCode).exitFailed);
+      },
+    );
+    if (mounted && _closing && !result) {
+      setState(() => _closing = false);
     }
-    return AppExitResponse.exit;
+    return result ? AppExitResponse.exit : AppExitResponse.cancel;
   }
 
   bool _recordKey(KeyEvent event) {
@@ -248,6 +386,7 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
           onChangeThemeMode: changeThemeMode,
           child: MaterialApp(
             navigatorKey: SessionManager.navigatorKey,
+            scaffoldMessengerKey: _messenger,
             debugShowCheckedModeBanner: false,
             onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
             theme: AppTheme.lightTheme,
@@ -267,7 +406,28 @@ class _WarqatekAppState extends State<WarqatekApp> with WidgetsBindingObserver {
                   onPointerDown: (_) =>
                       SessionManager.instance.recordActivity(),
                   behavior: HitTestBehavior.translucent,
-                  child: child!,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ExcludeFocus(excluding: _closing, child: child!),
+                      if (_closing) ...[
+                        const ModalBarrier(
+                          dismissible: false,
+                          color: Colors.black26,
+                        ),
+                        Center(
+                          child: Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Text(
+                                AppLocalizations(_langCode).exitProgress,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),

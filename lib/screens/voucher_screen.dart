@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../database/database_helper.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
 import '../models/contact.dart';
@@ -491,15 +492,11 @@ class _VoucherScreenState extends State<VoucherScreen> {
 
     final allowedMethods = _enabledMethods;
 
-    return PopScope(
-      canPop: !_isDirty || _saving,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final proceed = await _onWillPop();
-        if (proceed && context.mounted) {
-          Navigator.pop(context);
-        }
-      },
+    return EditorPopScope(
+      title: title,
+      dirty: () => _isDirty,
+      saving: () => _saving,
+      confirmDiscard: _onWillPop,
       child: Scaffold(
         appBar: AppBar(title: Text(title), centerTitle: true),
         body: ResponsiveCenter(

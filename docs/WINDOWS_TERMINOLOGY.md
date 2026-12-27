@@ -527,3 +527,13 @@ These strings changed after an Arabic language review (Codex, xhigh). The Englis
 | `rptChartNeedsRoom` | الرسم البياني يحتاج نافذة أطول… | زِد ارتفاع النافذة لعرض الرسم البياني، أو أخفِ الرسم. |
 | `densityAuto` | تلقائي حسب حجم النافذة | تلقائية حسب حجم النافذة |
 | `densityHint` | المضغوطة تعرض… | يعرض الوضع المضغوط… |
+
+## Build 43 exit messages
+
+| Key | Arabic | English |
+|---|---|---|
+| exitProgress | جارٍ إنهاء العمل… | Finishing up… |
+| exitBusy | هناك عملية جارية. انتظر اكتمالها ثم أعد محاولة الإغلاق. | An operation is in progress. Try closing again when it finishes. |
+| exitFailed | تعذّر إغلاق ورقتك. راجع عملك ثم حاول مرة أخرى. | Could not close Waraqatak. Check your work and try again. |
+| exitBackupIncomplete | لم يكتمل النسخ الاحتياطي | Backup incomplete |
+| exitWithoutBackup | الخروج دون نسخة جديدة | Exit without a new backup |

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../desktop/editor/document_editor_layout.dart';
 import '../database/database_helper.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../features/wholesale/wholesale_feature.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
@@ -308,15 +309,11 @@ class _QuotationScreenState extends State<QuotationScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final totals = _totals;
-    return PopScope(
-      canPop: !_isDirty || _saving,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final proceed = await _onWillPop();
-        if (proceed && context.mounted) {
-          Navigator.pop(context);
-        }
-      },
+    return EditorPopScope(
+      title: l10n.quotation,
+      dirty: () => _isDirty,
+      saving: () => _saving,
+      confirmDiscard: _onWillPop,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.quotation), centerTitle: true),
         // One column (compact windows): the save bar stays at the bottom.

@@ -24,10 +24,19 @@ import 'status_popovers.dart';
 /// Counts the windows open in the content area.
 class ContentDepthObserver extends NavigatorObserver with ChangeNotifier {
   int depth = 0;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   void _set(int d) {
     depth = d < 0 ? 0 : d;
-    WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_disposed) notifyListeners();
+    });
   }
 
   @override

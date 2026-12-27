@@ -109,6 +109,8 @@ jobs:
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" precache --windows
       - run: flutter pub get --enforce-lockfile
       - if: matrix.task == 'analyze'
+        run: dart tool/test_desktop_exit.dart
+      - if: matrix.task == 'analyze'
         run: flutter analyze --no-pub --no-fatal-infos
       - name: Device sync tests (conformance, migration, parity, LAN loopback)
         if: matrix.task == 'sync'
@@ -222,11 +224,14 @@ jobs:
           python -B tool/windows_config.py directory "$target"
           if ($LASTEXITCODE) { throw 'Installed configuration failed validation' }
           ./installer/verify.ps1 -Target $target -Version $version -Arch $arch
-          foreach ($name in "waraqatak-windows-$version-$arch-portable.zip","waraqatak-windows-$version-$arch-setup.exe") {
+          $manifest = foreach ($name in "waraqatak-windows-$version-$arch-portable.zip","waraqatak-windows-$version-$arch-setup.exe") {
             $digest = (Get-FileHash $name).Hash.ToLowerInvariant()
             "$digest  $name" | Set-Content "$name.sha256" -Encoding ascii
-            Write-Host "$name $digest"
+            $bytes = (Get-Item $name).Length
+            Write-Host "$name $bytes $digest"
+            [pscustomobject]@{ filename=$name; sizeBytes=$bytes; sha256=$digest }
           }
+          $manifest | ConvertTo-Json | Set-Content "manifest-$arch.json" -Encoding utf8
           # Exercise offline startup without sending requests to the live API.
           $smoke = Join-Path $env:RUNNER_TEMP 'WaraqatakOfflineSmoke'
           Copy-Item -Path $dir -Destination $smoke -Recurse
@@ -273,7 +278,10 @@ jobs:
                 $bitmap.Dispose()
               }
             } catch { Write-Warning 'Optional release capture unavailable' }
-          } finally { if (!$proc.HasExited) { Stop-Process -Id $proc.Id } }
+            if (!$proc.CloseMainWindow() -or !$proc.WaitForExit(15000) -or $proc.ExitCode -ne 0) {
+              throw 'Portable app failed to exit normally after WM_CLOSE'
+            }
+          } finally { $proc.Dispose() }
       - uses: actions/upload-artifact@v4
         if: matrix.task == 'build'
         with:
@@ -282,6 +290,7 @@ jobs:
             waraqatak-windows-*-portable.zip
             waraqatak-windows-*-setup.exe
             waraqatak-windows-*.sha256
+            manifest-*.json
             pubspec.lock
           if-no-files-found: error
 

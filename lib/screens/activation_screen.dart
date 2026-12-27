@@ -1,3 +1,4 @@
+import '../desktop/shell/editor_pop_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -54,6 +55,15 @@ class _ActivationScreenState extends State<ActivationScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    return EditorPopScope(
+      title: l10n.proSubscriptionTitle,
+      saving: () => _loading,
+      dirty: () => false,
+      child: _buildScreen(context, l10n),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context, AppLocalizations l10n) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final textTheme = theme.textTheme;

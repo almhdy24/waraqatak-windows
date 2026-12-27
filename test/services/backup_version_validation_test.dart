@@ -141,8 +141,10 @@ void main() {
           expect(postBytes, equals(initialBytes));
 
           // Temporary file must be cleaned up
-          final tmpFile = File('${targetFile.path}.tmp');
-          expect(await tmpFile.exists(), isFalse);
+          expect(
+            tempDir.listSync().where((f) => f.path.endsWith('.tmp')),
+            isEmpty,
+          );
         } finally {
           BackupService.buildBackupJsonOverride = null;
           BackupService.onBeforeLocalPromotion = null;

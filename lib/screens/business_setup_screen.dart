@@ -17,6 +17,7 @@ import 'financial_settings_screen.dart';
 import 'payment_methods_screen.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_error_state.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../widgets/app_confirm_dialog.dart';
 import '../widgets/app_loading_view.dart';
 import '../widgets/app_snackbar.dart';
@@ -51,6 +52,20 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
   bool _loadFailed = false;
   bool _saving = false;
   bool _setupEdited = false;
+
+  bool get _hasChanges {
+    final business = _existing;
+    if (business == null) return _hasSetupInput || _taxRateController.text != '0';
+    return _nameController.text != business.name ||
+        _ownerController.text != business.ownerName ||
+        _phoneController.text != business.phone ||
+        _addressController.text != business.address ||
+        _emailController.text != (business.email ?? '') ||
+        _taxRateController.text !=
+            NumberInput.formatForInput(business.taxRate, maxDecimals: 2) ||
+        _logoPath != business.logoPath ||
+        _currencyCode != business.currencyCode;
+  }
 
   bool get _hasSetupInput =>
       _existing == null &&
@@ -276,6 +291,15 @@ class _BusinessSetupScreenState extends State<BusinessSetupScreen> {
       );
     }
 
+    return EditorPopScope(
+      title: l10n.businessData,
+      dirty: () => _hasChanges,
+      saving: () => _saving || _pickingLogo,
+      child: _buildEditor(l10n, primaryColor),
+    );
+  }
+
+  Widget _buildEditor(AppLocalizations l10n, Color primaryColor) {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.businessData), centerTitle: true),
       body: ResponsiveCenter(

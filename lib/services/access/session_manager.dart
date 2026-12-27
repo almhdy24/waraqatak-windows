@@ -348,6 +348,11 @@ class SessionManager extends ChangeNotifier {
   @visibleForTesting
   static bool enableInactivityTimer = true;
 
+  void stopInactivityTimer() {
+    _inactivityTimer?.cancel();
+    _inactivityTimer = null;
+  }
+
   void _startInactivityTimer() {
     _inactivityTimer?.cancel();
     if (!enableInactivityTimer || !_isMultiUserEnabled || _autoLockMinutes <= 0) {

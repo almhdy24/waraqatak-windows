@@ -1,3 +1,4 @@
+import '../../desktop/shell/editor_pop_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../localization/app_localizations.dart';
@@ -125,6 +126,16 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    return EditorPopScope(
+      title: l10n.recoverOwnerAccess,
+      saving: () => _loading,
+      dirty: () => false,
+      blockReason: () => _newRecoveryCode == null ? null : l10n.recoveryLeaveBlocked,
+      child: _buildScreen(context, l10n),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context, AppLocalizations l10n) {
     final cs = Theme.of(context).colorScheme;
 
     if (_newRecoveryCode != null) {

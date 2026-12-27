@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../database/database_helper.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../features/wholesale/wholesale_feature.dart';
 import '../localization/app_localizations.dart';
 import '../models/contact.dart';
@@ -42,7 +43,11 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
           _phoneController.text.isNotEmpty ||
           _emailController.text.isNotEmpty ||
           _addressController.text.isNotEmpty ||
-          _notesController.text.isNotEmpty;
+          _notesController.text.isNotEmpty ||
+          _creditLimitController.text.isNotEmpty ||
+          _type != (widget.initialType ?? 'customer') ||
+          _pricingCategory != Contact.categoryRetail ||
+          !_active;
     }
     final c = widget.contact!;
     return _nameController.text != c.name ||
@@ -201,15 +206,11 @@ class _ContactFormScreenState extends State<ContactFormScreen> {
         ? (isSupplier ? l10n.editSupplier : l10n.editCustomer)
         : (isSupplier ? l10n.addSupplier : l10n.addCustomer);
 
-    return PopScope(
-      canPop: !_isDirty || _saving,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final proceed = await _onWillPop();
-        if (proceed && context.mounted) {
-          Navigator.pop(context);
-        }
-      },
+    return EditorPopScope(
+      title: title,
+      dirty: () => _isDirty,
+      saving: () => _saving,
+      confirmDiscard: _onWillPop,
       child: Scaffold(
         appBar: AppBar(title: Text(title), centerTitle: true),
         body: ResponsiveCenter(

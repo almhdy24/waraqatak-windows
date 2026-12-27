@@ -46,7 +46,8 @@ void main() {
         ),
         '{"backup_version":6}',
       );
-      await DesktopBackup.run(force: true);
+      // A simultaneous daily check must not swallow the exit request.
+      await Future.wait([DesktopBackup.run(), DesktopBackup.backupOnExit()]);
       expect(dir.listSync(), hasLength(2));
       await DesktopBackup.disable();
       expect(await DesktopBackup.folder(), isNull);

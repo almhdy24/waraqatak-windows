@@ -63,6 +63,13 @@ class DesktopBackup {
   static Future<void> run({bool force = false}) =>
       _pending ??= _run(force).whenComplete(() => _pending = null);
 
+  /// A running daily job may have captured an earlier database snapshot
+  /// or skipped today's backup. Take a fresh snapshot after it completes.
+  static Future<void> backupOnExit() async {
+    await waitUntilIdle();
+    await run(force: true);
+  }
+
   static Future<void> _run(bool force) async {
     if (!authorized || restoring || BackupService.restoreBusy) return;
     try {

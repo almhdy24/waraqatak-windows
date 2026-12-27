@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
 import '../models/contact.dart';
@@ -38,6 +39,7 @@ class _CustomDocumentScreenState extends State<CustomDocumentScreen> {
       _contentController.text.isNotEmpty ||
       _amountController.text.isNotEmpty ||
       _notesController.text.isNotEmpty ||
+      (_contactName?.trim().isNotEmpty ?? false) ||
       _selectedContact != null;
 
   Future<bool> _onWillPop() async {
@@ -125,15 +127,11 @@ class _CustomDocumentScreenState extends State<CustomDocumentScreen> {
     final l10n = AppLocalizations.of(context);
     final primaryColor = Theme.of(context).colorScheme.primary;
 
-    return PopScope(
-      canPop: !_isDirty || _saving,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final proceed = await _onWillPop();
-        if (proceed && context.mounted) {
-          Navigator.pop(context);
-        }
-      },
+    return EditorPopScope(
+      title: l10n.customDocument,
+      dirty: () => _isDirty,
+      saving: () => _saving,
+      confirmDiscard: _onWillPop,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.customDocument), centerTitle: true),
         body: ResponsiveCenter(child: Form(

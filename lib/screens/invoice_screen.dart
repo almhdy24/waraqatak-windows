@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../desktop/editor/document_editor_layout.dart';
 import '../desktop/editor/paste_lines.dart';
 import '../database/database_helper.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../features/wholesale/wholesale_feature.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
@@ -475,15 +476,11 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     );
     final remaining = MoneyUtils.calculateRemaining(total, paid, decimalDigits);
 
-    return PopScope(
-      canPop: !_isDirty || _saving,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final proceed = await _onWillPop();
-        if (proceed && context.mounted) {
-          Navigator.pop(context);
-        }
-      },
+    return EditorPopScope(
+      title: l10n.invoice,
+      dirty: () => _isDirty,
+      saving: () => _saving,
+      confirmDiscard: _onWillPop,
       child: Scaffold(
         appBar: AppBar(title: Text(l10n.invoice), centerTitle: true),
         // One column (compact windows): the save bar stays at the bottom.

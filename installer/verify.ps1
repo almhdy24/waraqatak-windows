@@ -66,6 +66,42 @@ Write-Host 'Validating fresh installation'
 Test-Installation $false
 New-Item -ItemType Directory $data | Out-Null
 Set-Content $marker 'preserve'
+# Exercise the installed binary without contacting the production service.
+$config = Join-Path $Target 'data/flutter_assets/assets/elmahdi-services.json'
+$offline = Join-Path $env:RUNNER_TEMP 'installed-config.json'
+Move-Item -LiteralPath $config -Destination $offline
+try {
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class CloseSmoke {
+  [DllImport("user32.dll", EntryPoint = "PostMessageW")]
+  public static extern bool PostMessage(IntPtr window, uint msg, UIntPtr w, IntPtr l);
+}
+'@
+  foreach ($cycle in 1..3) {
+    $app = Start-Process $exe -PassThru
+    try {
+      for ($i=0; $i -lt 450; $i++) {
+        Start-Sleep -Milliseconds 100
+        $app.Refresh()
+        if ($app.HasExited) { throw "Unexpected exit at startup, cycle $cycle" }
+        if ($app.MainWindowHandle -and $app.Responding) { break }
+      }
+      if (!$app.MainWindowHandle -or !$app.Responding) { throw 'Installed window not responsive' }
+      Start-Sleep -Seconds 3
+      # WM_SYSCOMMAND / SC_CLOSE (caption X and Alt+F4), then WM_CLOSE.
+      $sent = if ($cycle -eq 2) { $app.CloseMainWindow() } else {
+        [CloseSmoke]::PostMessage($app.MainWindowHandle, 0x0112, [UIntPtr]0xF060, [IntPtr]::Zero)
+      }
+      if (!$sent -or !$app.WaitForExit(15000) -or $app.ExitCode -ne 0) {
+        throw "Installed app failed to close normally, cycle $cycle"
+      }
+      Write-Host "Installed startup and graceful close passed, cycle $cycle"
+    } finally { $app.Dispose() }
+  }
+} finally { Move-Item -LiteralPath $offline -Destination $config }
+if (!(Test-Path "$data/warqatek_free.db")) { throw 'Installed app did not initialize SQLite' }
 Write-Host 'Validating English upgrade'
 Invoke-Wizard $setup '/LANG=en'
 Test-Installation $false

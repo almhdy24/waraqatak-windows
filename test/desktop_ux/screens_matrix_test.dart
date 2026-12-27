@@ -13,6 +13,7 @@ import 'package:warqatek/sync/sync_service.dart';
 import 'package:warqatek/desktop/reports/report_center.dart';
 import 'package:warqatek/localization/desktop_strings.dart';
 import 'package:warqatek/screens/invoice_screen.dart';
+import 'package:warqatek/screens/custom_document_screen.dart';
 import 'package:warqatek/screens/main_shell.dart';
 import 'package:warqatek/screens/settings_screen.dart';
 import 'package:warqatek/screens/sync/sync_screen.dart';
@@ -232,14 +233,49 @@ void main() {
     expect(await exit, isTrue);
     // Whole words only: «المس» (touch) is inside «المستندات» (documents).
     expect(
-      RegExp(r'(^|[\s،.:])(اضغط|اسحب|المس|هاتفك)([\s،.:]|$)')
-          .hasMatch(ar.exitUnsavedMessage('x')),
+      RegExp(
+        r'(^|[\s،.:])(اضغط|اسحب|المس|هاتفك)([\s،.:]|$)',
+      ).hasMatch(ar.exitUnsavedMessage('x')),
       isFalse,
     );
     _noError(tester, 'exit');
     await tester.pumpWidget(const SizedBox());
     await settle(tester, 2);
     expect(MainShell.confirmExit, isNull);
+  });
+
+  testWidgets('X checks a live form even without a tab dirty dot', (
+    tester,
+  ) async {
+    await pumpUx(tester, const MainShell(), size: const Size(911, 512));
+    await MainShell.openViewTab!(
+      ar.customDocument,
+      Icons.description,
+      const CustomDocumentScreen(),
+    );
+    await settle(tester);
+    expect(await MainShell.confirmExit!(), isTrue);
+    expect(find.byType(CustomDocumentScreen), findsOneWidget);
+    final field = find.descendant(
+      of: find.byType(CustomDocumentScreen),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(field.first, 'مسودة غير محفوظة');
+    var exit = MainShell.confirmExit!();
+    await settle(tester, 3);
+    expect(find.text(ar.exitUnsavedTitle), findsOneWidget);
+    await tester.tap(find.text(ar.exitBackToWork));
+    await settle(tester, 3);
+    expect(await exit, isFalse);
+    expect(find.text('مسودة غير محفوظة'), findsOneWidget);
+    exit = MainShell.confirmExit!();
+    await settle(tester, 3);
+    await tester.tap(find.byKey(const ValueKey('confirm_dialog_ok')));
+    await settle(tester, 3);
+    expect(await exit, isTrue);
+    _noError(tester, 'custom document exit');
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester, 2);
   });
 
   testWidgets('desktop wording: no touch words in new strings', (tester) async {

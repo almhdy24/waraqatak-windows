@@ -1,3 +1,4 @@
+import '../../desktop/shell/editor_pop_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../database/access_dao.dart';
@@ -106,6 +107,16 @@ class _MultiUserWizardScreenState extends State<MultiUserWizardScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    return EditorPopScope(
+      title: l10n.setupOwnerCredentials,
+      saving: () => _loading,
+      dirty: () => _currentStep > 0 || _passwordCtrl.text.isNotEmpty ||
+          _confirmPasswordCtrl.text.isNotEmpty || _pinCtrl.text.isNotEmpty,
+      child: _buildScreen(context, l10n),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context, AppLocalizations l10n) {
     final cs = Theme.of(context).colorScheme;
 
     return ScreenAccessGate(

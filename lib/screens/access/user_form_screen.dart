@@ -1,3 +1,4 @@
+import '../../desktop/shell/editor_pop_scope.dart';
 import '../../widgets/desktop_controls.dart';
 import 'package:flutter/material.dart';
 import '../../database/access_dao.dart';
@@ -447,16 +448,11 @@ class _UserFormScreenState extends State<UserFormScreen> {
     return ScreenAccessGate(
       screenType: UserFormScreen,
       allowOverride: _isSelf,
-      child: PopScope(
-        canPop: !_isDirty,
-        onPopInvokedWithResult: (didPop, _) async {
-          if (didPop) return;
-          final navigator = Navigator.of(context);
-          final discard = await _onWillPop();
-          if (discard && mounted) {
-            navigator.pop();
-          }
-        },
+      child: EditorPopScope(
+        title: _isNew ? l10n.addUser : l10n.editUser,
+        dirty: () => !_loading && _isDirty,
+        saving: () => _saving,
+        confirmDiscard: _onWillPop,
         child: Scaffold(
           appBar: AppBar(
             title: Text(_isNew ? l10n.addUser : l10n.editUser),

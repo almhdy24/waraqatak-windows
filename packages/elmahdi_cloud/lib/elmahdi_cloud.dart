@@ -11,7 +11,43 @@ final class CloudError implements Exception {
   final Map<String, dynamic> details;
   /// From the Retry-After header or `details.retry_after` of a 429 or 503.
   final Duration? retryAfter;
-  const CloudError(this.status, this.code, [this.details = const {}, this.retryAfter]);
+  /// Opaque reference for matching a gateway outage to its diagnostic log.
+  final String? requestId;
+  const CloudError(this.status, this.code, [this.details = const {}, this.retryAfter, this.requestId]);
+  /// Decode the gateway's JSON envelope. Binary responses and 304 are handled by callers.
+  static Map<String, dynamic> decode(http.Response response, {bool acceptOther2xx = false}) {
+    Map<String, dynamic> body = const {};
+    try {
+      final raw = jsonDecode(utf8.decode(response.bodyBytes));
+      if (raw is Map<String, dynamic>) body = raw;
+    } on FormatException {
+      // A proxy can replace JSON with an error page. Preserve status and retry headers.
+    }
+    final status = response.statusCode;
+    if ((status == 200 || (acceptOther2xx && status >= 200 && status < 300)) &&
+        body['ok'] == true) {
+      return body;
+    }
+    final raw = body['details'];
+    final details = raw is Map<String, dynamic> ? raw : const <String, dynamic>{};
+    int? header;
+    String? requestId;
+    for (final entry in response.headers.entries) {
+      if (entry.key.toLowerCase() == 'retry-after') {
+        header = int.tryParse(entry.value.trim());
+      } else if (status == 503 && entry.key.toLowerCase() == 'x-request-id' &&
+          entry.value.length == 24 && RegExp(r'^[a-f0-9]{24}$').hasMatch(entry.value)) {
+        requestId = entry.value;
+      }
+    }
+    final seconds = header != null && header >= 0 ? header : details['retry_after'];
+    final hint = seconds is int && seconds >= 0 && seconds <= 9223372036854
+        ? Duration(seconds: seconds)
+        : null;
+    final code = body['code'];
+    throw CloudError(status, code is String ? code : 'invalid_response', details, hint, requestId);
+  }
+
   /// True for outages and limits where the same request may succeed later.
   bool get retryable => status == 429 || status == 503 || status >= 500;
   bool get isConflict => status == 409;
@@ -129,7 +165,10 @@ final class LicenseAccess {
   final Set<String> features;
   final DateTime checkedAt;
   final List<Map<String, dynamic>> grants;
-  LicenseAccess._(Map<String, dynamic> response)
+  /// Only a successful redeem response (including an exact replay) confirms that invitation.
+  /// A general check or compatibility fallback can include unrelated grants or a trial.
+  final bool redemptionConfirmed;
+  LicenseAccess._(Map<String, dynamic> response, {this.redemptionConfirmed = false})
       : features =
             Set.unmodifiable((response['features'] as List).cast<String>()),
         checkedAt = DateTime.fromMillisecondsSinceEpoch(
@@ -239,11 +278,11 @@ final class CloudLicenses {
   Future<LicenseAccess> check({String? accessToken}) =>
       _request('check', {}, accessToken);
 
-  /// Redeems a license code. Safe to retry after a network error: the request carries an Idempotency-Key derived from the
-  /// code and this installation (or account), so the server answers a retry with the stored result, and if the server still
-  /// says `invalid_invite` the license is checked first: a code this installation already redeemed is not reported as wrong.
+  /// Retries with the same invitation and identity use the same idempotency key.
+  /// Set [requireConfirmation] for activation flows. Otherwise legacy callers can
+  /// still obtain current access after invalid_invite, with redemptionConfirmed false.
   Future<LicenseAccess> redeem(String code,
-      {String? accessToken, String deviceName = 'Device'}) async {
+      {String? accessToken, String deviceName = 'Device', bool requireConfirmation = false}) async {
     if (!RegExp(r'^lic_[a-f0-9]{48}$').hasMatch(code))
       throw ArgumentError('Invalid invitation format');
     final owner = installationKey ?? accessToken;
@@ -252,9 +291,9 @@ final class CloudLicenses {
         : sha256.convert(utf8.encode('ec-redeem-v1\u0000$code\u0000$owner')).toString();
     try {
       return LicenseAccess._(await _post('redeem', {'code': code, 'name': deviceName}, accessToken,
-          key == null ? const {} : {'Idempotency-Key': key}));
+          key == null ? const {} : {'Idempotency-Key': key}), redemptionConfirmed: true);
     } on CloudError catch (e, stack) {
-      if (e.code != 'invalid_invite') rethrow;
+      if (requireConfirmation || e.code != 'invalid_invite') rethrow;
       // Only a working check() may turn invalid_invite into success; if it fails for any reason (network, 5xx, a reply
       // that cannot be read), the person still sees the original invalid_invite, not an unrelated error.
       try {
@@ -302,11 +341,16 @@ final class CloudLicenses {
         .send(request)
         .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 10));
-    final body =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    if (response.statusCode != 200 || body['ok'] != true) {
-      throw CloudError(
-          response.statusCode, body['code'] as String? ?? 'invalid_response');
+    final body = CloudError.decode(response);
+    if (method == 'check' || method == 'redeem') {
+      final grants = body['grants'];
+      final features = body['features'];
+      if (body['server_time'] is! int ||
+          features is! List || features.any((f) => f is! String) ||
+          grants is! List || grants.any((g) => g is! Map<String, dynamic>) ||
+          (method == 'redeem' && grants.isEmpty)) {
+        throw CloudError(response.statusCode, 'invalid_response');
+      }
     }
     return body;
   }
@@ -369,22 +413,11 @@ final class CloudStorage {
         .send(request)
         .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) {
-      String code = 'invalid_response';
-      try {
-        code = jsonDecode(utf8.decode(response.bodyBytes))['code'] as String;
-      } catch (_) {}
-      throw CloudError(response.statusCode, code);
-    }
+    if (response.statusCode != 200) CloudError.decode(response);
     return response;
   }
 
-  Map<String, dynamic> _result(http.Response response) {
-    final result =
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    if (result['ok'] != true) throw const CloudError(200, 'invalid_response');
-    return result;
-  }
+  Map<String, dynamic> _result(http.Response response) => CloudError.decode(response);
 
   http.Request _operation(String op,
           {StorageBackend? backend, String? id, String? after}) =>
@@ -461,18 +494,7 @@ final class CloudLicenseAdmin {
       })
       ..body = jsonEncode(body);
     final response = await _client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 15));
-    Map<String, dynamic> out;
-    try {
-      out = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    } catch (_) {
-      throw CloudError(response.statusCode, 'invalid_response');
-    }
-    if (response.statusCode >= 300 || out['ok'] != true) {
-      final retry = int.tryParse(response.headers['retry-after'] ?? '');
-      throw CloudError(response.statusCode, out['code'] as String? ?? 'invalid_response',
-          (out['details'] as Map?)?.cast<String, dynamic>() ?? const {}, retry == null ? null : Duration(seconds: retry));
-    }
-    return out;
+    return CloudError.decode(response, acceptOther2xx: true);
   }
 
   Future<Map<String, dynamic>> _write(String op, Map<String, Object?> body, String? key) =>

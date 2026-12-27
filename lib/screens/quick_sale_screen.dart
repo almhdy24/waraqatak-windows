@@ -12,6 +12,7 @@ import '../core/catalog_events.dart';
 import '../features/wholesale/wholesale_feature.dart';
 
 import '../database/database_helper.dart';
+import '../desktop/shell/editor_pop_scope.dart';
 import '../localization/app_localizations.dart';
 import '../models/business.dart';
 import '../models/contact.dart';
@@ -1354,15 +1355,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     final l10n = AppLocalizations.of(context);
     final wide = MediaQuery.sizeOf(context).width >= twoPaneMinWidth;
 
-    final view = PopScope(
-      canPop: _cart.isEmpty || _saving,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        final proceed = await _onWillPop();
-        if (proceed && context.mounted) {
-          Navigator.pop(context);
-        }
-      },
+    final view = EditorPopScope(
+      title: l10n.posQuickSale,
+      dirty: () => _cart.isNotEmpty,
+      saving: () => _saving,
+      confirmDiscard: _onWillPop,
       child: Scaffold(
         appBar: AppBar(
           title: Text(l10n.posQuickSale),
