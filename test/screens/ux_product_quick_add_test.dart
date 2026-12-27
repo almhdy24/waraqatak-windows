@@ -136,8 +136,14 @@ void main() {
     final price = find.widgetWithText(TextFormField, l10n.unitPrice);
     await tester.enterText(price.first, '250');
     await tester.pump();
+    final original = tester.element(find.byType(ProductFormScreen));
     await tester.tap(find.byKey(const ValueKey('product_save_add_another')));
-    await settle(tester, 10);
+    // SQLite runs on a real clock. pushReplacement keeps both routes alive
+    // until its transition finishes, even after the caller receives the ID.
+    for (var i = 0; i < 30 && original.mounted; i++) {
+      await settle(tester, 1);
+    }
+    expect(original.mounted, isFalse, reason: 'Old product form still active');
 
     final rows = (await tester.runAsync(
       () => DatabaseHelper.instance.searchProducts('Tea'),
