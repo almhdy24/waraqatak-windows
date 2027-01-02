@@ -137,7 +137,17 @@ class SyncEngine {
   String get deviceId => identity.deviceId;
   bool get isMember => group != null && replica != null;
 
-  Future<void> _saveKeyring() => secrets.writeKeyring(Canonical.encodeString(keyring.toList()));
+  // A retry must never mistake an unpersisted key for an installed one.
+  Future<void> _saveKeyring(Keyring next) async {
+    final encoded = Canonical.encodeString(next.toList());
+    try {
+      await secrets.writeKeyring(encoded);
+      if (await secrets.readKeyring() != encoded) throw const SyncException('secret_storage');
+    } on Object {
+      throw const SyncException('secret_storage');
+    }
+    keyring = next;
+  }
 
   // ===================================================== group lifecycle
 
@@ -151,8 +161,7 @@ class SyncEngine {
         final nonce = randomBytes(16);
         final g = groupIdFor(deviceId, nonce);
         final key = GroupKey.generate(0);
-        keyring.add(key);
-        await _saveKeyring();
+        await _saveKeyring(Keyring(keyring.all)..add(key));
         await store.transaction((txn) async {
           await _initReplica(txn, g, platform);
           await _localOp(txn, '_roster', deviceId, OpKind.insert, {
@@ -206,8 +215,7 @@ class SyncEngine {
   }) =>
       _mutex.run(() async {
         if (isMember) throw const SyncException('already_member');
-        keys.forEach(keyring.add);
-        await _saveKeyring();
+        await _saveKeyring(Keyring([...keyring.all, ...keys]));
         await store.transaction((txn) async {
           await _initReplica(txn, groupId, platform);
           await txn.setState(StateKeys.bootstrap, Canonical.encodeString({inviterDevice: inviterSignPublic}));
@@ -714,8 +722,7 @@ class SyncEngine {
         // remaining devices cannot open the new one yet.
         await _sealTxn(txn);
         if (target != deviceId) {
-          keyring.add(fresh);
-          await _saveKeyring();
+          await _saveKeyring(Keyring(keyring.all)..add(fresh));
           final r2 = await _roster(txn);
           r2[deviceId]!.wraps.add('${fresh.epoch}/${fresh.keyId}');
           await txn.setState(StateKeys.roster, r2.encode());
@@ -737,8 +744,7 @@ class SyncEngine {
       'f': {'rekey': wraps},
     });
     await _sealTxn(txn);
-    keyring.add(fresh);
-    await _saveKeyring();
+    await _saveKeyring(Keyring(keyring.all)..add(fresh));
     final r2 = await _roster(txn);
     r2[deviceId]!.wraps.add('${fresh.epoch}/${fresh.keyId}');
     await txn.setState(StateKeys.roster, r2.encode());
@@ -787,14 +793,15 @@ class SyncEngine {
         final plain =
             asMap(Canonical.decode(await SealedBox.open(identity, box, context: 'key-delivery:$group:$deviceId')));
         if (plain['g'] != group || plain['j'] != deviceId) throw const SyncException(SyncErrorCodes.groupMismatch);
+        final next = Keyring(keyring.all);
         var added = 0;
         for (final k in field<List<Object?>>(plain, 'keys')) {
           final key = GroupKey.fromMap(asMap(k));
-          if (keyring.find(key.epoch, key.keyId) != null) continue;
-          keyring.add(key);
+          if (next.find(key.epoch, key.keyId) != null) continue;
+          next.add(key);
           added++;
         }
-        if (added > 0) await _saveKeyring();
+        if (added > 0) await _saveKeyring(next);
         await txn.log('info', 'key_delivery', '$added');
         return added;
       }));
@@ -1514,16 +1521,18 @@ class _ApplyCtx {
     target.wraps.add(tag);
     rosterDirty = true;
     if (target.id != e.deviceId || box is! Map<String, Object?>) return;
+    final GroupKey k;
     try {
-      final k = GroupKey.fromMap(
+      k = GroupKey.fromMap(
           asMap(Canonical.decode(await SealedBox.open(e.identity, box, context: 'wrap:${e.group}:${e.deviceId}'))));
-      if ('${k.epoch}/${k.keyId}' != tag) return;
-      if (e.keyring.find(k.epoch, k.keyId) == null) {
-        e.keyring.add(k);
-        await e._saveKeyring();
-      }
     } on Object catch (err) {
       await txn.log('error', 'wrap_open_failed', '$err');
+      return;
+    }
+    if ('${k.epoch}/${k.keyId}' != tag) return;
+    // Let storage failures roll back the roster and vector before acknowledgement.
+    if (e.keyring.find(k.epoch, k.keyId) == null) {
+      await e._saveKeyring(Keyring(e.keyring.all)..add(k));
     }
   }
 }

@@ -7,10 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:warqatek/services/backup_service.dart';
 import 'package:warqatek/services/image_storage_service.dart';
+
+import '../sync/support/sync_harness.dart' show Side, initSyncTests, seedShop;
 
 // ---------------------------------------------------------------------------
 // Minimal path_provider mock
@@ -52,10 +53,8 @@ class _MockPathProvider
 void main() {
   late Directory tempDir;
 
-  setUpAll(() {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  });
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(initSyncTests);
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('backup_image_test_');
@@ -98,6 +97,66 @@ void main() {
         isNull,
       );
     });
+  });
+
+  group('restore embedded business logo', () {
+    late Side shop;
+    late Directory managed;
+    late File unrelated;
+    late Map<String, dynamic> backup;
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8'
+        '/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+
+    setUp(() async {
+      managed = await Directory(p.join(tempDir.path, 'managed')).create();
+      PathProviderPlatform.instance = _MockPathProvider(managed);
+      unrelated = await File(p.join(tempDir.path, 'logo_42.png')).writeAsString('keep');
+      shop = await Side.create(tempDir, 'shop');
+      await seedShop(shop, products: 1, invoices: 1);
+      backup = jsonDecode(await shop.act(BackupService.buildBackupJsonForTest))
+          as Map<String, dynamic>;
+      backup['data']['businesses'][0]['name'] = 'Restored shop';
+    });
+
+    tearDown(() async => shop.close());
+
+    Future<String?> restore(String suppliedPath, Object? logo) async {
+      backup['data']['businesses'][0]['logo_path'] = suppliedPath;
+      backup['assets']['logo_base64'] = logo;
+      BackupService.validateBackup(backup);
+      expect(await shop.act(() => BackupService.restoreFromJsonMap(
+        backup, createSafetyBackup: false,
+      )), isTrue);
+      final business = (await shop.db.query('businesses')).single;
+      expect(business['name'], 'Restored shop');
+      expect(await shop.db.query('documents', where: "type = 'invoice'"), hasLength(1));
+      expect(await unrelated.readAsString(), 'keep');
+      return business['logo_path'] as String?;
+    }
+
+    for (final traversal in [false, true]) {
+      test('ignores ${traversal ? "traversal" : "external absolute"} path with embedded logo', () async {
+        final supplied = traversal
+            ? p.join(managed.path, '..', p.basename(unrelated.path))
+            : unrelated.absolute.path;
+        final saved = await restore(supplied, png);
+        expect(saved, isNotNull);
+        expect(p.equals(p.dirname(saved!), await managed.resolveSymbolicLinks()), isTrue);
+        expect(await File(saved).readAsBytes(), base64Decode(png));
+      });
+    }
+
+    test('even an unrelated file inside managed storage cannot be deleted by a backup', () async {
+      final local = await File(p.join(managed.path, 'logo_123.png')).writeAsString('original');
+      expect(await restore(local.path, png), isNot(local.path));
+      expect(await local.readAsString(), 'original');
+    });
+
+    for (final invalid in <Object?>[null, false, 42, ['invalid'], {'bad': true}, '!!!']) {
+      test('optional logo value $invalid leaves restored business and invoice intact', () async {
+        expect(await restore(unrelated.absolute.path, invalid), isNull);
+      });
+    }
   });
 
   // ── 2. Backup JSON structure ───────────────────────────────────────────────

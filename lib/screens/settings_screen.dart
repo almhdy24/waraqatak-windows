@@ -409,6 +409,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           severity: AppSnackBarSeverity.error,
         );
       }
+    } on RestoreProtectionException catch (e) {
+      if (mounted) {
+        AppSnackBar.show(context, e.localized(l10n), severity: AppSnackBarSeverity.error);
+      }
     } on BackupIntegrityException {
       if (mounted) {
         AppSnackBar.show(

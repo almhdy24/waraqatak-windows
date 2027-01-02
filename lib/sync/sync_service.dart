@@ -197,12 +197,26 @@ class SyncService {
   Timer? _timer;
   Timer? _sealDebounce;
   bool _session = false;
+  int _changes = 0;
+  bool _leaving = false;
+
+  // Enter synchronously, before the first await. The restore sets its
+  // flag first and refuses to proceed if any writer was already active.
+  Future<T> _change<T>(Future<T> Function() body) async {
+    if (_leaving || BackupService.restoreBusy) throw const SyncException(SyncErrorCodes.busy);
+    _changes++;
+    try {
+      return await body();
+    } finally {
+      _changes--;
+    }
+  }
+
   bool _joining = false;
   bool _closing = false;
-  int _incomingWrites = 0;
 
   bool get busyForExit =>
-      _session || _joining || _incomingWrites > 0 || status.value.firstSync;
+      _session || _joining || _changes > 0 || status.value.firstSync;
 
   Future<void> shutdown() async {
     _closing = true;
@@ -325,6 +339,10 @@ class SyncService {
     if (_initialized) return;
     _initialized = true;
     BackupService.beforeRestoreHook = onBeforeRestore;
+    BackupService.stageRestoreHook = (txn, disconnect) => _store!.stageRestore(
+      txn, _engine!, disconnect: disconnect,
+      publishSeries: (series) => DatabaseHelper.documentSeries = series,
+    );
     BackupService.afterRestoreHook = onAfterRestore;
     AppOpsService.instance.configRevision.addListener(_onConfig);
     final db = await _db();
@@ -361,7 +379,8 @@ class SyncService {
     final e = _engine;
     final linked = e?.isMember ?? false;
     final ownerOn = await _get(_kEnabled) == '1' && linked;
-    final paused = await _get(_kPaused) == '1';
+    final disconnecting = linked && await _disconnectPending(e!);
+    final paused = disconnecting || await _get(_kPaused) == '1';
     final block = SyncGate.current(ownerOn: ownerOn, paused: paused);
     final last = DateTime.tryParse(await _get(_kLastSync) ?? '');
     var admin = false;
@@ -411,6 +430,8 @@ class SyncService {
       lastSync: last,
       admin: admin,
       needsSnapshot: needs,
+      error: disconnecting ? 'finish_disconnect' : null,
+      clearError: !disconnecting && status.value.error == 'finish_disconnect',
       conflicts: conflicts,
     );
   }
@@ -501,16 +522,25 @@ class SyncService {
 
   // ============================================================ switches
 
-  Future<void> pause() async {
+  Future<void> pause() => _change(() async {
     await _put(_kPaused, '1');
     await refresh();
+  });
+
+  Future<bool> _disconnectPending(SyncEngine engine) async {
+    final marker = await _get('app_disconnect_replica');
+    return marker != null && marker == engine.replica && await engine.needsSnapshot();
   }
 
-  Future<void> resume() async {
+  Future<void> resume() => _change(() async {
+    final engine = _engine;
+    if (engine != null && await _disconnectPending(engine)) {
+      throw const SyncException('finish_disconnect');
+    }
     await _put(_kPaused, null);
     await refresh();
     _background(syncNow());
-  }
+  });
 
   /// Faster checks while the shop is busy (owner report: changes from the
   /// other device arrived late). For [activeWindow] after a local change,
@@ -532,6 +562,28 @@ class SyncService {
 
   // ============================================================ founding
 
+  Future<void> _ensureSafetyBackup() async {
+    final path = await safetyBackupPath();
+    if (path == null || !await File(path).exists()) {
+      await _safetyBackup();
+      return;
+    }
+    // A previously verified file can become unreadable between retries.
+    // Never overwrite the original in place.
+    try {
+      await _readSafetyBackup(path);
+    } on BackupKeyPersistenceException {
+      // Retrying with a freshly generated key could strand the original.
+      throw const SyncException('secret_storage');
+    } on BackupException {
+      await _safetyBackup();
+    } on FormatException {
+      await _safetyBackup();
+    } on FileSystemException {
+      await _safetyBackup();
+    }
+  }
+
   Future<String> _safetyBackup() async {
     final path = await BackupService.createSafetyBackup();
     await _put(_kSafety, path);
@@ -541,7 +593,7 @@ class SyncService {
   /// Turns sync on with this PC as the first device (contract 10.1).
   /// Makes the mandatory safety backup, brings document movements and
   /// stock facts in line with the contract, then seals every row once.
-  Future<void> found({String? name}) async {
+  Future<void> found({String? name}) => _change(() async {
     final db = await _db();
     if (await SyncDerived.paidMismatches(db) > 0) {
       throw SyncException('paid_mismatch', '${await SyncDerived.paidMismatches(db)}');
@@ -567,7 +619,7 @@ class SyncService {
     }
     await refresh();
     _background(syncNow());
-  }
+  });
 
   static String _deviceName() {
     final h = Platform.localHostname;
@@ -646,6 +698,7 @@ class SyncService {
   /// One relay session now (also run by the 2-minute timer and after
   /// local writes). Errors are shown in plain words, nothing is lost.
   Future<void> syncNow({bool quiet = false}) async {
+    if (_leaving || BackupService.restoreBusy) return;
     final e = _engine;
     if (_closing || e == null || !e.isMember || _session) return;
     if (!quiet) {
@@ -654,7 +707,8 @@ class SyncService {
     }
     await refresh();
     // Another trigger may have started while refresh was awaiting SQLite.
-    if (_closing || _session || status.value.block != SyncBlock.none) return;
+    if (_leaving || BackupService.restoreBusy || _closing || _session ||
+        !identical(e, _engine) || status.value.block != SyncBlock.none) return;
     _session = true;
     status.value = status.value.copyWith(link: SyncLink.syncing, clearError: true);
     try {
@@ -664,7 +718,7 @@ class SyncService {
         if (await e.needsSnapshot()) {
           // Restore-like: the snapshot replaces synced data (10.3).
           status.value = status.value.copyWith(firstSync: true);
-          await _safetyBackup();
+          await _ensureSafetyBackup();
         }
         await _relayHousekeeping(e, c);
         final upload = await _get(_kUpload) == '1';
@@ -673,6 +727,9 @@ class SyncService {
         if (result.applied > 0 || result.snapshotImported) {
           dataRevision.value++;
           _markActive();
+        }
+        if (result.pending > 0) {
+          throw const SyncException('relay_gap', '', true);
         }
         _relayOk = DateTime.now();
         await _put(_kLastSync, DateTime.now().toIso8601String());
@@ -693,9 +750,10 @@ class SyncService {
 
   // ============================================================= LAN side
 
-  void _lanSession() {
-    _lanSeen = DateTime.now();
-    unawaited(_put(_kLastSync, DateTime.now().toIso8601String()));
+  Future<void> _lanSession() async {
+    final now = DateTime.now();
+    await _put(_kLastSync, now.toIso8601String());
+    _lanSeen = now;
   }
 
   Future<void> _onPairRequest(String rendezvous, Uint8List request) async {
@@ -774,7 +832,7 @@ class SyncService {
   }
 
   /// The owner saw the same 6 digits on both screens and approves.
-  Future<void> approve(LinkInvite inv) async {
+  Future<void> approve(LinkInvite inv) => _change(() async {
     final e = _engine!;
     final p = inv._pending;
     if (p == null) return;
@@ -805,7 +863,7 @@ class SyncService {
       inv._close();
       inv._set(InviteState.failed, err.code);
     }
-  }
+  });
 
   void reject(LinkInvite inv) {
     inv._close();
@@ -879,7 +937,7 @@ class SyncService {
 
   /// The owner confirmed that the phone shows the same code. Data on this
   /// PC is backed up, then replaced by the group's (contract 10.2).
-  Future<void> confirmJoin(JoinAttempt a) async {
+  Future<void> confirmJoin(JoinAttempt a) => _change(() async {
     final e = _engine!;
     final keys = a._keys;
     final sign = a._inviterSign;
@@ -888,26 +946,29 @@ class SyncService {
     _joining = true;
     a._set(JoinState.joining);
     try {
-      await _safetyBackup();
-      await e.joinGroup(
-        groupId: a.qr.group,
-        keys: keys,
-        inviterDevice: a.qr.inviterDevice,
-        inviterSignPublic: sign,
-        platform: platform,
+      await _store!.joinWithBackup(
+        e,
+        BackupService.createSafetyBackup,
+        (staged) => staged.joinGroup(
+          groupId: a.qr.group,
+          keys: keys,
+          inviterDevice: a.qr.inviterDevice,
+          inviterSignPublic: sign,
+          platform: platform,
+        ),
       );
-      final db = await _db();
-      await db.delete('sync_dirty');
-      await _put(_kEnabled, '1');
       await refresh();
       await syncNow();
       a._set(JoinState.done);
     } on SyncException catch (err) {
       a._set(JoinState.failed, err.code);
+    } on Object {
+      a._set(e.isMember ? JoinState.done : JoinState.failed,
+          e.isMember ? null : SyncErrorCodes.pairingRejected);
     } finally {
       _joining = false;
     }
-  }
+  });
 
   void abandonJoin(JoinAttempt a) {
     a._poll?.cancel();
@@ -935,7 +996,7 @@ class SyncService {
 
   /// Unlinks another device (admin): revocation and a new group key
   /// (contract 6.7). Works offline; the relay is told when it is reachable.
-  Future<void> unlink(String target) async {
+  Future<void> unlink(String target) => _change(() async {
     final e = _engine!;
     RelayHttpClient? c;
     try {
@@ -959,12 +1020,33 @@ class SyncService {
     if (!pending.contains(target)) pending.add(target);
     await _put(_kPendingRevoke, jsonEncode(pending));
     await refresh();
-  }
+  });
 
   /// This PC leaves the group. Business data stays on this PC.
-  Future<void> leave() async {
+  Future<void> leave() => _change(() async {
+    if (_session || _changes != 1) throw const SyncException(SyncErrorCodes.busy);
+    _leaving = true;
+    try {
+      await _leave();
+    } finally {
+      _leaving = false;
+    }
+  });
+
+  Future<void> _leave() async {
     final e = _engine;
     if (e == null) return;
+    final db = await _db();
+    // Check before revocation so a refused leave remains recoverable.
+    await db.transaction((t) => SqliteSyncStore.requireSafeLeave(t, e));
+    if (await e.needsSnapshot() &&
+        (await db.rawQuery('SELECT 1 FROM sync_dirty LIMIT 1')).isNotEmpty) {
+      try {
+        await BackupService.createSafetyBackup();
+      } catch (_) {
+        throw const RestoreProtectionException();
+      }
+    }
     await _stopRunning();
     await idle();
     if (e.isMember) {
@@ -979,8 +1061,12 @@ class SyncService {
         await _log('warn', 'leave_offline');
       }
     }
-    final db = await _db();
     await db.transaction((t) async {
+      await SqliteSyncStore.requireSafeLeave(t, e);
+      if (BackupService.restoreBusy &&
+          (await t.rawQuery('SELECT 1 FROM sync_dirty LIMIT 1')).isNotEmpty) {
+        throw const RestoreProtectionException(recovery: true);
+      }
       for (final table in const [
         'sync_state',
         'sync_dirty',
@@ -994,13 +1080,18 @@ class SyncService {
         await t.delete(table);
       }
     });
+    // Once SQLite has detached, never reuse a linked in-memory engine,
+    // even if platform credential cleanup fails.
     final s = _secrets;
-    if (s is SecureSyncSecrets) await s.forget();
     _engine = null;
     _store = null;
     _sealer = null;
     DatabaseHelper.documentSeries = null;
-    await refresh();
+    try {
+      if (s is SecureSyncSecrets) await s.forget();
+    } finally {
+      await refresh();
+    }
   }
 
   // =========================================================== conflicts
@@ -1014,7 +1105,7 @@ class SyncService {
   }
 
   /// "Keep current": the copy stays in the record, the item leaves the list.
-  Future<void> keepCurrent(String conflictId) async {
+  Future<void> keepCurrent(String conflictId) => _change(() async {
     final db = await _db();
     await db.update(
       'sync_conflicts',
@@ -1023,12 +1114,12 @@ class SyncService {
       whereArgs: [conflictId],
     );
     await refresh();
-  }
+  });
 
   /// "Re-apply the copy as a new edit": the losing revision's content is
   /// written as a local edit of the document, sealed and sent like any
   /// other edit (never auto-merged, contract 5.2).
-  Future<void> reapplyCopy(String conflictId) async {
+  Future<void> reapplyCopy(String conflictId) => _change(() async {
     final e = _engine!;
     final store = _store!;
     final rows = await store.db.rawQuery(
@@ -1061,46 +1152,84 @@ class SyncService {
     await _sealer!.sealDirty();
     dataRevision.value++;
     localChange();
-  }
+  });
 
   // ============================================================== restore
 
-  /// Before a restore: pending marks become ops so nothing typed before
-  /// the restore is lost (contract 2.6).
+  /// No network access. Both dirty business rows and already recorded
+  /// operations must be protected under the current replica before restore.
   Future<void> onBeforeRestore() async {
-    if (!isLinked) return;
-    try {
-      await _sealer!.sealDirty();
-    } on SyncException {
-      await _log('warn', 'seal_before_restore');
+    if (_session || _changes > 0 || _closing) {
+      throw const RestoreProtectionException(busy: true);
     }
+    if (!isLinked) return;
+    if (await _disconnectPending(_engine!)) {
+      throw const RestoreProtectionException(disconnecting: true);
+    }
+    await _sealer!.protectPendingChanges();
   }
 
-  /// After a restore committed: unsent changes are sealed under the old
-  /// identity, a new replica (sync identity) is made and the next session
-  /// imports the group's state (full resync).
+  // The new replica and local snapshot were committed with the data.
+  // Refreshing the UI or reaching a peer is not a condition for recovery.
   Future<void> onAfterRestore() async {
-    final e = _engine;
-    if (e == null || !e.isMember) return;
-    await e.onBackupRestored();
-    final db = await _db();
-    // The restore rewrote every row: those marks are not changes.
-    await db.delete('sync_dirty');
-    await refresh();
-    _background(syncNow(quiet: true));
+    if (!isLinked) return;
+    dataRevision.value++;
+    _background(refresh().then((_) => syncNow(quiet: true)));
   }
 
-  /// Rolls back to the safety backup made before sync applied anything.
-  /// This PC leaves the group first, so the group's data is not pulled
-  /// back in over the restored copy.
+  Future<Map<String, dynamic>> _readSafetyBackup(String path) async {
+    final bytes = await File(path).readAsBytes();
+    final key = await BackupService.getSafetyKey(forceStorageVerification: true);
+    final json = await BackupEncryptionService.decryptJson(encryptedBytes: bytes, password: key);
+    final decoded = jsonDecode(json);
+    if (decoded is! Map<String, dynamic> || decoded['data'] is! Map) {
+      throw const FormatException('Invalid safety backup');
+    }
+    return decoded;
+  }
+
+  /// Disconnect only after the pre-link copy has committed.
   Future<void> rollbackToSafetyBackup() async {
+    final engine = _engine;
+    if (engine == null || !engine.isMember) throw const SyncException('not_member');
+    final replica = engine.replica;
     final path = await safetyBackupPath();
     if (path == null) throw const SyncException('no_safety_backup');
-    final bytes = await File(path).readAsBytes();
-    final key = await BackupService.getSafetyKey();
-    final json = await BackupEncryptionService.decryptJson(encryptedBytes: bytes, password: key);
-    await leave();
-    await BackupService.restoreFromJsonMap(jsonDecode(json) as Map<String, dynamic>);
+    final Map<String, dynamic> backup;
+    try {
+      backup = await _readSafetyBackup(path);
+    } on FileSystemException {
+      throw const SyncException('no_safety_backup');
+    } on FormatException {
+      throw const RestoreProtectionException();
+    } on BackupException {
+      throw const RestoreProtectionException();
+    }
+    await BackupService.restoreFromJsonMap(
+      backup,
+      disconnectAfterRestore: () async {
+        try {
+          await _leave();
+        } catch (_) {
+          // A committed copy is already visible. Surface its paused state
+          // even if the app stays open after a failed disconnect.
+          dataRevision.value++;
+          await refresh();
+          rethrow;
+        }
+      },
+      deliveryConfirmed: (txn) async {
+        // Decryption preceded the restore lock. Reject a stale selection
+        // even if the owner has since rejoined the same group.
+        if (!identical(engine, _engine) || engine.replica != replica) return false;
+        final same = await txn.rawQuery(
+          "SELECT 1 FROM sync_state WHERE key = 'app_safety_backup' AND value = ?",
+          [path],
+        );
+        return same.isNotEmpty &&
+            await SqliteSyncStore.deliveryConfirmed(txn, engine.deviceId);
+      },
+    );
     dataRevision.value++;
   }
 }
@@ -1113,27 +1242,44 @@ class _PcPeerService extends EnginePeerService {
 
   final SyncService owner;
 
-  @override
-  Future<PeerHello> hello(String caller, LocalHello h) async {
-    // Seal the PC's own pending changes before reporting the vector (7).
-    await owner._sealer?.sealDirty();
-    final r = await super.hello(caller, h);
-    owner._lanSession();
-    return r;
-  }
+  Future<T> _request<T>(Future<T> Function() body) => owner._change(() async {
+    if (owner._closing || !identical(owner._engine, engine)) {
+      throw const SocketException('Closing');
+    }
+    if (await engine.needsSnapshot()) throw const SyncException(SyncErrorCodes.busy);
+    return body();
+  });
 
   @override
-  Future<PushResult> push(String caller, List<Uint8List> envelopes) async {
-    if (owner._closing) throw const SocketException('Closing');
-    owner._incomingWrites++;
-    try {
-      final r = await super.push(caller, envelopes);
-      if (r.accepted > 0) owner.dataRevision.value++;
-      return r;
-    } finally {
-      owner._incomingWrites--;
-    }
-  }
+  Future<PeerHello> hello(String caller, LocalHello h) => _request(() async {
+    await owner._sealer?.sealDirty();
+    return super.hello(caller, h);
+  });
+
+  @override
+  Future<void> ack(String caller, Map<String, int> applied) => _request(() async {
+    await super.ack(caller, applied);
+    await owner._lanSession();
+  });
+
+  @override
+  Future<PushResult> push(String caller, List<Uint8List> envelopes) => _request(() async {
+    final r = await super.push(caller, envelopes);
+    if (r.accepted > 0) owner.dataRevision.value++;
+    return r;
+  });
+
+  @override
+  Future<PullResult> pull(String caller, PullRequest req) =>
+      _request(() => super.pull(caller, req));
+
+  @override
+  Future<(Uint8List, int?)?> snapshot(String caller) =>
+      _request(() => super.snapshot(caller));
+
+  @override
+  Future<(Map<String, String>, Map<String, int>)?> digest(String caller) =>
+      _request(() => super.digest(caller));
 }
 
 /// Adds fixed headers to every request of the relay client (it builds its

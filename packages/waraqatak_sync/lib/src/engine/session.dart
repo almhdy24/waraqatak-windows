@@ -119,6 +119,11 @@ class SyncSession {
       }
     }
 
+    // The answering PC treats the LAN acknowledgement as completion.
+    // Keep applied pages, but do not signal success for an incomplete exchange.
+    if (!channel.isRelay && (res.verified == false || res.pending > 0)) {
+      return res;
+    }
     onState?.call(SessionState.acknowledging);
     final cursor = await _cursor();
     await channel.ack(await engine.vector(), cursor: channel.isRelay ? cursor : null);
@@ -128,7 +133,9 @@ class SyncSession {
     // that holds no gap, so the snapshot covers everything up to [cursor].
     if (channel.isRelay &&
         cursor != null &&
-        (uploadSnapshot || (channel.snapshotWanted && res.pending == 0 && !await _hasGaps()))) {
+        (uploadSnapshot || channel.snapshotWanted) &&
+        res.pending == 0 &&
+        !await _hasGaps()) {
       await channel.putSnapshot(await engine.makeSnapshot(), cursor);
       res.snapshotUploaded = true;
     }
@@ -262,7 +269,7 @@ class SyncSession {
           // the next session imports the newer snapshot the relay asks for.
           await engine.store.transaction((txn) => txn.log('warn', 'relay_gap', 'snapshot below floor'));
           final last = await _pullByVector(res);
-          if (last != null && !await _hasGaps()) {
+          if (last != null && res.pending == 0 && !await _hasGaps()) {
             await engine.store.transaction((txn) => engine.setPeerState(txn, 'relay', {'cursor': last}));
           }
           return;

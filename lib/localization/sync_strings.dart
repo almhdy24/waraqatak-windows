@@ -260,6 +260,22 @@ extension SyncStrings on AppLocalizations {
       'لم يكتمل استلام بيانات المحل. افتح ورقتك على الجهاز الآخر وأعد المزامنة.',
       'Shop data is incomplete. Open Waraqatak on the other device and sync again.',
     ),
+    'finish_disconnect' => _p(
+      'تمت الاستعادة وبقي فصل الجهاز. افتح «إيقاف الربط والاستعادة» واختر إيقاف المزامنة على هذا الجهاز. لا تستعد النسخة مرة أخرى.',
+      'Restore finished. Use Disconnect and restore to stop sync on this device. Do not restore the copy again.',
+    ),
+    'join_local_changes' => _p(
+      'تغيّرت بيانات هذا الجهاز أثناء الربط. أوقفنا الربط لحمايتها. راجع آخر المبيعات واحفظ نسخة احتياطية قبل المحاولة مجددًا.',
+      'Data changed during linking. Linking stopped to protect your records. Review recent sales and back up this device before retrying.',
+    ),
+    'leave_pending_history' => _p(
+      'لم نفصل الجهاز. قد تكون هناك معاملات سابقة لم تصل إلى جهاز آخر ولا تظهر في النسخة الحالية. احتفظ ببيانات الجهاز وتواصل مع الدعم قبل إعادة الربط.',
+      'The device is still linked. Earlier transactions may be missing from this copy and other devices. Keep the data on this device and contact support before relinking.',
+    ),
+    'restore_pending_edits' => _p(
+      'توقفت المزامنة لحماية تغييرات محلية. احفظ نسخة جديدة. إذا كانت هناك فواتير مفقودة، تواصل مع الدعم قبل إيقاف المزامنة. لن نفصل الجهاز إذا تعذّر تأكيد وصول المعاملات السابقة.',
+      'Sync stopped to protect local edits. Save a new backup. If invoices are missing, contact support before disconnecting. Disconnection stops if delivery of earlier transactions is unconfirmed.',
+    ),
     'verify_failed' => _p(
       'تعذّر التأكد من تطابق البيانات. أرسل تقرير المزامنة إلى الدعم للمراجعة.',
       'The data could not be verified. Send the sync report to support for review.',
@@ -525,8 +541,8 @@ extension SyncStrings on AppLocalizations {
   String get rollbackTitle =>
       _p('استعادة النسخة الاحتياطية', 'Restore safety backup');
   String get rollbackExplain => _p(
-    'ستتوقف المزامنة على هذا الجهاز وتُستبدل بياناته بالنسخة الاحتياطية المحفوظة. لن تظهر عليه التغييرات اللاحقة للنسخة. لن تتغير بيانات الأجهزة الأخرى.',
-    'Sync will stop on this device and its data will be replaced by the saved backup. Later changes will no longer appear here. Other devices are unaffected.',
+    'سنحفظ نسخة أمان من بياناتك الحالية، ثم نعيد النسخة القديمة ونفصل هذا الجهاز. لن تظهر التغييرات الأحدث هنا، وستتوقف الاستعادة إذا لم نتأكد من وصول التغييرات إلى جهاز آخر.',
+    'We will save a safety copy of your current data, restore the older backup and disconnect this device. Later changes will no longer appear here. Restore stops if delivery to another device cannot be confirmed.',
   );
   String get adminOnlyReadOnly => _p(
     'هذه الصفحة للعرض فقط. يمكنك تعديلها من الجهاز الرئيسي.',

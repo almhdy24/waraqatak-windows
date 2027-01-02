@@ -2,5 +2,6 @@ Source: almhdy24/waraqatak-sync packages/waraqatak_sync
 Tag: v1.0.0-rc.3
 Commit: d6960f63a5bc80f4d85d20242f5b30611ac5fd0f
 Date: 2026-12-23
-Notes: copied lib/, pubspec.yaml, analysis_options.yaml and README.md unchanged.
+Local upstream patch pending tag: lib/src/engine/session.dart (snapshot and LAN completion guards)
+SHA256: 2277664a7b41c18ea2af065aff0a0fd2541380c8d55aa0695dd6fbdf0a1145de
 Do not edit here: change the package upstream and re-vendor.

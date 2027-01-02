@@ -25,6 +25,195 @@ class SqliteSyncStore implements SyncStore {
   final SchemaSpec schema;
   final SyncCodec codec;
 
+  /// Only the pre-link, unreplicated rows are covered by the owner's
+  /// replace confirmation. Start tracking new writes before copying them.
+  Future<void> joinWithBackup(
+    SyncEngine live,
+    Future<String> Function() backup,
+    Future<void> Function(SyncEngine) join,
+  ) => live.locked(() async {
+    await db.transaction((t) async {
+      final txn = SqliteSyncTxn._(this, t);
+      if (live.isMember || await txn.getState(StateKeys.group) != null ||
+          await txn.getState(StateKeys.replica) != null ||
+          (await t.rawQuery('SELECT 1 FROM sync_batches LIMIT 1')).isNotEmpty ||
+          (await t.rawQuery('SELECT 1 FROM sync_ops LIMIT 1')).isNotEmpty) {
+        throw const SyncException('already_member');
+      }
+      // An unlinked shop has no outgoing stream. Its existing rows are
+      // backed up as a whole. Never clear marks after this boundary.
+      await t.delete('sync_dirty');
+    });
+    final path = await backup();
+    final credentials = MemorySecrets();
+    credentials.device = await live.secrets.readDevice();
+    if (credentials.device == null) throw const SyncException('secret_storage');
+    final staged = await db.transaction((t) async {
+      final txn = SqliteSyncTxn._(this, t);
+      if (await txn.getState(StateKeys.group) != null ||
+          (await t.rawQuery('SELECT 1 FROM sync_dirty LIMIT 1')).isNotEmpty) {
+        throw const SyncException('join_local_changes');
+      }
+      final next = await SyncEngine.open(
+        store: _RestoreStore(txn), secrets: credentials, schema: schema,
+        config: live.config, wallMillis: live.wallMillis,
+      );
+      if (next.deviceId != live.deviceId) throw const SyncException('secret_storage');
+      await join(next);
+      await live.secrets.writeKeyring(credentials.keyring!);
+      await txn.setState('app_enabled', '1');
+      await txn.setState('app_safety_backup', path);
+      return next;
+    });
+    live.group = staged.group;
+    live.replica = staged.replica;
+    live.clock = staged.clock;
+    live.keyring = staged.keyring;
+  });
+
+  // A restored replica can have previous invoices only in sealed batches.
+  // The visible v6 backup cannot be used as evidence of their delivery.
+  static Future<void> requireSafeLeave(Transaction t, SyncEngine engine) async {
+    final waiting = await t.rawQuery(
+      "SELECT 1 FROM sync_state WHERE key = 'needs_snapshot' AND value = '1'",
+    );
+    if (waiting.isEmpty) return;
+    const blocked = SyncException('leave_pending_history');
+    final unsealed = await t.rawQuery(
+      'SELECT 1 FROM sync_ops WHERE batch_seq IS NULL LIMIT 1',
+    );
+    if (unsealed.isNotEmpty) throw blocked;
+    final history = await t.rawQuery('SELECT DISTINCT replica, device, status FROM sync_batches');
+    try {
+      if (history.isNotEmpty) {
+        final state = await t.query('sync_state', columns: ['value'],
+            where: 'key = ?', whereArgs: [StateKeys.roster]);
+        if (state.isEmpty) throw blocked;
+        final roster = Roster.decode(state.single['value'] as String?);
+        // A missing device key can cause reopen to provision a new identity.
+        // Never classify every former local batch as remote in that case.
+        if (roster[engine.deviceId] == null) throw blocked;
+        for (final row in history) {
+          if (row['status'] == 'own') {
+            if (row['device'] != engine.deviceId) throw blocked;
+          } else if (row['status'] != 'applied' ||
+              roster.deviceOfReplica(row['replica'] as String) != row['device']) {
+            throw blocked;
+          }
+        }
+      }
+      if (!await deliveryConfirmed(t, engine.deviceId, leavingReplica: engine.replica)) {
+        throw blocked;
+      }
+    } on FormatException {
+      throw blocked;
+    } on TypeError {
+      throw blocked;
+    }
+  }
+
+  static Future<bool> deliveryConfirmed(
+    Transaction t,
+    String device, {
+    String? leavingReplica,
+  }) async {
+    final conflicts = await t.rawQuery(
+      'SELECT 1 FROM sync_conflicts WHERE resolved_at IS NULL LIMIT 1',
+    );
+    if (conflicts.isNotEmpty) return false;
+    // Self-revocation seals a final roster-only batch. It can also be
+    // present on retry after a crash. Never exempt an older replica or a
+    // batch containing any other operation.
+    final local = await t.rawQuery(
+      'SELECT b.replica, MAX(b.seq) AS last_seq FROM sync_batches b '
+      "WHERE b.device = ? AND b.status IN ('own', 'applied') "
+      "AND NOT (b.replica IS ? AND b.status = 'own' AND EXISTS ("
+      "SELECT 1 FROM sync_ops o WHERE o.op_id LIKE b.replica || ':%' "
+      "AND o.batch_seq = b.seq AND o.tbl = '_roster' AND o.kind = 'delete' "
+      'AND o.row_id = b.device) AND 1 = (SELECT COUNT(*) FROM sync_ops o '
+      "WHERE o.op_id LIKE b.replica || ':%' AND o.batch_seq = b.seq)) "
+      'GROUP BY b.replica',
+      [device, leavingReplica],
+    );
+    if (local.isEmpty) return true;
+    final receipts = await t.rawQuery(
+      "SELECT value FROM sync_state WHERE key = 'app_verified_peer' "
+      "OR (key GLOB 'peer:*' AND key != 'peer:relay')",
+    );
+    for (final receipt in receipts) {
+      final state = asMap(Canonical.decodeString(receipt['value'] as String));
+      if (state['vector'] == null) continue;
+      final vector = asMap(state['vector']);
+      if (local.every((row) =>
+          (vector[row['replica']] as int? ?? 0) >= (row['last_seq'] as int))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Stage a replica change alongside the business rows. A separate engine
+  /// keeps the live replica and clock unchanged if the transaction aborts.
+  Future<void Function()> stageRestore(
+    Transaction t,
+    SyncEngine live, {
+    bool disconnect = false,
+    void Function(String?)? publishSeries,
+  }) async {
+    // Never let opening a temporary engine provision a new device key.
+    final credentials = MemorySecrets();
+    credentials.device = await live.secrets.readDevice();
+    credentials.keyring = await live.secrets.readKeyring();
+    if (credentials.device == null || credentials.keyring == null) {
+      throw const SyncException('secret_storage');
+    }
+    final txn = SqliteSyncTxn._(this, t);
+    final staged = await SyncEngine.open(
+      store: _RestoreStore(txn),
+      secrets: credentials,
+      schema: schema,
+      config: live.config,
+      wallMillis: live.wallMillis,
+    );
+    if (!staged.isMember ||
+        staged.group != live.group ||
+        staged.keyring.isEmpty ||
+        staged.keyring.current.keyId != live.keyring.current.keyId ||
+        staged.replica != live.replica ||
+        staged.deviceId != live.deviceId) {
+      throw const SyncException('restore_identity_changed');
+    }
+    // Backup v6 contains business rows, never replication metadata.
+    // Rebuild the linked view from the sealed local group history before
+    // admitting offline edits. A first-time join has no trusted baseline.
+    if (!disconnect && await staged.needsSnapshot()) {
+      throw const SyncException('restore_pending_edits');
+    }
+    final baseline = disconnect ? null : await staged.makeSnapshot();
+    await staged.onBackupRestored();
+    await txn.setState(SqliteSyncTxn._restorePending, '1');
+    if (baseline != null) {
+      await t.rawInsert(
+        "INSERT OR REPLACE INTO price_history_context (id, source) VALUES (1, 'restore')",
+      );
+      await staged.importSnapshot(baseline);
+      if (staged.keyring.current.keyId != live.keyring.current.keyId ||
+          await staged.isRevoked() || await staged.needsSnapshot()) {
+        throw const SyncException('restore_identity_changed');
+      }
+      await staged.seal();
+      await txn._finish();
+      await t.delete('price_history_context');
+    }
+    final series = await staged.series();
+    if (!disconnect && series == null) throw const SyncException('restore_identity_changed');
+    return () {
+      publishSeries?.call(series);
+      live.replica = staged.replica;
+      live.clock = staged.clock;
+    };
+  }
+
   /// Store transactions run one after another (the engine serializes its
   /// writes; reads such as `vector()` may overlap with them).
   Future<void> _tail = Future.value();
@@ -60,6 +249,16 @@ class SqliteSyncStore implements SyncStore {
       });
     }
   }
+}
+
+/// Bind the engine to the restore transaction without opening a nested
+/// SQLite transaction. The caller owns context flags and finalization.
+class _RestoreStore implements SyncStore {
+  _RestoreStore(this.txn);
+  final SqliteSyncTxn txn;
+
+  @override
+  Future<T> transaction<T>(Future<T> Function(SyncTxn txn) body) => body(txn);
 }
 
 /// One store transaction.
@@ -814,8 +1013,34 @@ class SqliteSyncTxn implements SyncTxn {
 
   // ================================================================= wipe
 
+  static const _restorePending = 'app_restore_pending';
+  Map<String, int>? _beforeSnapshot;
+
+  Future<Map<String, int>> _readVector() async {
+    final encoded = await getState(StateKeys.vector);
+    if (encoded == null) return {};
+    return asMap(Canonical.decodeString(encoded)).cast<String, int>();
+  }
+
   @override
   Future<void> wipeSyncedData() async {
+    // A retention-gap snapshot can arrive after the session sealed its
+    // changes. Check again under the same write transaction as the wipe,
+    // even on devices that have never restored a backup.
+    final pending = await t.rawQuery(
+      'SELECT 1 FROM sync_dirty UNION ALL '
+      'SELECT 1 FROM sync_ops WHERE batch_seq IS NULL LIMIT 1',
+    );
+    if (pending.isNotEmpty) {
+      if (await getState(StateKeys.needsSnapshot) == '1') {
+        throw const SyncException('restore_pending_edits');
+      }
+      // An established replica can seal late edits on its next session.
+      throw const SyncException(SyncErrorCodes.busy, 'pending_local_changes', true);
+    }
+    _beforeSnapshot = await _readVector();
+    await setState(_restorePending, null);
+    await setState('app_disconnect_replica', null);
     await t.execute('PRAGMA defer_foreign_keys = ON');
     await t.delete('journal_lines');
     await t.delete('journal_entries');
@@ -903,6 +1128,15 @@ class SqliteSyncTxn implements SyncTxn {
   }
 
   Future<void> _finish() async {
+    // A snapshot may cover one replica but lack history learned from
+    // another snapshot. Replay must have caught up before SQLite commits.
+    final before = _beforeSnapshot;
+    if (before != null) {
+      final after = await _readVector();
+      if (before.entries.any((e) => (after[e.key] ?? 0) < e.value)) {
+        throw const SyncException(SyncErrorCodes.snapshotUnavailable, 'snapshot_behind', true);
+      }
+    }
     await _retryDeferred();
     if (products.isNotEmpty) await SyncStockWriter.recompute(t, products);
     if (documents.isNotEmpty) await SyncDerived.documents(t, documents);

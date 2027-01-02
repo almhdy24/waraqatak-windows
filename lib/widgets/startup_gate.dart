@@ -117,6 +117,7 @@ class _StartupGateState extends State<StartupGate> {
       }
     } catch(e) {
       if (mounted) AppSnackBar.show(context,switch(e) {
+        RestoreProtectionException error => error.localized(l),
         BackupDecryptionException() => l.backupIncorrectPassword,
         BackupUnsupportedVersionException() => l.backupUpdateRequired,
         _ => l.backupIntegrityFailed,

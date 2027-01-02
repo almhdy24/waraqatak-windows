@@ -66,11 +66,19 @@ class SyncSealer {
     return sealDirty(progress: progress);
   }
 
+  Future<void> protectPendingChanges() async {
+    await sealDirty(forRestore: true);
+    await engine.seal();
+  }
+
   /// Seals every pending mark. Returns the number of ops recorded.
-  Future<int> sealDirty({void Function(int done, int total)? progress}) async {
+  Future<int> sealDirty({
+    void Function(int done, int total)? progress,
+    bool forRestore = false,
+  }) async {
     if (!engine.isMember) return 0;
     final marks = await store.db.rawQuery(
-      'SELECT tbl, pk, op, sync_id FROM sync_dirty',
+      'SELECT tbl, pk, op, sync_id, marked_at FROM sync_dirty',
     );
     if (marks.isEmpty) return 0;
     final sorted = marks.toList()
@@ -94,11 +102,15 @@ class SyncSealer {
             final admin = roster[engine.deviceId]?.isAdmin ?? false;
             var n = 0;
             for (final m in part) {
-              n += await _one(txn, m, admin);
+              final count = await _one(txn, m, admin, forRestore);
+              // An unsendable row is still a pending local change. A later
+              // edit may bring it below the operation size limit.
+              if (count == null) continue;
+              n += count;
               await txn.t.delete(
                 'sync_dirty',
-                where: 'tbl = ? AND pk = ?',
-                whereArgs: [m['tbl'], m['pk']],
+                where: 'tbl = ? AND pk = ? AND op = ? AND marked_at = ? AND sync_id IS ?',
+                whereArgs: [m['tbl'], m['pk'], m['op'], m['marked_at'], m['sync_id']],
               );
             }
             return n;
@@ -108,13 +120,17 @@ class SyncSealer {
     return made;
   }
 
-  Future<int> _one(SqliteSyncTxn txn, Map<String, Object?> mark, bool admin) async {
+  Future<int?> _one(SqliteSyncTxn txn, Map<String, Object?> mark, bool admin, bool forRestore) async {
     final table = mark['tbl'] as String;
     final spec = schema[table];
-    if (spec == null) return 0;
+    if (spec == null) {
+      if (forRestore) throw const SyncException('unknown_dirty_table');
+      return 0;
+    }
     if (spec.primaryOnly && !admin) {
       // v1: only admin devices write these (contract 5.6); the UI is
       // read-only, so this is a write that slipped through. Never sent.
+      if (forRestore) throw const SyncException('primary_only');
       await txn.log('warn', ConflictKinds.primaryOnly, table);
       return 0;
     }
@@ -125,7 +141,10 @@ class SyncSealer {
       _ => 'id',
     };
     final pk = textKey ? '${mark['pk']}' : int.tryParse('${mark['pk']}');
-    if (pk == null) return 0;
+    if (pk == null) {
+      if (forRestore) throw const SyncException('invalid_dirty_key');
+      return 0;
+    }
     if (mark['op'] == 'd') {
       final sid = textKey ? SyncIds.natural(table, '$pk') : mark['sync_id'] as String?;
       if (sid == null) return 0;
@@ -146,7 +165,10 @@ class SyncSealer {
       return 0;
     }
     final sid = await txn.codec.syncIdOf(txn.t, table, pk);
-    if (sid == null) return 0;
+    if (sid == null) {
+      if (forRestore) throw const SyncException('missing_sync_id');
+      return 0;
+    }
     try {
       return switch (spec.cls) {
         SyncClass.master || SyncClass.settings => await _master(txn, spec, sid, row),
@@ -154,10 +176,13 @@ class SyncSealer {
         SyncClass.append => await _append(txn, spec, sid, row),
       };
     } on SyncException catch (e) {
+      // During restore the row would be replaced. Keep its dirty mark
+      // and roll back this chunk if it cannot be represented as an op.
+      if (forRestore) rethrow;
       // A document above the 64 KiB op limit (about 400 lines) cannot be
       // sent in v1 (contract 4.4); it stays on this device and is reported.
       await txn.log('error', e.code, '$table/${sid.substring(0, 8)}');
-      return 0;
+      return null;
     }
   }
 

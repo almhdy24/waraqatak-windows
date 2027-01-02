@@ -514,19 +514,24 @@ void main() {
           },
         };
 
-        // When a restore is in progress, any concurrent call to restoreFromJsonMap throws StateError
         final future1 = BackupService.restoreFromJsonMap(
           validBackup,
           createSafetyBackup: false,
         );
 
         // Attempting a second restore concurrently
-        expect(
-          () => BackupService.restoreFromJsonMap(
+        await expectLater(
+          BackupService.restoreFromJsonMap(
             validBackup,
             createSafetyBackup: false,
           ),
-          throwsStateError,
+          throwsA(
+            isA<RestoreProtectionException>().having(
+              (e) => e.busy,
+              'busy',
+              isTrue,
+            ),
+          ),
         );
 
         await future1;
