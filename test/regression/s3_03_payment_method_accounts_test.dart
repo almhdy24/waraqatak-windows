@@ -284,6 +284,20 @@ void main() {
             if (e.key != 'recorded_at') e.key: e.value,
         },
     ];
+    // Removing the mapping alone leaves newer postings on 1125. The
+    // inconsistent fixture must fail without replacing the live journal.
+    await expectLater(
+      BackupService.restoreFromJsonMap(jsonMap, createSafetyBackup: false),
+      throwsA(isA<BackupIntegrityException>()),
+    );
+    db = await helper.database;
+    expect(await balance('1125'), 3000);
+    expect(await db.query('payment_method_account_history'), hasLength(1));
+
+    // A pre-mapping backup posted bankak to the legacy bank account.
+    for (final line in (data['journal_lines'] as List).cast<Map>()) {
+      if (line['account_code'] == '1125') line['account_code'] = '1120';
+    }
     expect(
       await BackupService.restoreFromJsonMap(
         jsonMap,
@@ -293,6 +307,8 @@ void main() {
     );
     db = await helper.database;
     expect(await db.query('payment_method_account_history'), isEmpty);
+    expect(await balance('1120'), 3000);
+    await JournalBackfillService.verifyParity(executor: db);
     expect((await db.query('documents')).map((d) => d['recorded_at']).toSet(), {
       null,
     });

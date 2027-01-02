@@ -29,6 +29,8 @@ void main() {
   late Contact sup;
   late Contact cust;
   late int pid;
+  // FIFO receipts and returns are stamped with the current date.
+  final periodEnd = DateTime.now().add(const Duration(days: 1));
   final day1 = DateTime(2026, 3, 1);
   final day2 = DateTime(2026, 4, 1);
 
@@ -110,7 +112,7 @@ void main() {
       payments: payments,
       isSupplier: CustomerStatementService.isSupplierContact(c),
       from: from,
-      to: DateTime(2026, 12, 31),
+      to: periodEnd,
     );
   }
 
@@ -177,7 +179,7 @@ void main() {
     final viaService = await CustomerStatementService.getStatementForContact(
       contactId: sup.id!,
       from: DateTime(2026, 3, 15),
-      to: DateTime(2026, 12, 31),
+      to: periodEnd,
     );
     expect(viaService.closingBalance, closeTo(st.closingBalance, 0.001));
     expect(viaService.isSupplier, isTrue);
@@ -243,7 +245,7 @@ void main() {
       contact: cust,
       documents: await helper.getDocumentsByContact(cust.id!),
       from: DateTime(2026, 1, 1),
-      to: DateTime(2026, 12, 31),
+      to: periodEnd,
     );
     expect(
       legacy.closingBalance,

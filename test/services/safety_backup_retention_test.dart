@@ -1,11 +1,18 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/services/backup_encryption_service.dart';
 import 'package:warqatek/services/backup_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
 
   late Directory testDir;
 
@@ -26,11 +33,17 @@ void main() {
 
   setUp(() async {
     testDir = await Directory.systemTemp.createTemp('safety_retention_test_');
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    await DatabaseHelper.instance.closeDatabase();
+    await databaseFactory.setDatabasesPath(testDir.path);
+    await DatabaseHelper.instance.database;
     BackupService.backupDirectoryOverride = () => testDir;
   });
 
   tearDown(() async {
     BackupService.backupDirectoryOverride = null;
+    await DatabaseHelper.instance.closeDatabase();
     try {
       if (await testDir.exists()) {
         await testDir.delete(recursive: true);
