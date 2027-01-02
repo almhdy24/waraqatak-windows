@@ -20,6 +20,7 @@ import 'access/permission_registry.dart';
 import 'accounting/journal_backfill_service.dart';
 import 'analytics/analytics_service.dart';
 import 'backup_encryption_service.dart';
+import 'business_logo_draft.dart';
 import 'image_storage_service.dart';
 import 'digital_seal_storage_service.dart';
 
@@ -34,6 +35,27 @@ export 'backup_encryption_service.dart'
         BackupEncryptionVerificationException,
         BackupInvalidFormatException,
         BackupIntegrityException;
+
+class RestoreProtectionException extends BackupException {
+  const RestoreProtectionException({
+    this.busy = false,
+    this.recovery = false,
+    this.unconfirmed = false,
+    this.disconnecting = false,
+  })
+      : super('restore_protection');
+  final bool busy;
+  final bool recovery;
+  final bool unconfirmed;
+  final bool disconnecting;
+
+  String localized(AppLocalizations l) {
+    if (disconnecting) return l.restoreFinishDisconnect;
+    if (unconfirmed) return l.restoreUnconfirmed;
+    if (recovery) return l.restoreRecoveryRequired;
+    return busy ? l.restoreSyncBusy : l.restoreProtectionFailed;
+  }
+}
 
 class BackupService {
   static const String backupExtension = 'waraq';
@@ -203,20 +225,51 @@ class BackupService {
   /// Typically invokes the backfill process in P4.
   static Future<void> Function()? onLegacyBackupRestored;
 
-  /// Device sync (contract 2.6): called before a restore replaces data
-  /// (pending changes are sealed) and after it committed (new sync
-  /// identity, full resync). Null while sync is not set up.
+  // Sync owns the engine. The restore owns the SQLite transaction.
   static Future<void> Function()? beforeRestoreHook;
+  static Future<void Function()> Function(Transaction, bool disconnect)? stageRestoreHook;
   static Future<void> Function()? afterRestoreHook;
 
-  /// A sync hook never fails a restore; sync reports its own state.
-  static Future<void> _syncHook(Future<void> Function()? hook) async {
-    if (hook == null) return;
-    try {
-      await hook();
-    } catch (e) {
-      debugPrint('[Waraqatak] sync restore hook failed: ${e.runtimeType}');
+  static Future<bool> _linked(DatabaseExecutor db) async {
+    final tables = await db.rawQuery(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_state'",
+    );
+    if (tables.isEmpty) return false;
+    return (await db.rawQuery(
+      "SELECT 1 FROM sync_state WHERE key IN ('group', 'replica') AND value IS NOT NULL LIMIT 1",
+    )).isNotEmpty;
+  }
+
+  static Future<void> _checkIntegrity(DatabaseExecutor db) async {
+    final result = await db.rawQuery('PRAGMA integrity_check');
+    if (result.length != 1 || result.single.values.first.toString().toLowerCase() != 'ok') {
+      throw const BackupIntegrityException('Database integrity check failed');
     }
+  }
+
+  static Future<void> _requireSealed(DatabaseExecutor db) async {
+    final pending = await db.rawQuery(
+      'SELECT 1 FROM sync_dirty UNION ALL '
+      'SELECT 1 FROM sync_ops WHERE batch_seq IS NULL LIMIT 1',
+    );
+    if (pending.isNotEmpty) throw const RestoreProtectionException();
+  }
+
+  // The sync engine can only replay rows represented in its local history.
+  // Abort a linked restore if a financial record would disappear on replay.
+  static Future<Set<String>> _financialIds(Transaction txn) async {
+    final ids = <String>{};
+    for (final table in const [
+      'documents', 'document_payments', 'manual_journal_entries',
+      'employee_payments', 'cheques', 'order_documents',
+    ]) {
+      for (final row in await txn.rawQuery('SELECT sync_id FROM $table')) {
+        final id = row['sync_id'];
+        if (id is! String || id.isEmpty) throw const RestoreProtectionException();
+        ids.add('$table/$id');
+      }
+    }
+    return ids;
   }
 
   static int _safetyBackupSequence = 0;
@@ -470,6 +523,15 @@ class BackupService {
       final directory = await _getBackupDirectory();
       if (!await directory.exists()) return;
 
+      final db = await DatabaseHelper.instance.database;
+      final protected = <String?>{preservePath};
+      if (await _linked(db)) {
+        for (final row in await db.rawQuery(
+          "SELECT value FROM sync_state WHERE key IN ('app_safety_backup', 'app_restore_backup')",
+        )) {
+          protected.add(row['value'] as String?);
+        }
+      }
       final entities = await directory.list().toList();
       final safetyFiles = <File>[];
       final now = DateTime.now();
@@ -488,7 +550,7 @@ class BackupService {
         if (!isSafety) continue;
 
         // Never touch the freshly created safety backup
-        if (preservePath != null && p.equals(entity.path, preservePath)) continue;
+        if (protected.contains(entity.path)) continue;
 
         safetyFiles.add(entity);
       }
@@ -537,7 +599,7 @@ class BackupService {
 
       // Safe cleanup of app-owned legacy plaintext safety backups created by previous versions
       for (final file in kept) {
-        if (preservePath != null && p.equals(file.path, preservePath)) continue;
+        if (protected.contains(file.path)) continue;
         try {
           if (await file.exists()) {
             final headerBytes = await file.openRead(0, 16).first;
@@ -906,27 +968,80 @@ class BackupService {
   static Future<bool> restoreFromJsonMap(
     Map<String, dynamic> jsonMap, {
     bool createSafetyBackup = true,
-    bool isRollback = false,
+    // Kept for callers of the old API. External callers cannot bypass
+    // protection by requesting an internal rollback.
+    @Deprecated('Rollback is managed internally') bool isRollback = false,
+    Future<void> Function()? disconnectAfterRestore,
+    Future<bool> Function(Transaction)? deliveryConfirmed,
   }) async {
     AccessGuard.require(PermissionRegistry.backupRestore);
-    _validateBackup(jsonMap);
-
-    if (_isRestoreInProgress && !isRollback) {
-      throw StateError('A restore operation is already in progress.');
+    final logo = _validateBackup(jsonMap);
+    if (_isRestoreInProgress || JournalBackfillService.isRunning) {
+      throw const RestoreProtectionException(busy: true);
     }
-
-    final bool isOuter = !_isRestoreInProgress;
-    if (isOuter) {
-      _isRestoreInProgress = true;
-    }
-
-    String? safetyPath;
+    _isRestoreInProgress = true;
+    var linked = false;
     try {
-      if (isOuter && !isRollback) await _syncHook(beforeRestoreHook);
-      // Create and validate an automatic safety backup of the current database
-      // before touching any data. If this fails, restore aborts immediately.
+      final db = await DatabaseHelper.instance.database;
+      linked = await _linked(db);
+      if (!linked && disconnectAfterRestore != null) {
+        throw const RestoreProtectionException();
+      }
+      if (linked && (beforeRestoreHook == null || stageRestoreHook == null)) {
+        throw const RestoreProtectionException();
+      }
+      try {
+        await beforeRestoreHook?.call();
+        if (linked) await _requireSealed(db);
+      } on RestoreProtectionException {
+        rethrow;
+      } catch (_) {
+        throw const RestoreProtectionException();
+      }
+      await _replaceData(
+        jsonMap,
+        logo: logo,
+        linked: linked,
+        createSafetyBackup: linked || createSafetyBackup,
+        disconnect: disconnectAfterRestore != null,
+        deliveryConfirmed: deliveryConfirmed,
+      );
+      // A user-requested return to the pre-link copy must not leave the
+      // group until the replacement and its safety backup have succeeded.
+      if (linked && disconnectAfterRestore != null) {
+        try {
+          await disconnectAfterRestore();
+        } catch (_) {
+          throw const RestoreProtectionException(recovery: true, disconnecting: true);
+        }
+      }
+    } finally {
+      _isRestoreInProgress = false;
+    }
+    if (linked && disconnectAfterRestore == null) await afterRestoreHook?.call();
+    return true;
+  }
+
+  // Only this private path may reuse the restore lock for a safety rollback.
+  static Future<void> _replaceData(
+    Map<String, dynamic> jsonMap, {
+    required bool linked,
+    required bool createSafetyBackup,
+    required String? logo,
+    bool disconnect = false,
+    Future<bool> Function(Transaction)? deliveryConfirmed,
+    bool rollback = false,
+  }) async {
+    String? safetyPath;
+    var committed = false;
+    try {
       if (createSafetyBackup) {
-        safetyPath = await BackupService.createSafetyBackup();
+        try {
+          safetyPath = await BackupService.createSafetyBackup();
+        } catch (_) {
+          if (linked) throw const RestoreProtectionException();
+          rethrow;
+        }
         await DatabaseHelper.instance.logAuditEvent(
           'pre_restore_safety_backup_created',
           details: 'path=$safetyPath',
@@ -935,8 +1050,34 @@ class BackupService {
 
       final data = jsonMap['data'] as Map<String, dynamic>;
       final db = await DatabaseHelper.instance.database;
-
+      final isLegacy =
+          !data.containsKey('journal_entries') ||
+          data['journal_entries'] == null ||
+          (data['journal_entries'] as List).isEmpty;
+      if (isLegacy && data['journal_lines'] is List && (data['journal_lines'] as List).isNotEmpty) {
+        throw const BackupIntegrityException('Journal lines without entries');
+      }
+      void Function()? publishReplica;
       await db.transaction((txn) async {
+        Set<String>? originalIds;
+        final stillLinked = await _linked(txn);
+        if (linked != stillLinked) {
+          throw const RestoreProtectionException();
+        }
+        if (linked) {
+          // Catch edits made while the encrypted safety file was being
+          // written. A rejected transaction must never replay a stale file.
+          await _requireSealed(txn);
+          // Leaving erases even sealed batches. Require positive evidence
+          // from a second device under the same lock as the replacement.
+          if (disconnect && (deliveryConfirmed == null || !await deliveryConfirmed(txn))) {
+            throw const RestoreProtectionException(unconfirmed: true);
+          }
+          if (!disconnect && !rollback) originalIds = await _financialIds(txn);
+          if (await txn.rawUpdate('UPDATE sync_context SET applying = 1 WHERE id = 1') != 1) {
+            throw const RestoreProtectionException();
+          }
+        }
         Future<Set<String>> getTableCols(String table) async {
           final info = await txn.rawQuery('PRAGMA table_info($table)');
           return info.map((c) => c['name'] as String).toSet();
@@ -1012,7 +1153,9 @@ class BackupService {
         final counterCols = await getTableCols('document_counters');
 
         for (final row in _convertRows(data['businesses'])) {
-          await txn.insert('businesses', sanitizeRow(row, businessCols));
+          // A backup can supply image bytes, never a local filesystem path.
+          final business = sanitizeRow(row, businessCols)..remove('logo_path');
+          await txn.insert('businesses', business);
         }
         for (final row in _convertRows(data['contacts'])) {
           await txn.insert('contacts', sanitizeRow(row, contactCols));
@@ -1397,35 +1540,75 @@ class BackupService {
 
         await DatabaseHelper.backfillCurrencyLockIfNeeded(txn);
 
+        // Parity errors must abort the same transaction as the replacement.
+        if (!isLegacy) {
+          await JournalBackfillService.verifyParity(executor: txn);
+        }
+        if (linked) {
+          // The existing transactional rebuild requires the completion flag.
+          // Both the flag and all generated entries roll back on failure.
+          await DatabaseHelper.instance.setSetting(
+            JournalBackfillService.settingKeyBackfilledAt,
+            DateTime.now().toIso8601String(), txn: txn,
+          );
+          await DatabaseHelper.instance.setSetting(
+            JournalBackfillService.settingKeyBackfillCursor, null, txn: txn,
+          );
+          if (isLegacy) await JournalBackfillService.rebuildInTransaction(txn);
+        }
+
         await DatabaseHelper.instance.logAuditEvent(
           'backup_restored',
           details:
               'version=${jsonMap['backup_version']} db=${jsonMap['database_version']} schema_version=${jsonMap['schema_version'] ?? 'unknown'}',
           txn: txn,
         );
+        if (linked) {
+          if (!rollback) {
+            try {
+              publishReplica = await stageRestoreHook!(txn, disconnect);
+              if (originalIds != null && !(await _financialIds(txn)).containsAll(originalIds)) {
+                throw const RestoreProtectionException();
+              }
+            } catch (_) {
+              throw const RestoreProtectionException();
+            }
+          }
+          if (rollback) {
+            await txn.delete('sync_state', where: 'key = ?', whereArgs: ['app_disconnect_replica']);
+          } else {
+            await txn.insert('sync_state', {'key': 'app_restore_backup', 'value': safetyPath},
+                conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+          if (disconnect) {
+            // Only the replica committed with this request can be pending
+            // disconnect. A restart must never repeat the replacement.
+            await txn.rawInsert(
+              "INSERT OR REPLACE INTO sync_state (key, value) "
+              "SELECT 'app_disconnect_replica', value FROM sync_state WHERE key = 'replica'",
+            );
+            await txn.insert('sync_state', {'key': 'app_paused', 'value': '1'},
+                conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+          await txn.rawUpdate('UPDATE sync_context SET applying = 0 WHERE id = 1');
+          // SQLite can still undo both the data replacement and rotation.
+          await _checkIntegrity(txn);
+        }
       });
+      committed = true;
+      publishReplica?.call();
 
-      // Verify database integrity post-restore
-      final integrity = await db.rawQuery('PRAGMA integrity_check');
-      final integrityResult = integrity.isNotEmpty
-          ? integrity.first.values.first?.toString()
-          : null;
-      if (integrityResult?.toLowerCase() != 'ok') {
-        throw BackupIntegrityException(
-          'Database integrity check failed post-restore: $integrityResult',
-        );
-      }
+      if (!linked) await _checkIntegrity(db);
 
-      await _restoreLogoIfNeeded(jsonMap);
-      await _restoreProductImagesIfNeeded(jsonMap);
-      await _restoreDigitalAssetsIfNeeded(jsonMap);
+      // Optional image failures must not enter the database rollback path.
+      await _optionalAsset(() => _restoreLogoIfNeeded(logo, linked: linked));
+      await _optionalAsset(() => _restoreProductImagesIfNeeded(
+        jsonMap, linked: linked, remapped: linked && !disconnect && !rollback,
+      ));
+      await _optionalAsset(() => _restoreDigitalAssetsIfNeeded(jsonMap));
 
       // If legacy backup lacked journal tables, invoke backfill
-      final isLegacy =
-          !data.containsKey('journal_entries') ||
-          data['journal_entries'] == null ||
-          (data['journal_entries'] as List).isEmpty;
-      if (isLegacy) {
+      if (isLegacy && !linked) {
         if (onLegacyBackupRestored != null) {
           try {
             await onLegacyBackupRestored!();
@@ -1449,25 +1632,7 @@ class BackupService {
             }
           }
         } else {
-          await JournalBackfillService.backfillIfNeeded();
-        }
-      } else {
-        // New backup includes journal: verify parity safely
-        try {
-          await JournalBackfillService.verifyParity();
-        } catch (e) {
-          await DatabaseHelper.instance.setSetting(
-            'journal_parity_failed_at',
-            DateTime.now().toIso8601String(),
-          );
-          await DatabaseHelper.instance.setSetting(
-            'journal_parity_failure_reason',
-            'Post-restore parity mismatch: $e',
-          );
-          await DatabaseHelper.instance.logAuditEvent(
-            'post_restore_parity_failed',
-            details: 'error=$e',
-          );
+          await JournalBackfillService.backfillIfNeeded(duringLegacyRestore: true);
         }
       }
 
@@ -1482,52 +1647,61 @@ class BackupService {
           'ok': true,
         });
       } catch (_) {}
-
-      if (isOuter) await _syncHook(afterRestoreHook);
-      return true;
     } catch (e) {
-      if (createSafetyBackup && safetyPath != null) {
+      if (committed && safetyPath != null) {
         try {
           final safetyFile = File(safetyPath);
-          if (await safetyFile.exists()) {
-            final safetyBytes = await safetyFile.readAsBytes();
-            final String safetyJsonStr;
-            if (BackupEncryptionService.isEncrypted(safetyBytes)) {
-              final key = await getSafetyKey();
-              safetyJsonStr = await BackupEncryptionService.decryptJson(
-                encryptedBytes: safetyBytes,
-                password: key,
-              );
-            } else {
-              safetyJsonStr = utf8.decode(safetyBytes);
-            }
-            final safetyData =
-                jsonDecode(safetyJsonStr) as Map<String, dynamic>;
-            await restoreFromJsonMap(
-              safetyData,
-              createSafetyBackup: false,
-              isRollback: true,
-            );
-            await DatabaseHelper.instance.logAuditEvent(
-              'restore_safety_rollback_completed',
-              details: 'path=$safetyPath; reason=$e',
-            );
-            // The rows were replaced twice; for sync it is still a restore.
-            await _syncHook(afterRestoreHook);
+          if (!await safetyFile.exists()) {
+            throw const RestoreProtectionException(recovery: true);
           }
-        } catch (rollbackErr) {
-          await DatabaseHelper.instance.logAuditEvent(
-            'restore_safety_rollback_failed',
-            details: 'rollback_error=$rollbackErr; original_error=$e',
+          final safetyBytes = await safetyFile.readAsBytes();
+          final String safetyJsonStr;
+          if (BackupEncryptionService.isEncrypted(safetyBytes)) {
+            final key = await getSafetyKey();
+            safetyJsonStr = await BackupEncryptionService.decryptJson(
+              encryptedBytes: safetyBytes,
+              password: key,
+            );
+          } else {
+            safetyJsonStr = utf8.decode(safetyBytes);
+          }
+          final safetyData =
+              jsonDecode(safetyJsonStr) as Map<String, dynamic>;
+          final safetyLogo = _validateBackup(safetyData);
+          await _replaceData(
+            safetyData,
+            logo: safetyLogo,
+            linked: linked,
+            createSafetyBackup: false,
+            rollback: true,
           );
+          await DatabaseHelper.instance.logAuditEvent(
+            'restore_safety_rollback_completed',
+            details: 'path=$safetyPath; reason=$e',
+          );
+        } catch (rollbackErr) {
+          if (linked) {
+            try {
+              final db = await DatabaseHelper.instance.database;
+              await db.insert('sync_state', {'key': 'app_paused', 'value': '1'},
+                  conflictAlgorithm: ConflictAlgorithm.replace);
+            } catch (_) {
+              // Storage may be unavailable. Still surface the recovery warning.
+            }
+          }
+          try {
+            await DatabaseHelper.instance.logAuditEvent(
+              'restore_safety_rollback_failed',
+              details: 'rollback_error=$rollbackErr; original_error=$e',
+            );
+          } catch (_) {
+            // A storage error must not mask the recovery warning.
+          }
+          if (linked) throw const RestoreProtectionException(recovery: true);
         }
       }
       if (e is BackupException) rethrow;
       throw BackupIntegrityException(e.toString());
-    } finally {
-      if (isOuter) {
-        _isRestoreInProgress = false;
-      }
     }
   }
 
@@ -1535,7 +1709,7 @@ class BackupService {
   // VALIDATE BACKUP CONTENT
   // ============================================================
 
-  static void _validateBackup(Map<String, dynamic> jsonMap) {
+  static String? _validateBackup(Map<String, dynamic> jsonMap) {
     if (jsonMap['app'] != appId) {
       throw const BackupInvalidFormatException('Not a Warqatek backup');
     }
@@ -1564,6 +1738,10 @@ class BackupService {
         throw BackupInvalidFormatException('Missing or invalid table: $table');
       }
     }
+    // Optional assets must never invalidate the business records.
+    final assets = jsonMap['assets'];
+    final logo = assets is Map ? assets['logo_base64'] : null;
+    return logo is String && logo.isNotEmpty ? logo : null;
   }
 
   /// Public validation helper used before restore operations.
@@ -1679,19 +1857,15 @@ class BackupService {
 
     String? logoBase64;
     if (snapshot['businesses']!.isNotEmpty) {
-      final logoPath = snapshot['businesses']!.first['logo_path']?.toString();
-      if (logoPath != null && logoPath.isNotEmpty) {
-        final logoFile = File(logoPath);
-        if (await logoFile.exists()) {
-          try {
-            final logoBytes = await logoFile.readAsBytes();
-            if (logoBytes.isNotEmpty) {
-              logoBase64 = base64Encode(logoBytes);
-            }
-          } catch (_) {
-            // Ignore logo read errors
-          }
+      try {
+        final path = snapshot['businesses']!.first['logo_path'];
+        if (path is String && path.isNotEmpty) {
+          final file = await _managedLogo(await _logoDirectory(), path);
+          final bytes = await file?.readAsBytes();
+          if (bytes != null && bytes.isNotEmpty) logoBase64 = base64Encode(bytes);
         }
+      } catch (_) {
+        // A missing or unreadable local logo is optional.
       }
     }
 
@@ -1747,64 +1921,80 @@ class BackupService {
   // RESTORE LOGO
   // ============================================================
 
-  static Future<void> _clearMissingLogoPath() async {
+  // Paths are device-local. Suppress tracking only for this one update,
+  // never across file I/O or another writer's transaction.
+  static Future<void> _restoreLocalPath(
+    String table,
+    int id,
+    Map<String, Object?> values,
+  ) async {
+    final db = await DatabaseHelper.instance.database;
+    await db.transaction((txn) async {
+      await txn.rawUpdate('UPDATE sync_context SET applying = 1 WHERE id = 1');
+      await txn.update(table, values, where: 'id = ?', whereArgs: [id]);
+      await txn.rawUpdate('UPDATE sync_context SET applying = 0 WHERE id = 1');
+    });
+  }
+
+  static Future<void> _optionalAsset(Future<void> Function() restore) async {
     try {
-      final business = await DatabaseHelper.instance.getFirstBusiness();
-      if (business != null &&
-          business.logoPath != null &&
-          business.logoPath!.isNotEmpty) {
-        final file = File(business.logoPath!);
-        if (!await file.exists()) {
-          await DatabaseHelper.instance.updateBusiness(
-            business.copyWith(logoPath: null),
-          );
-        }
-      }
+      await restore();
     } catch (_) {
-      // Best-effort cleanup: never throw
+      debugPrint('[Waraqatak] Optional backup image could not be restored');
     }
   }
 
-  static Future<void> _restoreLogoIfNeeded(Map<String, dynamic> jsonMap) async {
-    final assets = jsonMap['assets'];
-    bool restored = false;
-    if (assets is Map<String, dynamic>) {
-      final logoBase64 = assets['logo_base64'] as String?;
-      if (logoBase64 != null && logoBase64.isNotEmpty) {
-        try {
-          final logoBytes = base64Decode(logoBase64);
-          final directory = await getApplicationSupportDirectory();
-          final fileName =
-              'business_logo_${DateTime.now().millisecondsSinceEpoch}.png';
-          final file = File('${directory.path}/$fileName');
-          await file.writeAsBytes(logoBytes, flush: true);
+  static Future<Directory> _logoDirectory() async {
+    final root = await getApplicationSupportDirectory();
+    return Directory(await root.resolveSymbolicLinks());
+  }
 
-          final business = await DatabaseHelper.instance.getFirstBusiness();
-          if (business != null) {
-            final oldLogoPath = business.logoPath;
-            await DatabaseHelper.instance.updateBusiness(
-              business.copyWith(logoPath: file.path),
-            );
-            restored = true;
-            if (oldLogoPath != null &&
-                oldLogoPath.isNotEmpty &&
-                oldLogoPath != file.path) {
-              try {
-                final oldFile = File(oldLogoPath);
-                if (await oldFile.exists()) {
-                  await oldFile.delete();
-                }
-              } catch (_) {}
-            }
-          }
-        } catch (_) {
-          // Do not fail restore due to logo
-        }
-      }
+  // Only the current writer and the previous backup writer own these names.
+  // Check the direct parent before resolving any possibly external path.
+  static Future<File?> _managedLogo(Directory root, String path) async {
+    if (!p.isAbsolute(path) || p.split(path).contains('..') ||
+        !p.equals(p.dirname(path), root.path) ||
+        !RegExp(r'^(?:business_)?logo_[0-9]+[.]png$').hasMatch(p.basename(path))) {
+      return null;
     }
+    if (await FileSystemEntity.type(path, followLinks: false) != FileSystemEntityType.file) {
+      return null;
+    }
+    final canonical = await File(path).resolveSymbolicLinks();
+    if (!p.equals(canonical, path) || !p.equals(p.dirname(canonical), root.path)) {
+      return null;
+    }
+    return File(canonical);
+  }
 
-    if (!restored) {
-      await _clearMissingLogoPath();
+  static Future<void> _restoreLogoIfNeeded(
+    String? encoded, {
+    required bool linked,
+  }) async {
+    if (encoded == null) return;
+    final bytes = base64Decode(encoded);
+    if (bytes.isEmpty) return;
+    final business = await DatabaseHelper.instance.getFirstBusiness();
+    if (business == null) return;
+    AccessGuard.require(PermissionRegistry.settingsManage);
+    final root = await _logoDirectory();
+    final draft = BusinessLogoDraft();
+    final path = await draft.replace(root, bytes);
+    try {
+      final file = await _managedLogo(root, path);
+      if (file == null) {
+        await draft.discard();
+        return;
+      }
+      if (linked) {
+        await _restoreLocalPath('businesses', business.id!, {'logo_path': file.path});
+      } else {
+        await DatabaseHelper.instance.updateBusiness(business.copyWith(logoPath: file.path));
+      }
+    } catch (_) {
+      // Only this restore's exclusively created draft can be discarded.
+      await draft.discard();
+      rethrow;
     }
   }
 
@@ -1813,8 +2003,10 @@ class BackupService {
   // ============================================================
 
   static Future<void> _restoreProductImagesIfNeeded(
-    Map<String, dynamic> jsonMap,
-  ) async {
+    Map<String, dynamic> jsonMap, {
+    required bool linked,
+    required bool remapped,
+  }) async {
     // Old backups without product_images are silently skipped.
     final assets = jsonMap['assets'];
     if (assets is! Map<String, dynamic>) return;
@@ -1824,8 +2016,15 @@ class BackupService {
 
     final db = await DatabaseHelper.instance.database;
 
+    // Snapshot replay may allocate different local integer IDs.
+    final ids = <String, String>{};
+    if (remapped) {
+      for (final row in (jsonMap['data']['products'] as List? ?? const [])) {
+        if (row['sync_id'] is String) ids['${row['id']}'] = row['sync_id'] as String;
+      }
+    }
     for (final entry in productImages.entries) {
-      final productId = int.tryParse(entry.key);
+      var productId = int.tryParse(entry.key);
       final b64 = entry.value;
 
       if (productId == null ||
@@ -1836,27 +2035,28 @@ class BackupService {
       }
 
       try {
+        if (remapped && !ids.containsKey(entry.key)) continue;
         final products = await db.query(
           'products',
           columns: ['id'],
-          where: 'id = ?',
-          whereArgs: [productId],
+          where: remapped ? 'sync_id = ?' : 'id = ?',
+          whereArgs: [remapped ? ids[entry.key] : productId],
           limit: 1,
         );
         if (products.isEmpty) continue;
-
+        productId = products.single['id'] as int;
         final imagePath = await ImageStorageService.base64ToImage(
           b64,
-          entry.key,
+          '$productId',
         );
         if (imagePath == null) continue;
 
-        await db.update(
-          'products',
-          {'image_path': p.basename(imagePath)},
-          where: 'id = ?',
-          whereArgs: [productId],
-        );
+        final values = {'image_path': p.basename(imagePath)};
+        if (linked) {
+          await _restoreLocalPath('products', productId, values);
+        } else {
+          await db.update('products', values, where: 'id = ?', whereArgs: [productId]);
+        }
       } catch (_) {
         // Never fail restore due to a single product image error.
       }

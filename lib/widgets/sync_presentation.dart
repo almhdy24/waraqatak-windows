@@ -189,7 +189,7 @@ class SyncPresentation {
         'lan_bind_failed' => SyncAction.help,
         'group_quota' ||
         'too_large' ||
-        'verify_failed' ||
+        'restore_pending_edits' || 'verify_failed' ||
         'relay_route_missing' ||
         'not_found' ||
         'licence_legacy_key' ||

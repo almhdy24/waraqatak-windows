@@ -7,6 +7,7 @@ import 'package:waraqatak_sync/waraqatak_sync.dart' show SyncException;
 import '../../desktop/widgets/blocks.dart';
 import '../../localization/app_localizations.dart';
 import '../../localization/sync_strings.dart';
+import '../../services/backup_service.dart' show BackupException, RestoreProtectionException;
 import '../../services/app_ops_service.dart';
 import '../../services/license_service.dart';
 import '../../sync/sync_gate.dart';
@@ -91,6 +92,14 @@ class _SyncScreenState extends State<SyncScreen> {
     });
     try {
       await f();
+    } on BackupException catch (e) {
+      if (!mounted) return;
+      final l = AppLocalizations.of(context);
+      AppSnackBar.show(
+        context,
+        e is RestoreProtectionException ? e.localized(l) : l.operationFailed,
+        severity: AppSnackBarSeverity.error,
+      );
     } on SyncException catch (e) {
       if (mounted && !_s.isLinked) {
         setState(() => _setupError = e.code);
@@ -341,7 +350,9 @@ class _SyncScreenState extends State<SyncScreen> {
       spacing: 12,
       runSpacing: 8,
       children: [
-        if (action == SyncAction.resume)
+        if (s.error == 'finish_disconnect')
+          _action('sync_finish_disconnect', l.leaveGroup, Icons.link_off, _leave)
+        else if (action == SyncAction.resume)
           _action(
             'sync_pause',
             l.syncResume,
@@ -460,7 +471,10 @@ class _SyncScreenState extends State<SyncScreen> {
                 ),
               ),
             ],
-            if (s.needsSnapshot) ...[
+            if (s.error == 'finish_disconnect') ...[
+              const SizedBox(height: 12),
+              Text(l.restoreFinishDisconnect),
+            ] else if (s.needsSnapshot && s.error != 'restore_pending_edits') ...[
               const SizedBox(height: 12),
               Text(
                 l.syncRestoreBanner,

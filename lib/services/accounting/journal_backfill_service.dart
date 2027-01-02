@@ -68,10 +68,14 @@ class JournalBackfillService {
   /// Deduplicates concurrent invocations by sharing the in-flight Future.
   /// Returns the number of entries backfilled, or 0 if skipped.
   static Future<int> backfillIfNeeded({
+    bool duringLegacyRestore = false,
     Database? dbOverride,
     int batchSize = defaultBatchSize,
     void Function(int processed, int total)? onProgress,
   }) async {
+    if (dbOverride == null && BackupService.restoreBusy && !duringLegacyRestore) {
+      throw const RestoreProtectionException(busy: true);
+    }
     if (_activeRun != null) {
       return await _activeRun!;
     }

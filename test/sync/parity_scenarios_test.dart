@@ -11,6 +11,8 @@ import 'package:waraqatak_sync/waraqatak_sync.dart';
 import 'package:warqatek/database/database_helper.dart';
 import 'package:warqatek/services/accounting/budget_service.dart';
 import 'package:warqatek/services/backup_service.dart';
+import 'package:warqatek/sync/sqlite_sync_store.dart';
+import 'package:warqatek/sync/sync_service.dart' show SyncService;
 
 import 'support/sync_harness.dart';
 
@@ -36,6 +38,8 @@ void main() {
   });
 
   tearDown(() async {
+    BackupService.safetyBackupOverride = () async => 'test-safety-backup';
+    BackupService.stageRestoreHook = null;
     BackupService.beforeRestoreHook = null;
     BackupService.afterRestoreHook = null;
     await phone.close();
@@ -144,14 +148,305 @@ void main() {
     expect(negative, isNotEmpty);
   });
 
+  void protectRestore() {
+    BackupService.beforeRestoreHook = phone.sealer.protectPendingChanges;
+    BackupService.stageRestoreHook = (txn, disconnect) =>
+        phone.store.stageRestore(txn, phone.engine, disconnect: disconnect);
+  }
+
+  Future<Map<String, dynamic>> prepareRestore() async {
+    protectRestore();
+    final backup = await phone.act(BackupService.buildBackupJsonForTest);
+    return jsonDecode(backup) as Map<String, dynamic>;
+  }
+
+  test('linked restore refuses missing hooks and failed preparation', () async {
+    final backup = await prepareRestore();
+    final sale = await phone.act(() => sell(Random(71)));
+    final original = phone.engine.replica;
+    BackupService.beforeRestoreHook = null;
+    await expectLater(BackupService.restoreFromJsonMap(backup),
+        throwsA(isA<RestoreProtectionException>()));
+    BackupService.beforeRestoreHook = () async => throw const SyncException('too_large');
+    await expectLater(BackupService.restoreFromJsonMap(backup),
+        throwsA(isA<RestoreProtectionException>()));
+    expect(await phone.db.query('documents', where: 'id = ?', whereArgs: [sale]), hasLength(1));
+    expect(await phone.db.query('sync_dirty'), isNotEmpty);
+    expect(phone.engine.replica, original);
+    expect(BackupService.restoreBusy, isFalse);
+  });
+
+  test('linked safety copy is mandatory and failure keeps the sale for retry', () async {
+    final backup = await prepareRestore();
+    final sale = await phone.act(() => sell(Random(72)));
+    final original = phone.engine.replica;
+    BackupService.safetyBackupOverride = () async => throw const FileSystemException('full');
+    await expectLater(BackupService.restoreFromJsonMap(backup, createSafetyBackup: false),
+        throwsA(isA<RestoreProtectionException>()));
+    expect(phone.engine.replica, original);
+    expect(await phone.db.query('documents', where: 'id = ?', whereArgs: [sale]), hasLength(1));
+    await settle(phone, pc);
+    await expectParity([pc, phone], reason: 'safety file failed');
+  });
+
+  test('concurrent restore and sync are excluded, late sales stop replacement', () async {
+    final backup = await prepareRestore();
+    final original = phone.engine.replica;
+    late int sale;
+    BackupService.safetyBackupOverride = () async {
+      expect(BackupService.restoreBusy, isTrue);
+      await expectLater(BackupService.restoreFromJsonMap(backup),
+          throwsA(isA<RestoreProtectionException>().having((e) => e.busy, 'busy', isTrue)));
+      await expectLater(SyncService.instance.pause(), throwsA(isA<SyncException>()));
+      sale = await phone.act(() => sell(Random(73)));
+      return 'test-safety-backup';
+    };
+    await expectLater(BackupService.restoreFromJsonMap(backup),
+        throwsA(isA<RestoreProtectionException>()));
+    expect(phone.engine.replica, original);
+    expect(await phone.db.query('documents', where: 'id = ?', whereArgs: [sale]), hasLength(1));
+    expect(BackupService.restoreBusy, isFalse);
+  });
+
+  test('a skipped dirty mark blocks restore before the safety copy', () async {
+    final backup = await prepareRestore();
+    await phone.act(() => sell(Random(74)));
+    BackupService.beforeRestoreHook = () async {};
+    var copied = false;
+    BackupService.safetyBackupOverride = () async {
+      copied = true;
+      return 'test-safety-backup';
+    };
+    await expectLater(BackupService.restoreFromJsonMap(backup),
+        throwsA(isA<RestoreProtectionException>()));
+    expect(copied, isFalse);
+    expect(await phone.db.query('sync_dirty'), isNotEmpty);
+  });
+
+  test('recorded but unbatched operations also block a partial preparation', () async {
+    final backup = await prepareRestore();
+    await phone.act(() => sell(Random(75)));
+    await phone.sealer.sealDirty();
+    BackupService.beforeRestoreHook = () async {};
+    expect(await phone.db.query('sync_dirty'), isEmpty);
+    expect(await phone.db.query('sync_ops', where: 'batch_seq IS NULL'), isNotEmpty);
+    await expectLater(BackupService.restoreFromJsonMap(backup),
+        throwsA(isA<RestoreProtectionException>()));
+    expect(await phone.db.query('sync_ops', where: 'batch_seq IS NULL'), isNotEmpty);
+  });
+
+  test('return to a safety copy never disconnects before the replacement commits', () async {
+    final backup = await prepareRestore();
+    var disconnected = false;
+    BackupService.safetyBackupOverride = () async => throw const FileSystemException('full');
+    await expectLater(BackupService.restoreFromJsonMap(backup, disconnectAfterRestore: () async {
+      disconnected = true;
+    }), throwsA(isA<RestoreProtectionException>()));
+    expect(disconnected, isFalse);
+    expect(await phone.engine.needsSnapshot(), isFalse);
+  });
+
+  test('failed replica staging rolls back SQLite and leaves the live identity intact', () async {
+    final backup = await prepareRestore();
+    final original = phone.engine.replica;
+    BackupService.stageRestoreHook = (txn, disconnect) async {
+      await phone.store.stageRestore(txn, phone.engine);
+      throw StateError('simulated interruption before commit');
+    };
+    await expectLater(BackupService.restoreFromJsonMap(backup),
+        throwsA(isA<RestoreProtectionException>()));
+    expect(phone.engine.replica, original);
+    expect(await phone.store.transaction((t) => t.getState(StateKeys.replica)), original);
+    expect(await phone.engine.needsSnapshot(), isFalse);
+    expect((await phone.db.query('sync_context')).single['applying'], 0);
+    expect(BackupService.restoreBusy, isFalse);
+  });
+
+  test('a newer snapshot cannot replace a sale made after the initial seal', () async {
+    await pc.act(() => sell(Random(81)));
+    await pc.sealer.protectPendingChanges();
+    final snapshot = await pc.engine.makeSnapshot();
+    await phone.sealer.protectPendingChanges();
+    expect(await phone.engine.needsSnapshot(), isFalse);
+    final id = await phone.act(() => sell(Random(82)));
+
+    await expectLater(phone.engine.importSnapshot(snapshot), throwsA(isA<SyncException>()
+        .having((e) => e.code, 'code', SyncErrorCodes.busy)));
+    expect(await phone.db.query('documents', where: 'id = ?', whereArgs: [id]), hasLength(1));
+    expect(await phone.db.query('sync_dirty'), isNotEmpty);
+    await settle(phone, pc);
+    await expectParity([pc, phone], reason: 'retry after late sale');
+  });
+
+  test('incomplete history after replay rolls back the snapshot wipe', () async {
+    await phone.sealer.protectPendingChanges();
+    final before = await phone.engine.vector();
+    expect(before.values.any((seq) => seq > 0), isTrue);
+    await expectLater(phone.store.run((txn) async {
+      await txn.wipeSyncedData();
+      await txn.setState(StateKeys.vector, Canonical.encodeString(<String, int>{}));
+    }), throwsA(isA<SyncException>()
+        .having((e) => e.code, 'code', SyncErrorCodes.snapshotUnavailable)));
+    expect(await phone.engine.vector(), before);
+    await expectParity([pc, phone], reason: 'rollback incomplete replay');
+  });
+
+  test('an invoice during join preparation aborts membership', () async {
+    final fresh = await Side.create(root, 'candidate');
+    try {
+      await seedShop(fresh);
+      late int invoice;
+      await expectLater(fresh.store.joinWithBackup(fresh.engine, () async {
+        invoice = await fresh.act(() => sell(Random(80)));
+        return 'before-join';
+      }, (_) async => fail('must stop before joining')), throwsA(isA<SyncException>()
+          .having((e) => e.code, 'code', 'join_local_changes')));
+      expect(fresh.engine.isMember, isFalse);
+      expect(await fresh.db.query('documents', where: 'id = ?', whereArgs: [invoice]), hasLength(1));
+      expect(await fresh.db.query('sync_dirty'), isNotEmpty);
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  test('return to old copy cannot erase a sealed offline invoice', () async {
+    final backup = await prepareRestore();
+    final id = await phone.act(() => sell(Random(81)));
+    final original = phone.engine.replica;
+    await expectLater(BackupService.restoreFromJsonMap(
+      backup,
+      disconnectAfterRestore: () async => fail('must not disconnect'),
+      deliveryConfirmed: (t) => SqliteSyncStore.deliveryConfirmed(t, phone.engine.deviceId),
+    ), throwsA(isA<RestoreProtectionException>().having((e) => e.unconfirmed, 'unconfirmed', true)));
+    expect(phone.engine.replica, original);
+    expect(await phone.db.query('documents', where: 'id = ?', whereArgs: [id]), hasLength(1));
+    await settle(phone, pc);
+    await expectParity([pc, phone], reason: 'blocked disconnect');
+  });
+
+  test('legacy leave preserves hidden batches and a visible offline sale after restart', () async {
+    final backup = await prepareRestore();
+    final oldReplica = phone.engine.replica;
+    final hidden = await phone.act(() => sell(Random(93)));
+    await phone.sealer.protectPendingChanges();
+    final hiddenSyncId = (await phone.db.query('documents',
+        where: 'id = ?', whereArgs: [hidden])).single['sync_id'];
+    expect(hiddenSyncId, isNotNull);
+
+    // Reproduce an older client's committed restore before disconnect.
+    // No actual receipt is stored for the old replica.
+    await expectLater(BackupService.restoreFromJsonMap(
+      backup,
+      deliveryConfirmed: (_) async => true,
+      disconnectAfterRestore: () async => throw StateError('interrupted'),
+    ), throwsA(isA<RestoreProtectionException>()));
+    await phone.store.transaction((t) => t.setState('app_disconnect_replica', null));
+    expect(await phone.db.query('documents', where: 'sync_id = ?',
+        whereArgs: [hiddenSyncId]), isEmpty);
+    final batches = await phone.db.query('sync_batches', where: 'replica = ?',
+        whereArgs: [oldReplica], orderBy: 'seq');
+    expect(batches, isNotEmpty);
+    final visible = await phone.act(() => sell(Random(94)));
+    final dirty = await phone.db.query('sync_dirty', orderBy: 'tbl, pk');
+    expect(dirty, isNotEmpty);
+
+    final service = SyncService.instance;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await phone.close();
+      await phone.openEngine();
+      service.debugConfigure(db: phone.db, secrets: phone.secrets);
+      try {
+        await service.init();
+        await expectLater(service.leave(), throwsA(isA<SyncException>()
+            .having((e) => e.code, 'code', 'leave_pending_history')));
+        expect(service.isLinked, isTrue);
+        expect(await phone.engine.isRevoked(), isFalse);
+        expect(await phone.db.query('sync_batches', where: 'replica = ?',
+            whereArgs: [oldReplica], orderBy: 'seq'), equals(batches));
+        expect(await phone.db.query('sync_dirty', orderBy: 'tbl, pk'), equals(dirty));
+        expect(await phone.db.query('documents', where: 'id = ?', whereArgs: [visible]), hasLength(1));
+        expect(await phone.db.query('documents', where: 'sync_id = ?',
+            whereArgs: [hiddenSyncId]), isEmpty);
+      } finally {
+        await service.debugReset();
+      }
+    }
+  });
+
+  test('interruption after acknowledged disconnect commit leaves a paused copy', () async {
+    final backup = await prepareRestore();
+    await phone.sealer.protectPendingChanges();
+    await settle(phone, pc);
+    final receipt = await pc.engine.vector();
+    await phone.store.transaction((t) =>
+        phone.engine.setPeerState(t, pc.engine.deviceId, {'vector': receipt}));
+    final original = phone.engine.replica;
+    await expectLater(BackupService.restoreFromJsonMap(
+      backup,
+      deliveryConfirmed: (t) => SqliteSyncStore.deliveryConfirmed(t, phone.engine.deviceId),
+      disconnectAfterRestore: () async => throw StateError('interrupted after commit'),
+    ), throwsA(isA<RestoreProtectionException>().having((e) => e.recovery, 'recovery', true)));
+    await phone.close();
+    await phone.openEngine();
+    expect(phone.engine.replica, isNot(original));
+    expect(await phone.store.transaction((t) => t.getState('app_disconnect_replica')),
+        phone.engine.replica);
+    expect(await phone.store.transaction((t) => t.getState('app_paused')), '1');
+    // A crash after sealing self-revocation must still permit cleanup.
+    await phone.engine.revokeDevice(phone.engine.deviceId);
+    await phone.db.transaction((t) => SqliteSyncStore.requireSafeLeave(t, phone.engine));
+    expect(BackupService.restoreBusy, isFalse);
+  });
+
+  test('journal mismatch aborts replacement before replica rotation', () async {
+    final backup = await prepareRestore();
+    final original = phone.engine.replica;
+    final lines = backup['data']['journal_lines'] as List;
+    final line = lines.firstWhere((l) => l['debit_minor'] > 0);
+    line['debit_minor'] = line['debit_minor'] + 1;
+    await expectLater(BackupService.restoreFromJsonMap(backup),
+        throwsA(isA<BackupIntegrityException>()));
+    expect(phone.engine.replica, original);
+    expect(await phone.db.query('sync_state', where: 'key = ?', whereArgs: ['app_restore_backup']), isEmpty);
+    await expectParity([pc, phone], reason: 'journal mismatch rollback');
+  });
+
+  test('restart after commit and offline sale converge exactly once', () async {
+    final backup = await prepareRestore();
+    final old = phone.engine.replica;
+    await BackupService.restoreFromJsonMap(backup);
+    final committed = phone.engine.replica;
+    expect(committed, isNot(old));
+    await phone.close();
+    await phone.openEngine();
+    expect(phone.engine.replica, committed);
+    expect(await phone.engine.needsSnapshot(), isFalse);
+    expect(await phone.engine.series(), isNotNull);
+    final id = await phone.act(() => sell(Random(82)));
+    final number = (await phone.db.query('documents', where: 'id = ?', whereArgs: [id]))
+        .single['document_number'];
+    await settle(phone, pc);
+    await syncOnce(phone, pc);
+    for (final side in [pc, phone]) {
+      expect(await side.db.query('documents', where: 'document_number = ?', whereArgs: [number]),
+          hasLength(1));
+    }
+    await expectParity([pc, phone], reason: 'offline invoice after restart');
+  });
+
+  test('older interrupted restore still refuses to overwrite dirty rows', () async {
+    await phone.engine.onBackupRestored();
+    await phone.db.rawUpdate('UPDATE products SET name = ? WHERE id = (SELECT MIN(id) FROM products)',
+        ['offline edit']);
+    await expectLater(syncOnce(phone, pc), throwsA(isA<SyncException>()
+        .having((e) => e.code, 'code', 'restore_pending_edits')));
+    expect(await phone.db.query('products', where: 'name = ?', whereArgs: ['offline edit']), hasLength(1));
+  });
+
   test('backup restore on the phone: new identity, full resync, unsent change kept', () async {
     final oldReplica = phone.engine.replica;
     final backup = await phone.act(() => BackupService.buildBackupJsonForTest());
-    BackupService.beforeRestoreHook = () => phone.sealer.sealDirty().then((_) {});
-    BackupService.afterRestoreHook = () async {
-      await phone.engine.onBackupRestored();
-      await phone.db.delete('sync_dirty');
-    };
+    protectRestore();
     // A change made after the backup and never sent before the restore.
     final r = Random(7);
     final unsent = await phone.act(() => sell(r));
@@ -162,7 +457,7 @@ void main() {
           createSafetyBackup: false,
         ));
     expect(phone.engine.replica, isNot(oldReplica));
-    expect(await phone.engine.needsSnapshot(), isTrue);
+    expect(await phone.engine.needsSnapshot(), isFalse);
     await settle(phone, pc);
     expect(await phone.engine.needsSnapshot(), isFalse);
     await expectParity([pc, phone], reason: 'restore');

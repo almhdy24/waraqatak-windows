@@ -409,12 +409,9 @@ final scenarios = <String, (String, Scenario)>{
       final backup = await phone.act(
         () => BackupService.buildBackupJsonForTest(),
       );
-      BackupService.beforeRestoreHook = () =>
-          phone.sealer.sealDirty().then((_) {});
-      BackupService.afterRestoreHook = () async {
-        await phone.engine.onBackupRestored();
-        await phone.db.delete('sync_dirty');
-      };
+      BackupService.beforeRestoreHook = phone.sealer.protectPendingChanges;
+      BackupService.stageRestoreHook = (txn, disconnect) =>
+        phone.store.stageRestore(txn, phone.engine, disconnect: disconnect);
       try {
         await phone.act(() => sell(r));
         await phone.act(
@@ -425,6 +422,7 @@ final scenarios = <String, (String, Scenario)>{
         );
       } finally {
         BackupService.beforeRestoreHook = null;
+        BackupService.stageRestoreHook = null;
         BackupService.afterRestoreHook = null;
       }
       await settle(phone, pc);

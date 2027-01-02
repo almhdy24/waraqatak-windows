@@ -82,28 +82,28 @@ void main() {
 
       final annual = plans.firstWhere((p) => p.id == '1_year');
       expect(annual.durationMonths, 12);
-      expect(annual.priceSdg, 120000);
-      expect(annual.originalPriceSdg, 180000);
-      expect(annual.savingsSdg, 60000);
-      expect(annual.discountPercent, 33);
-      expect(annual.monthlyEquivalentSdg, 10000);
+      expect(annual.priceUsdCents, 2999);
+      expect(annual.originalPriceUsdCents, 4788);
+      expect(annual.savingsUsdCents, 1789);
+      expect(annual.discountPercent, 37);
+      expect(annual.monthlyEquivalentUsdCents, 250);
       expect(annual.isFeatured, isTrue);
 
       final sixMonths = plans.firstWhere((p) => p.id == '6_months');
       expect(sixMonths.durationMonths, 6);
-      expect(sixMonths.priceSdg, 70000);
-      expect(sixMonths.savingsSdg, 20000);
+      expect(sixMonths.priceUsdCents, 1799);
+      expect(sixMonths.savingsUsdCents, 595);
       expect(sixMonths.isFeatured, isFalse);
 
       final threeMonths = plans.firstWhere((p) => p.id == '3_months');
       expect(threeMonths.durationMonths, 3);
-      expect(threeMonths.priceSdg, 40000);
-      expect(threeMonths.savingsSdg, 5000);
+      expect(threeMonths.priceUsdCents, 999);
+      expect(threeMonths.savingsUsdCents, 198);
       expect(threeMonths.isFeatured, isFalse);
 
       final oneMonth = plans.firstWhere((p) => p.id == '1_month');
       expect(oneMonth.durationMonths, 1);
-      expect(oneMonth.priceSdg, 15000);
+      expect(oneMonth.priceUsdCents, 399);
       expect(oneMonth.isFeatured, isFalse);
     });
 
@@ -119,16 +119,16 @@ void main() {
       final msg = SubscriptionPlan.generateWhatsAppMessage(
         plan: annual,
         planTitle: 'باقة سنة كاملة',
-        durationText: '1 سنة',
+        durationText: 'سنة',
         deviceId: 'DEVICE-ABC-999',
         isArabic: true,
       );
 
       expect(msg, contains('السلام عليكم،'));
       expect(msg, contains('أود الاشتراك في باقة ورقتك برو (Waraqatak Pro):'));
-      expect(msg, contains('باقة سنة كاملة (1 سنة)'));
-      expect(msg, contains('120,000 ج.س'));
-      expect(msg, contains('60,000 ج.س مقارنةً بالاشتراك الشهري'));
+      expect(msg, contains('باقة سنة كاملة (سنة)'));
+      expect(msg, contains('29.99 USD'));
+      expect(msg, contains('17.89 USD مقارنةً بالاشتراك الشهري'));
       expect(msg, contains('DEVICE-ABC-999'));
       expect(msg, contains('ورقتك | Waraqatak By Elmahdi Dev'));
       expect(msg, contains('يرجى تزويدي ببيانات الدفع ومفتاح التفعيل'));
@@ -147,7 +147,7 @@ void main() {
       expect(msg, contains('Hello,'));
       expect(msg, contains('I would like to subscribe to Waraqatak Pro:'));
       expect(msg, contains('1 Month Plan (1 Month)'));
-      expect(msg, contains('15,000 SDG'));
+      expect(msg, contains('3.99 USD'));
       expect(msg, contains('DEVICE-XYZ-111'));
       expect(msg, contains('Waraqatak By Elmahdi Dev'));
       expect(msg, contains('Please provide payment details'));
@@ -158,7 +158,7 @@ void main() {
       final uri = SubscriptionPlan.generateWhatsAppUri(
         plan: annual,
         planTitle: 'باقة سنة كاملة',
-        durationText: '1 سنة',
+        durationText: 'سنة',
         deviceId: 'DEV-123',
         isArabic: true,
       );
@@ -166,7 +166,7 @@ void main() {
       expect(uri.scheme, 'https');
       expect(uri.host, 'wa.me');
       expect(uri.path, '/${AppConstants.whatsappNumber}');
-      expect(uri.queryParameters['text'], contains('120,000 ج.س'));
+      expect(uri.queryParameters['text'], contains('29.99 USD'));
       expect(uri.queryParameters['text'], contains('DEV-123'));
     });
   });
@@ -189,7 +189,7 @@ void main() {
       expect(find.text('تخصيص كامل للفواتير بالشعار والأختام والتوقيع'), findsOneWidget);
 
       // Featured annual plan elements
-      expect(find.text('120,000'), findsNothing);
+      expect(find.text('29.99'), findsNothing);
       expect(find.byKey(const ValueKey('subscribe_1_year')), findsNothing);
 
       // "لديك مفتاح تفعيل؟" section

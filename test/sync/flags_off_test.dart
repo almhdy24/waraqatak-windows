@@ -62,6 +62,7 @@ void main() {
   tearDownAll(() async {
     await s.debugReset();
     BackupService.beforeRestoreHook = null;
+    BackupService.stageRestoreHook = null;
     BackupService.afterRestoreHook = null;
     await db.close();
   });

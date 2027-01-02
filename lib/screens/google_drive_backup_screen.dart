@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../localization/app_localizations.dart';
 import '../services/backup_encryption_service.dart';
+import '../services/backup_service.dart' show RestoreProtectionException;
 import '../services/google_drive_backup_service.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/app_status_colors.dart';
@@ -412,6 +413,13 @@ class _GoogleDriveBackupScreenState extends State<GoogleDriveBackupScreen> {
       if (!mounted) return;
       setState(() {
         _statusMessage = l10n.backupInvalidFormat;
+        _isError = true;
+      });
+    } on RestoreProtectionException catch (e) {
+      _slowTimer?.cancel();
+      if (!mounted) return;
+      setState(() {
+        _statusMessage = e.localized(l10n);
         _isError = true;
       });
     } on BackupIntegrityException {

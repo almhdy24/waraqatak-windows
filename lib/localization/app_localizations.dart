@@ -976,8 +976,8 @@ class AppLocalizations {
   String get confirmRestore =>
       _t('استعادة النسخة الاحتياطية؟', 'Restore backup?');
   String get restoreWarning => _t(
-    'ستحلّ النسخة الاحتياطية محل بياناتك الحالية. لا يمكن التراجع. احفظ نسخة من بيانات اليوم أولاً.',
-    'Your current data will be replaced with the data in the backup. This action cannot be undone.',
+    'احفظ نسخة من بيانات اليوم أولاً. على جهاز مرتبط، تبقى سجلات المجموعة وتُستعاد البيانات المحلية الأخرى من النسخة. على جهاز غير مرتبط، تحل النسخة محل البيانات الحالية.',
+    'Back up today’s data first. Linked devices keep group records and restore other local data from the backup. On an unlinked device, the backup replaces current data.',
   );
   String get backupRestore =>
       _t('النسخ الاحتياطي والاستعادة', 'Backup & Restore');
@@ -1129,6 +1129,26 @@ class AppLocalizations {
   );
   String get backupInvalidFormat =>
       _t('صيغة الملف غير صالحة. اختر نسخة احتياطية من ورقتك.', 'Invalid backup file format');
+  String get restoreSyncBusy => _t(
+    'هناك مزامنة أو استعادة جارية. انتظر حتى تنتهي ثم أعد المحاولة.',
+    'Sync or another restore is in progress. Wait for it to finish and try again.',
+  );
+  String get restoreProtectionFailed => _t(
+    'أوقفنا الاستعادة قبل استبدال بياناتك لأننا لم نتمكن من حفظ التغييرات المحلية بأمان. تحقّق من مساحة التخزين وراجع حالة المزامنة ثم أعد المحاولة.',
+    'Restore stopped before replacing your data because local changes could not be protected. Check storage space and sync status, then try again.',
+  );
+  String get restoreFinishDisconnect => _t(
+    'تمت الاستعادة. افتح «إيقاف الربط والاستعادة» واختر إيقاف المزامنة على هذا الجهاز لإكمال الفصل. لا تستعد النسخة مرة أخرى.',
+    'Restore finished. Open Disconnect and restore and choose Stop sync on this device to finish disconnecting. Do not restore again.',
+  );
+  String get restoreUnconfirmed => _t(
+    'لم نتمكن من تأكيد وصول التغييرات إلى جهاز آخر. راجع التعارضات وزامن الهاتف مع الكمبيوتر عبر الشبكة المحلية، ثم أعد المحاولة. بقيت بياناتك على هذا الجهاز.',
+    'Delivery to another device is unconfirmed. Review conflicts, sync the phone and PC over the local network, then retry. Your data is still on this device.',
+  );
+  String get restoreRecoveryRequired => _t(
+    'تعذّر إكمال الاستعادة بأمان. احتفظ بنسخة الأمان ولا تُدخل مبيعات جديدة. تواصل مع الدعم قبل المتابعة.',
+    'Restore could not finish safely. Keep the safety backup and do not enter new sales. Contact support before continuing.',
+  );
   String get backupIntegrityFailed => _t(
     'تعذّر التحقق من النسخة. أعدنا بياناتك السابقة. اختر نسخة أخرى.',
     'The data could not be verified after the restore, so your previous data was put back',
@@ -3094,8 +3114,8 @@ class AppLocalizations {
   String get googleDriveConfirmRestoreTitle =>
       _t('تأكيد استعادة النسخة السحابية', 'Confirm Cloud Restore');
   String get googleDriveConfirmRestoreBody => _t(
-    'ستُستبدل بياناتك الحالية بالنسخة المحددة. تُحفظ نسخة أمان على هذا الكمبيوتر تلقائياً قبل البدء.',
-    'Current data will be replaced by the selected backup. A local safety backup is created automatically first.',
+    'احفظ نسخة من بيانات اليوم أولاً. على جهاز مرتبط، تبقى سجلات المجموعة وتُستعاد البيانات المحلية الأخرى من النسخة. على جهاز غير مرتبط، تحل النسخة محل البيانات الحالية.',
+    'Back up today’s data first. Linked devices keep group records and restore other local data from the backup. On an unlinked device, the backup replaces current data.',
   );
   String get googleDriveSignInRequired => _t(
     'سجّل الدخول بحساب Google أولاً',

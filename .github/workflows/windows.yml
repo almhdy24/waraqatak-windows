@@ -1,7 +1,7 @@
 name: Windows
 on:
   push:
-    branches: [main]
+    branches: [main, feat/exit-unsaved]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -11,10 +11,54 @@ env:
   # not); docs/WINDOWS_BUILDS.md has the evidence.
   FLUTTER_VERSION: '3.47.9'
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ github.ref }}${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/exit-unsaved' && '-test-only' || '' }}
   cancel-in-progress: true
 jobs:
+  test-only:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/exit-unsaved'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - run: tzutil /s "UTC"
+      - run: python -B tool/windows_config.py guard
+      - run: python -B tool/windows_config.py fixture
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Backup key persistence failure
+        run: >-
+          flutter test --no-pub --concurrency=1 --fail-fast --reporter expanded
+          test/security/sec02_sec03_backup_security_test.dart
+          --plain-name "Failed key persistence prevents restore operation from modifying database data"
+      - name: Concurrent restoration
+        run: >-
+          flutter test --no-pub --concurrency=1 --fail-fast --reporter expanded
+          test/security/sec02_sec03_backup_security_test.dart
+          --plain-name "restoreFromJsonMap prevents concurrent restore operations from racing"
+      - name: Revoked device key isolation
+        run: >-
+          flutter test --no-pub --concurrency=1 --fail-fast --reporter expanded
+          test/sync/security_test.dart
+          --plain-name "a revoked device holding the old key cannot read later batches"
+      - name: Restore and resync with unsent changes
+        run: >-
+          flutter test --no-pub --concurrency=1 --fail-fast --reporter expanded
+          test/sync/parity_scenarios_test.dart
+          --plain-name "backup restore on the phone: new identity, full resync, unsent change kept"
+      - name: Android fixture on Windows
+        run: >-
+          flutter test --no-pub --concurrency=1 --fail-fast --reporter expanded
+          test/sync/interop_fixture_test.dart
+          --plain-name "Android fixture android_rc2.json replays clean on Windows"
+      - name: Static analysis
+        run: dart analyze
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/feat/exit-unsaved'
     name: verify (${{ matrix.task }}, ${{ matrix.arch }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 80
