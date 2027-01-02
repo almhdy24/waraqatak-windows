@@ -976,7 +976,7 @@ class AppLocalizations {
   String get confirmRestore =>
       _t('استعادة النسخة الاحتياطية؟', 'Restore backup?');
   String get restoreWarning => _t(
-    'احفظ نسخة من بيانات اليوم أولًا. على جهاز مرتبط، تبقى سجلات المجموعة وتُستعاد البيانات المحلية الأخرى من النسخة. على جهاز غير مرتبط، تحل النسخة محل البيانات الحالية.',
+    'احفظ نسخة من بيانات اليوم أولاً. على جهاز مرتبط، تبقى سجلات المجموعة وتُستعاد البيانات المحلية الأخرى من النسخة. على جهاز غير مرتبط، تحل النسخة محل البيانات الحالية.',
     'Back up today’s data first. Linked devices keep group records and restore other local data from the backup. On an unlinked device, the backup replaces current data.',
   );
   String get backupRestore =>
@@ -3114,7 +3114,7 @@ class AppLocalizations {
   String get googleDriveConfirmRestoreTitle =>
       _t('تأكيد استعادة النسخة السحابية', 'Confirm Cloud Restore');
   String get googleDriveConfirmRestoreBody => _t(
-    'احفظ نسخة من بيانات اليوم أولًا. على جهاز مرتبط، تبقى سجلات المجموعة وتُستعاد البيانات المحلية الأخرى من النسخة. على جهاز غير مرتبط، تحل النسخة محل البيانات الحالية.',
+    'احفظ نسخة من بيانات اليوم أولاً. على جهاز مرتبط، تبقى سجلات المجموعة وتُستعاد البيانات المحلية الأخرى من النسخة. على جهاز غير مرتبط، تحل النسخة محل البيانات الحالية.',
     'Back up today’s data first. Linked devices keep group records and restore other local data from the backup. On an unlinked device, the backup replaces current data.',
   );
   String get googleDriveSignInRequired => _t(
