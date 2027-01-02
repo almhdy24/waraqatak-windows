@@ -5,59 +5,40 @@ import '../services/app_ops_service.dart';
 class SubscriptionPlan {
   final String id;
   final int durationMonths;
-  final int priceSdg;
-  final int? originalPriceSdg;
-  final int? savingsSdg;
-  final int? discountPercent;
-  final int? monthlyEquivalentSdg;
+  final int priceUsdCents;
   final bool isFeatured;
 
   const SubscriptionPlan({
     required this.id,
     required this.durationMonths,
-    required this.priceSdg,
-    this.originalPriceSdg,
-    this.savingsSdg,
-    this.discountPercent,
-    this.monthlyEquivalentSdg,
+    required this.priceUsdCents,
     this.isFeatured = false,
   });
 
-  /// The standard subscription tiers offered in SDG.
-  /// The 1-Year plan is featured with 33% discount (saves 60,000 SDG).
+  static const _monthlyCents = 399;
   static const List<SubscriptionPlan> allPlans = [
     SubscriptionPlan(
       id: '1_year',
       durationMonths: 12,
-      priceSdg: 120000,
-      originalPriceSdg: 180000,
-      savingsSdg: 60000,
-      discountPercent: 33,
-      monthlyEquivalentSdg: 10000,
+      priceUsdCents: 2999,
       isFeatured: true,
     ),
-    SubscriptionPlan(
-      id: '6_months',
-      durationMonths: 6,
-      priceSdg: 70000,
-      savingsSdg: 20000,
-    ),
-    SubscriptionPlan(
-      id: '3_months',
-      durationMonths: 3,
-      priceSdg: 40000,
-      savingsSdg: 5000,
-    ),
-    SubscriptionPlan(id: '1_month', durationMonths: 1, priceSdg: 15000),
+    SubscriptionPlan(id: '6_months', durationMonths: 6, priceUsdCents: 1799),
+    SubscriptionPlan(id: '3_months', durationMonths: 3, priceUsdCents: 999),
+    SubscriptionPlan(id: '1_month', durationMonths: 1, priceUsdCents: _monthlyCents),
   ];
 
-  /// Formats an integer amount into thousands-separated string (e.g. 120000 -> "120,000").
-  static String formatSdg(int amount) {
-    return amount.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]},',
-    );
-  }
+  int get _monthlyTotal => durationMonths * _monthlyCents;
+  int? get savingsUsdCents =>
+      durationMonths > 1 ? _monthlyTotal - priceUsdCents : null;
+  int? get originalPriceUsdCents => isFeatured ? _monthlyTotal : null;
+  int? get discountPercent => isFeatured
+      ? ((_monthlyTotal - priceUsdCents) * 100 / _monthlyTotal).floor()
+      : null;
+  int? get monthlyEquivalentUsdCents =>
+      isFeatured ? (priceUsdCents / durationMonths).round() : null;
+
+  static String formatUsd(int cents) => (cents / 100).toStringAsFixed(2);
 
   /// Retrieves the support WhatsApp number from remote config or default constants.
   static String getSupportWhatsAppNumber() {
@@ -77,7 +58,7 @@ class SubscriptionPlan {
     String? deviceId,
     bool isArabic = true,
   }) {
-    final priceStr = formatSdg(plan.priceSdg);
+    final priceStr = formatUsd(plan.priceUsdCents);
     final cleanDeviceId = (deviceId != null && deviceId.trim().isNotEmpty)
         ? deviceId.trim()
         : null;
@@ -87,10 +68,10 @@ class SubscriptionPlan {
       buffer.writeln('السلام عليكم،');
       buffer.writeln('أود الاشتراك في باقة ورقتك برو (Waraqatak Pro):');
       buffer.writeln('• الباقة: $planTitle ($durationText)');
-      buffer.writeln('• السعر: $priceStr ج.س');
-      if (plan.savingsSdg case final savings?) {
+      buffer.writeln('• السعر: $priceStr USD');
+      if (plan.savingsUsdCents case final savings?) {
         buffer.writeln(
-          '• التوفير: ${formatSdg(savings)} ج.س مقارنةً بالاشتراك الشهري.',
+          '• التوفير: ${formatUsd(savings)} USD مقارنةً بالاشتراك الشهري.',
         );
       }
       if (cleanDeviceId != null) {
@@ -106,10 +87,10 @@ class SubscriptionPlan {
       buffer.writeln('Hello,');
       buffer.writeln('I would like to subscribe to Waraqatak Pro:');
       buffer.writeln('• Plan: $planTitle ($durationText)');
-      buffer.writeln('• Price: $priceStr SDG');
-      if (plan.savingsSdg case final savings?) {
+      buffer.writeln('• Price: $priceStr USD');
+      if (plan.savingsUsdCents case final savings?) {
         buffer.writeln(
-          '• Savings: ${formatSdg(savings)} SDG compared with the monthly plan.',
+          '• Savings: ${formatUsd(savings)} USD compared with the monthly plan.',
         );
       }
       if (cleanDeviceId != null) {
