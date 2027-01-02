@@ -1,8 +1,10 @@
-# Waraqatak for Windows 1.7.0, build 43
+# Waraqatak for Windows 1.7.0, build 44
 
-**Candidate only. Stable approval pending.** The previous Windows beta used build 42. The target marketing version stays at 1.7.0, and the Windows file version advances to 1.7.0.43. Device sync remains experimental.
+**Candidate only. Stable approval pending.** Build 43 already has public download checksums. This candidate uses a new build number to preserve those files. The target marketing version stays at 1.7.0, and the Windows file version advances to 1.7.0.44. Device sync remains experimental.
 
 ## Draft release notes
+
+- Linked restores protect unsent changes and stop if safe recovery cannot be confirmed. Sync retries key rotation if secure storage fails.
 
 - Closing the app checks open editors together. Return to work keeps your tabs open. Exit without saving discards the changes you approved.
 - The app shows progress while finishing the exit backup. If the backup fails or takes too long, you can return to work or exit without a new backup.
@@ -10,6 +12,8 @@
 - The cloud client handles malformed gateway replies and server retry instructions more reliably.
 
 ## ملاحظات الإصدار المقترحة
+
+- تحمي الاستعادة التغييرات التي لم تُرسل بعد على الأجهزة المرتبطة، وتتوقف إذا تعذّر حفظها بأمان.
 
 - عند الإغلاق، يعرض ورقتك المستندات التي لم تُحفظ. اختر «العودة إلى العمل» لمتابعة التحرير أو «الخروج دون حفظ» لتجاهل التغييرات.
 - إذا تعذّر إكمال النسخ الاحتياطي عند الإغلاق، يمكنك العودة إلى العمل أو الخروج دون نسخة جديدة.
@@ -54,7 +58,7 @@ The Windows workflow produces these files in the build job workspace and archive
 
 | Architecture | Installer | Portable bundle | Build metadata |
 |---|---|---|---|
-| x64 | waraqatak-windows-1.7.0+43-x64-setup.exe | waraqatak-windows-1.7.0+43-x64-portable.zip | manifest-x64.json |
-| ARM64 | waraqatak-windows-1.7.0+43-arm64-setup.exe | waraqatak-windows-1.7.0+43-arm64-portable.zip | manifest-arm64.json |
+| x64 | waraqatak-windows-1.7.0+44-x64-setup.exe | waraqatak-windows-1.7.0+44-x64-portable.zip | manifest-x64.json |
+| ARM64 | waraqatak-windows-1.7.0+44-arm64-setup.exe | waraqatak-windows-1.7.0+44-arm64-portable.zip | manifest-arm64.json |
 
 Use the Windows latest x64 and Windows 11 ARM64 artifacts from the same approved run. Each manifest lists the exact filename, byte count and SHA-256. The portable app needs the extracted directory including its DLLs and data folder. Signing is disabled in the existing workflow. Website distribution and R2 are owner-managed.
