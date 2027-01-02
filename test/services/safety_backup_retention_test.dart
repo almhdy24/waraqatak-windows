@@ -94,6 +94,27 @@ void main() {
       expect(await recentFile.exists(), isTrue);
     });
 
+    test('keeps both linked recovery files across equivalent paths', () async {
+      final db = await DatabaseHelper.instance.database;
+      await db.insert('sync_state', {'key': 'group', 'value': 'test-group'});
+      final files = <File>[];
+      for (final key in ['app_safety_backup', 'app_restore_backup']) {
+        final name = 'warqatek_safety_pre_restore_$key.waraq';
+        files.add(await createMockEncryptedSafetyFile(
+          '${testDir.path}/$name',
+          mtime: DateTime.now().subtract(const Duration(days: 40)),
+        ));
+        await db.insert('sync_state', {
+          'key': key,
+          'value': '${testDir.path}/./$name',
+        });
+      }
+      await BackupService.pruneSafetyBackups();
+      for (final file in files) {
+        expect(await file.exists(), isTrue);
+      }
+    });
+
     test('3. Never deletes preservePath (the one just created)', () async {
       final oldCreated = File('${testDir.path}/warqatek_safety_pre_restore_fresh_1.waraq');
       await oldCreated.writeAsString('just_created');

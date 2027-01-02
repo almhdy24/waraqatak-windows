@@ -525,6 +525,8 @@ class BackupService {
 
       final db = await DatabaseHelper.instance.database;
       final protected = <String?>{preservePath};
+      bool isProtected(String path) =>
+          protected.any((saved) => saved != null && p.equals(saved, path));
       if (await _linked(db)) {
         for (final row in await db.rawQuery(
           "SELECT value FROM sync_state WHERE key IN ('app_safety_backup', 'app_restore_backup')",
@@ -550,7 +552,7 @@ class BackupService {
         if (!isSafety) continue;
 
         // Never touch the freshly created safety backup
-        if (protected.contains(entity.path)) continue;
+        if (isProtected(entity.path)) continue;
 
         safetyFiles.add(entity);
       }
@@ -599,7 +601,7 @@ class BackupService {
 
       // Safe cleanup of app-owned legacy plaintext safety backups created by previous versions
       for (final file in kept) {
-        if (protected.contains(file.path)) continue;
+        if (isProtected(file.path)) continue;
         try {
           if (await file.exists()) {
             final headerBytes = await file.openRead(0, 16).first;
